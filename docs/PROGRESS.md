@@ -2,8 +2,8 @@
 
 | Step | Milestone | Status |
 | --- | --- | --- |
-| 0 | iPhone PWA Spike (camera, voice note, notifications) | Built — awaiting iPhone confirmation |
-| 1 | Sign-in, long-distance pairing & end-to-end encryption | Pending |
+| 0 | iPhone PWA Spike (camera, voice note, notifications) | Confirmed on iPhone (iOS 26.6.1) |
+| 1 | Sign-in, long-distance pairing & end-to-end encryption | Built — awaiting Supabase setup & two-iPhone confirmation |
 | 2 | Recording, uploading & viewing encrypted clips | Pending |
 | 3 | Hourly prompts, waking hours & time zones | Pending |
 | 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Pending |
@@ -14,17 +14,24 @@
 
 - **App name:** Kristance (working title)
 - **Devices:** iOS 26+ iPhones, Home Screen PWA from Safari
-- **Relationship status:** Already long-distance (Step 1 pairing works over FaceTime QR or `#`-fragment link)
+- **Video preset:** `Balanced (480p)` confirmed at **532 KB** for 4.0s (`640×480`, `video/mp4`)
+- **Voice note:** Confirmed at **18 KB** for 2.7s (`audio/mp4`)
+- **Relationship status:** Already long-distance (pairing works over FaceTime QR or pasted link/code inside Home Screen app)
 - **Hosting:** Private GitHub repo (`krissutantio/kristance`) + Cloudflare Pages (free) + Supabase (free)
 - **OOTD retention:** Option B — regular outfits delete after 30 days; starred favorites stay encrypted on the server (~150 KB each)
-- **Sign-in:** Email + password via Supabase Auth
+- **Sign-in:** Email + password via Supabase Auth (with Confirm email OFF + 2-user DB trigger lock)
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
 
-### 2026-12-23 — Step 0 built
-- Scaffolded React + TypeScript + Vite PWA with minimal dependencies (`react`, `react-dom`; dev-only `web-push` for Mac push test scripts).
-- Added warm cream/terracotta mobile-first theme tokens and Home Screen PNG icon generator (`180`, `192`, `512`).
-- Added Service Worker (`public/sw.js`) supporting `push`, `notificationclick`, and 5-second lock-screen test alerts.
-- Built 4 Step 0 test cards: Video Clip Check (3 presets, front/back flip, 2–4s auto-stop, real size/dimension readout, save to iPhone), Voice Note Check (up to 15s), Notification Check (local + optional remote Apple APNs), and Diagnostics Summary with one-tap Copy Test Report.
-- Wrote `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+### 2026-12-23 — Step 1 built
+- Added `@supabase/supabase-js`, `qrcode`, and `jsqr` (plus `@types/qrcode`).
+- Wrote `supabase/migrations/001_step1_auth_pairing.sql`: `couples`, `profiles`, `encrypted_pings`, hard 2-user trigger on `auth.users`, audited RPC functions, RLS policies, and Realtime publication.
+- Built `src/lib/crypto.ts` (Web Crypto `AES-GCM-256`, key fingerprint, Crockford Base32 recovery code with SHA-256 checksum, pairing URL/code parser) and `src/lib/vault.ts` (IndexedDB key storage).
+- Built `AuthScreen`, `PairingScreen` (QR generate + FaceTime/camera scan + paste code/link), `QrScannerModal`, `RecoveryRestoreScreen`, `HomeScreen` (recovery reminder + real-time encrypted hello check with "Server view" ciphertext inspector), `SettingsScreen` (reveal recovery code, hardware check link, sign out with optional key wipe, unpair, delete account), `SetupMissingCard`, and kept Step 0 inside `HardwareCheckScreen`.
+- Added `scripts/test-crypto.mjs` (`npm run test:crypto`).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-23 — Step 0 confirmed on iPhone
+- Verified standalone PWA on iOS 26.6.1: `Balanced (480p)` 4.0s clip = `532 KB` (`640×480` MP4), voice note 2.7s = `18 KB` (`audio/mp4`), push permission granted, local alerts working.
+- Clarified iOS Photos restriction: PWAs use the Share Sheet → **Save Video** rather than silent Camera Roll writes.

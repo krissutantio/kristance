@@ -1,91 +1,86 @@
-# Setup Guide (Step 0)
+# Setup Guide
 
-This guide walks you through putting **Kristance** on a free HTTPS link using **Cloudflare Pages**, installing it on your iPhone, and running the Step 0 hardware checks. No credit card is required.
+This guide covers putting **Kristance** online for free using **Cloudflare Pages** and **Supabase**, with no credit card required.
 
 ---
 
-## 1. Push Step 0 to GitHub
+## Step 1: Supabase Free Plan Setup (Sign-in, Pairing & E2EE)
 
+### 1. Push Step 1 to GitHub
 From the `Kristance` folder in Terminal:
-
 ```bash
-git push -u origin main
+git push
 ```
 
-Your code stays private inside `https://github.com/krissutantio/kristance`.
+### 2. Create a free Supabase project
+1. Go to [supabase.com](https://supabase.com) and sign in / create a free account (no credit card needed).
+2. Click **New project**.
+3. Choose:
+   - **Name:** `kristance`
+   - **Database Password:** generate a strong one and save it in Apple Passwords (you won't need it in the app).
+   - **Region:** pick one close to you both (either partner's coast is fine).
+   - **Plan:** **Free**.
+4. Wait ~1 minute for the project to finish starting.
+
+### 3. Run the Step 1 database setup script
+1. In the Supabase left sidebar, click **SQL Editor** → **New query**.
+2. Open [supabase/migrations/001_step1_auth_pairing.sql](../supabase/migrations/001_step1_auth_pairing.sql) in your project, copy the entire file, and paste it into the SQL Editor.
+3. Click **Run**. You should see **Success. No rows returned**.
+   *(This creates the `couples`, `profiles`, and `encrypted_pings` tables, enables Row-Level Security, turns on Realtime, and installs the hard 2-user sign-up lock.)*
+
+### 4. Turn off email confirmation (important for iPhone Home Screen!)
+1. In Supabase left sidebar, click **Authentication** → **Sign In / Providers** (or **Providers**) → **Email**.
+2. Toggle **Confirm email** to **OFF**.
+3. Click **Save**.
+   *(Why: Supabase's free plan limits emails to 2 per hour, and confirmation links open in Safari instead of your Home Screen app. Our hard 2-user database trigger and one-time pairing code keep sign-ups locked to just the two of you.)*
+
+### 5. Add the two PUBLIC keys to Cloudflare Pages
+1. In Supabase, go to **Project Settings** (gear icon) → **API** (or **API Keys**).
+2. Copy:
+   - **Project URL** (`https://xxxx.supabase.co`)
+   - **anon public key** *(starts with `eyJ...` or `sb_publishable_...`)*
+   > **Security warning:** NEVER copy or paste the `service_role` / `secret` key anywhere in Cloudflare Pages, code, or GitHub!
+3. Open **Cloudflare Dashboard** → **Workers & Pages** → **kristance** → **Settings** → **Environment variables** (or **Variables and Secrets**).
+4. Add both variables (for **Production**):
+   - `VITE_SUPABASE_URL` = *(your Project URL)*
+   - `VITE_SUPABASE_ANON_KEY` = *(your anon public key)*
+5. Go to **Deployments** in Cloudflare Pages → click the `...` menu on the latest deployment → **Retry deployment** (so Cloudflare rebuilds the app with the new variables).
+
+### 6. Test Step 1 on both iPhones
+1. Open **Kristance** from your **Home Screen icon** (you may need to close/reopen it once to pick up the update).
+2. **Account 1 (you):** Create your account with your name, email, and password (8+ chars).
+3. **Account 2 (your girlfriend):** Have her open the Cloudflare Pages URL in Safari, **Add to Home Screen**, open from her Home Screen icon, and create her account.
+   *(Tip: if either of you tests a 3rd email in a private tab, sign-up should be blocked!)*
+4. **Pair long-distance:**
+   - On your phone, tap **Invite Partner** → **Create One-Time Pairing Invite**.
+   - Either show the QR code over FaceTime (she taps **Join Partner → Scan QR Code**), **OR** tap **Copy Pairing Code** / **Copy Link** and send it via iMessage/Signal (she pastes it right inside **Join Partner** in her Home Screen app).
+5. Both phones should unlock into the **Home Screen** with the green **End-to-End Encrypted** badge showing the **exact same Key ID** (`XXXX-XXXX`).
+6. **Save your recovery code** (in Apple Passwords or a safe note) and tap **I saved it safely**.
+7. **Send an Encrypted Hello** between both phones! Tap **Server view** on any message to confirm Supabase only stores scrambled `ciphertext` and `iv`.
+8. *(Optional)* In **Settings**, check **"Also clear local encryption key when signing out"**, sign out, sign back in, and test unlocking with your `KRIS-...` recovery code!
 
 ---
 
-## 2. Create a free Cloudflare Pages site
+## Step 0 Reference: Cloudflare Pages Setup
 
-1. Go to [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) and create a free account (no payment method needed).
-2. In the left sidebar, click **Workers & Pages**.
-3. Click **Create** → choose the **Pages** tab → click **Connect to Git**.
-4. Authorize Cloudflare to access GitHub, then select **Only select repositories** and choose **kristance**.
-5. Click **Begin setup** and enter these exact settings:
-   - **Project name:** `kristance` *(gives you a free link like `https://kristance.pages.dev`)*
+1. Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up).
+2. Go to **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+3. Select the private **`krissutantio/kristance`** repository.
+4. Set:
+   - **Project name:** `kristance`
    - **Production branch:** `main`
-   - **Framework preset:** `Vite` *(or `None` — the two fields below are what matter)*
+   - **Framework preset:** `None` (or `React (Vite)`)
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
-6. Leave Environment variables empty for now (no secret keys needed for Step 0).
-7. Click **Save and Deploy**.
+5. Click **Save and Deploy**.
 
-Cloudflare will build the site in about a minute and give you an `https://...pages.dev` URL. Every future `git push` to `main` automatically updates that URL.
-
----
-
-## 3. Add Kristance to your iPhone Home Screen
-
-iPhone only allows Home Screen notifications (and full-screen camera feel) when opened from the Home Screen icon:
-
-1. Open your Cloudflare Pages URL in **Safari** on your iPhone (iOS 26+).
-2. Tap the **Share** button (square with an up arrow).
-3. Scroll down and tap **Add to Home Screen**.
-4. Confirm the name is **Kristance** and tap **Add**.
-5. Close Safari and open **Kristance** from its new Home Screen icon.
+*(Note: The Step 0 Hardware Check screen is still accessible anytime under **Settings → iPhone Hardware Check**.)*
 
 ---
 
-## 4. Run the Step 0 iPhone checks
+## Optional: Local Apple Push (APNs) test from your Mac
 
-Inside the Home Screen app:
-
-1. **Video Clip Check:**
-   - Try recording a 2–4 second clip on **Balanced (480p)** first.
-   - Check that the preview is right-side up (front camera mirrored, back camera normal), plays back with sound, and note the **file size** (green = under 1 MB).
-   - If Balanced is over 1 MB, also try **Compact (360p)**.
-   - Tap **Flip Camera** and test the other lens.
-   - Tap **Save to iPhone** to confirm the Share Sheet lets you save the video.
-2. **Voice Note Check:**
-   - Record a short 5–10 second voice note, play it back, and check the KB size.
-3. **Notification Check:**
-   - Tap **Enable Notifications** → **Allow**.
-   - Tap **Send Test Now** and confirm the alert appears.
-   - Tap **Send in 5s (Lock-Screen Test)** and **immediately lock your iPhone**. Wait ~5 seconds and confirm it wakes/shows on the Lock Screen.
-4. **Test Summary:**
-   - Tap **Copy Test Report** at the bottom and paste the text back into chat so we can lock in the exact video preset and format for Step 1+.
-
----
-
-## 5. Optional: Full Apple Push (APNs) remote test from your Mac
-
-If you also want to prove a real server-to-iPhone push goes through Apple's servers right now:
-
-1. On your Mac, run:
-   ```bash
-   npm run push:vapid
-   ```
-   This saves your temporary public and private keys to `.env.local` (which Git ignores) and prints **only the public key**.
-2. Open **Remote Apple Push Test (Optional)** in Kristance on your iPhone and paste that **public key** into the input box (or add it as `VITE_VAPID_PUBLIC_KEY` in Cloudflare Pages → Settings → Environment variables and redeploy).
-   > **Important:** Never put `VAPID_PRIVATE_KEY` in Cloudflare Pages or commit `.env.local` to Git.
-3. Tap **Subscribe to Apple Push**, then tap **Copy Subscription JSON**.
-4. Send that JSON to your Mac (e.g., Universal Clipboard, AirDrop, or save it in `.tmp-push-sub.json`, which Git ignores) and run:
-   ```bash
-   npm run push:test -- .tmp-push-sub.json
-   ```
-   Or if it's on your Mac clipboard:
-   ```bash
-   pbpaste | npm run push:test
-   ```
-5. Confirm the `"Remote push worked!"` notification arrives on your iPhone!
+1. Run `npm run push:vapid` (creates gitignored `.env.local` and prints only the public key).
+2. Inside the **Hardware Check** screen → **Remote Apple Push Test (Optional)**, paste the public key.
+3. Tap **Subscribe to Apple Push** → **Copy Subscription JSON**.
+4. On your Mac, run `pbpaste | npm run push:test` (or pass `.tmp-push-sub.json`).

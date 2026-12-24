@@ -2,7 +2,7 @@
 
 A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-distance relationship.
 
-> **Current status:** Step 0 — iPhone Check (testing camera recording, voice notes, and Home Screen notifications on real iOS 26+ hardware before building Step 1).
+> **Current status:** Step 0 confirmed on iPhone (iOS 26.6.1)! **Step 1 (Sign-in, long-distance pairing & end-to-end encryption)** is built and ready for Supabase setup and two-iPhone testing.
 
 ## Version 1 features
 
@@ -28,33 +28,35 @@ A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-
 
 ## Privacy promises
 
-- End-to-end encryption (`AES-GCM-256`) on the iPhone for clips, photos, captions, notes, and voice notes (wired up in Step 1+).
-- Exactly two accounts paired by a one-time invite code; sign-ups close after pairing.
+- End-to-end encryption (`AES-GCM-256`) on the iPhone for clips, photos, captions, notes, and voice notes. The server only stores unreadable ciphertext.
+- Exactly two accounts paired by a one-time invite code; sign-ups close automatically after pairing.
+- Recovery code backup (with checksum) so losing local phone storage doesn't lose access.
 - Generic notification text only — never includes captions or messages.
 - Zero ads, analytics, location tracking, or third-party trackers.
-- No secret keys ever committed to Git or placed in frontend code.
+- No secret keys (`service_role`, `VAPID_PRIVATE_KEY`) ever committed to Git or placed in frontend code.
 
 ## Tech stack (all free, no credit card)
 
-- **Web app:** React + TypeScript + Vite (minimal dependencies), installed to iPhone Home Screen from Safari.
+- **Web app:** React + TypeScript + Vite (`@supabase/supabase-js`, `qrcode`, `jsqr`), installed to iPhone Home Screen from Safari.
 - **Hosting:** Cloudflare Pages connected to this private GitHub repository (`npm run build` → `dist`).
-- **Backend (Step 1+):** Supabase Free Plan (email + password auth, database with Row-Level Security, realtime sync, encrypted storage, `pg_cron` + Edge Functions for hourly prompts and 30-day cleanup).
+- **Backend:** Supabase Free Plan (email + password auth, database with Row-Level Security, 2-user DB trigger, realtime sync; storage & scheduled Edge Functions in Steps 2–3).
 
 ## Local commands
 
 ```bash
-npm install        # install dependencies
-npm run dev        # local dev server
-npm run build      # typecheck + production build into dist/
-npm run preview    # preview production build locally
-npm run icons      # regenerate Home Screen PNG icons
-npm run push:vapid # generate local VAPID keys for optional Step 0 APNs test
-npm run push:test  # send one remote test push from your Mac
+npm install         # install dependencies
+npm run dev         # local dev server
+npm run build       # typecheck + production build into dist/
+npm run preview     # preview production build locally
+npm run test:crypto # run automated E2EE, recovery code & pairing tests
+npm run icons       # regenerate Home Screen PNG icons
+npm run push:vapid  # generate local VAPID keys for optional APNs test
+npm run push:test   # send one remote test push from your Mac
 ```
 
 ## Documentation
 
-- [docs/SETUP.md](docs/SETUP.md) — GitHub push, Cloudflare Pages setup, iPhone install, and optional remote push test
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Tech overview, privacy/E2EE boundaries, free-tier limits, and key decisions
+- [docs/SETUP.md](docs/SETUP.md) — Cloudflare Pages setup, Supabase Step 1 setup, and iPhone test checklists
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Real iPhone metrics, Step 1 schema/RLS, E2EE design, and free-tier budgets
 - [docs/PROGRESS.md](docs/PROGRESS.md) — Step-by-step build log and verification status
 - [PROJECT.md](PROJECT.md) — Original project brief
