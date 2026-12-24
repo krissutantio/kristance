@@ -148,8 +148,12 @@ export function TodayScreen({
       };
 
       if (cached) {
-        await hydrateRows(cached.clips ?? [], cached.reactions ?? []);
+        const cachedClips = cached.clips ?? [];
+        await hydrateRows(cachedClips, cached.reactions ?? []);
         setLoading(false);
+        if (cachedClips.length > 0 && (typeof navigator === 'undefined' || navigator.onLine)) {
+          void warmMediaCache(cachedClips.map((c) => c.storage_path));
+        }
       } else {
         setLoading(true);
       }
@@ -185,7 +189,7 @@ export function TodayScreen({
 
         await hydrateRows(dayClips, rawReactions);
         writeOfflineCache(cacheKey, { clips: dayClips, reactions: rawReactions });
-        if (dateStr === todayDate && dayClips.length > 0) {
+        if (dayClips.length > 0) {
           void warmMediaCache(dayClips.map((c) => c.storage_path));
         }
       } catch (err) {
@@ -626,7 +630,6 @@ export function TodayScreen({
 
       {playingDay && (
         <DailyVlogPlayerModal
-          dateLabel={formatDateHeader(selectedDate, todayDate)}
           clips={chronologicalClips}
           captions={captions}
           myProfile={profile}

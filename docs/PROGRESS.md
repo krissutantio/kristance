@@ -37,6 +37,12 @@
 
 ## Changelog
 
+### 2026-12-24 — Day Vlog fast preloading & auto-exit
+- Added a 16-item in-memory decrypted blob LRU cache (`loadDecryptedMediaBlob` + `clearMemoryMediaCache`) and parallel cache warming (`concurrency = 3`) in `src/lib/clipsApi.ts`.
+- Wired `warmMediaCache()` for every selected date on `TodayScreen.tsx` (including cached hydration) so clips start warm before tapping **Play Day Vlog**.
+- Updated `DailyVlogPlayerModal.tsx` to dedupe in-flight decrypts, swap synchronously when already decrypted (zero loading flash), pre-decrypt the next 3 clips in parallel, pre-buffer the next MP4 in a hidden `<video preload="auto">`, and **auto-exit back to Today** after the final clip (removing the replay/exit screen).
+- Cleared in-memory decrypted blobs on cache clear, unpair, sign-out with key wipe, and account deletion.
+
 ### 2026-12-24 — Wave 1 & Wave 2 Native iOS UI/UX Polish (+ `git push` HTTP 400 fix)
 - **Fixed `git push` HTTP 400:** Soft-reset the unpushed skill commit (`7acb2e7`), untracked `.agents/` + `skills-lock.json`, and added `.agents/`, `.claude/`, and `skills-lock.json` to `.gitignore` so skills stay available locally in Antigravity while GitHub pushes stay fast and tiny.
 - **Wave 1 (zero-bloat craft floor):** Added centered 3-column `<ModalHeader>`, `44×44px` touch targets across all controls, native `.ios-switch` toggle (`role="switch"`), `prefers-reduced-motion` guard, `tabular-nums`, `11px` plushie & tab labels, merged duplicate `.wardrobe-chip` CSS, plain-English Settings/offline copy cleanup, and moved destructive `Delete` actions to calm bottom zones away from `Save to iPhone`.

@@ -101,6 +101,47 @@ export interface LoadDecryptedMediaParams {
   aesKey: CryptoKey;
 }
 
+const MAX_MEM_BLOBS = 16;
+const memoryBlobCache = new Map<string, Blob>();
+
+function memoryKey(storagePath: string, iv: string): string {
+  return `${storagePath}:${iv}`;
+}
+
+function getMemoryBlob(storagePath: string, iv: string): Blob | null {
+  const key = memoryKey(storagePath, iv);
+  const hit = memoryBlobCache.get(key);
+  if (!hit) return null;
+  // Refresh LRU position
+  memoryBlobCache.delete(key);
+  memoryBlobCache.set(key, hit);
+  return hit;
+}
+
+function setMemoryBlob(storagePath: string, iv: string, blob: Blob): void {
+  const key = memoryKey(storagePath, iv);
+  memoryBlobCache.delete(key);
+  memoryBlobCache.set(key, blob);
+  while (memoryBlobCache.size > MAX_MEM_BLOBS) {
+    const oldestKey = memoryBlobCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    memoryBlobCache.delete(oldestKey);
+  }
+}
+
+function evictMemoryByPath(storagePath: string): void {
+  const prefix = `${storagePath}:`;
+  for (const key of [...memoryBlobCache.keys()]) {
+    if (key.startsWith(prefix)) {
+      memoryBlobCache.delete(key);
+    }
+  }
+}
+
+export function clearMemoryMediaCache(): void {
+  memoryBlobCache.clear();
+}
+
 export async function loadDecryptedMediaBlob({
   storagePath,
   iv,
@@ -109,6 +150,11 @@ export async function loadDecryptedMediaBlob({
 }: LoadDecryptedMediaParams): Promise<{ blob: Blob; fromCache: boolean }> {
   if (!supabase) {
     throw new Error('Supabase is not configured.');
+  }
+
+  const memHit = getMemoryBlob(storagePath, iv);
+  if (memHit) {
+    return { blob: memHit, fromCache: true };
   }
 
   let ciphertext = await getCachedMedia(storagePath);
@@ -123,32 +169,41 @@ export async function loadDecryptedMediaBlob({
   }
 
   const plainBytes = await decryptBytes(aesKey, { ciphertext, iv });
-  return {
-    blob: new Blob([toBlobBuffer(plainBytes)], { type: mimeType }),
-    fromCache,
-  };
+  const blob = new Blob([toBlobBuffer(plainBytes)], { type: mimeType });
+  setMemoryBlob(storagePath, iv, blob);
+  return { blob, fromCache };
 }
 
 /**
- * Best-effort background cache warmer for encrypted media objects (sequential to be gentle on mobile).
+ * Best-effort background cache warmer for encrypted media objects (bounded concurrency).
  */
-export async function warmMediaCache(storagePaths: string[]): Promise<void> {
+export async function warmMediaCache(storagePaths: string[], concurrency = 3): Promise<void> {
   if (!supabase) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
   const unique = [...new Set(storagePaths.filter((p) => Boolean(p && p.trim())))];
-  for (const path of unique) {
-    try {
-      const existing = await getCachedMedia(path);
-      if (existing) continue;
-      const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
-      if (error || !data) continue;
-      const ciphertext = new Uint8Array(await data.arrayBuffer());
-      await putCachedMedia(path, ciphertext);
-    } catch {
-      // Best-effort warming only; never interrupt UI flows
+  if (unique.length === 0) return;
+
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), unique.length);
+
+  const worker = async () => {
+    while (cursor < unique.length) {
+      const path = unique[cursor++];
+      try {
+        const existing = await getCachedMedia(path);
+        if (existing) continue;
+        const { data, error } = await supabase!.storage.from(MEDIA_BUCKET).download(path);
+        if (error || !data) continue;
+        const ciphertext = new Uint8Array(await data.arrayBuffer());
+        await putCachedMedia(path, ciphertext);
+      } catch {
+        // Best-effort warming only; never interrupt UI flows
+      }
     }
-  }
+  };
+
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 }
 
 export async function deleteClipAndMedia(
@@ -169,7 +224,12 @@ export async function deleteClipAndMedia(
   const { error: removeErr } = await supabase.storage.from(MEDIA_BUCKET).remove(paths);
   if (removeErr) throw removeErr;
 
-  await Promise.all(paths.map((p) => deleteCachedMedia(p)));
+  await Promise.all(
+    paths.map((p) => {
+      evictMemoryByPath(p);
+      return deleteCachedMedia(p);
+    }),
+  );
 
   const { error: delErr } = await supabase.from('clips').delete().eq('id', clip.id);
   if (delErr) throw delErr;
@@ -284,6 +344,7 @@ export async function deleteReaction(reaction: ClipReactionRow): Promise<void> {
 
   if (reaction.voice_storage_path) {
     await supabase.storage.from(MEDIA_BUCKET).remove([reaction.voice_storage_path]);
+    evictMemoryByPath(reaction.voice_storage_path);
     await deleteCachedMedia(reaction.voice_storage_path);
   }
 

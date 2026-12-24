@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clearMemoryMediaCache } from '../lib/clipsApi';
 import { encodeRecoveryCode } from '../lib/crypto';
 import { formatBytes } from '../lib/media';
 import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
@@ -90,6 +91,7 @@ export function SettingsScreen({
       const { error: rpcErr } = await supabase.rpc('unpair_couple');
       if (rpcErr) throw rpcErr;
       await deleteCoupleKey(couple.id);
+      clearMemoryMediaCache();
       await clearMediaCache();
       clearOfflineCache();
       onUnpaired();
@@ -108,6 +110,7 @@ export function SettingsScreen({
       const { error: rpcErr } = await supabase.rpc('delete_my_account');
       if (rpcErr) throw rpcErr;
       await clearAllVaultKeys();
+      clearMemoryMediaCache();
       await clearMediaCache();
       clearOfflineCache();
       await supabase.auth.signOut();
@@ -202,6 +205,7 @@ export function SettingsScreen({
           disabled={cacheStats.count === 0}
           onClick={() => {
             void clearMediaCache().then(() => {
+              clearMemoryMediaCache();
               setCacheStats({ count: 0, totalBytes: 0 });
               setCacheClearedMsg('Cleared cached clips from this iPhone.');
             });

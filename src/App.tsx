@@ -12,7 +12,7 @@ import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
 import { TodayScreen } from './components/TodayScreen';
 import { VisitScreen } from './components/VisitScreen';
-import { warmMediaCache } from './lib/clipsApi';
+import { clearMemoryMediaCache, warmMediaCache } from './lib/clipsApi';
 import { importAesKey } from './lib/crypto';
 import { clearOfflineCache, writeOfflineCache } from './lib/offlineCache';
 import { ensurePetState } from './lib/petApi';
@@ -277,6 +277,7 @@ export function App() {
   const handleSignOut = async (clearLocalKey = false) => {
     if (clearLocalKey) {
       await clearAllVaultKeys();
+      clearMemoryMediaCache();
       clearOfflineCache();
     }
     if (supabase) {
