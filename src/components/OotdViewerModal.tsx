@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { loadDecryptedMediaBlob } from '../lib/clipsApi';
+import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { formatBytes, saveBlobToDevice } from '../lib/media';
 import { deleteOotdPost, deleteOotdReaction, sendOotdReaction, toggleOotdFavorite } from '../lib/ootdApi';
 import { formatError, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { daysUntilExpiry } from '../lib/timeline';
+import { Portal } from './Portal';
 
 export interface DecryptedOotdReaction {
   row: OotdReactionRow;
@@ -46,6 +47,7 @@ export function OotdViewerModal({
 }: OotdViewerModalProps) {
   const [photoBlob, setPhotoBlob] = useState<Blob | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
   const [loading, setLoading] = useState(true);
   const [noteDraft, setNoteDraft] = useState('');
   const [busyFav, setBusyFav] = useState(false);
@@ -66,11 +68,12 @@ export function OotdViewerModal({
       mimeType: post.mime_type || 'image/jpeg',
       aesKey,
     })
-      .then(({ blob }) => {
+      .then(({ blob, fromCache: hit }) => {
         if (!active) return;
         url = URL.createObjectURL(blob);
         setPhotoBlob(blob);
         setPhotoUrl(url);
+        setFromCache(hit);
       })
       .catch((err) => {
         if (active) setError(formatError(err, 'Could not decrypt this photo.'));
@@ -89,7 +92,11 @@ export function OotdViewerModal({
     setError(null);
     setBusyFav(true);
     try {
-      const updated = await toggleOotdFavorite(post.id, !post.is_favorite);
+      const nextFav = !post.is_favorite;
+      const updated = await toggleOotdFavorite(post.id, nextFav);
+      if (nextFav) {
+        void warmMediaCache([post.storage_path]);
+      }
       onFavoriteChanged(updated);
     } catch (err) {
       setError(formatError(err, 'Could not update favorite.'));
@@ -156,20 +163,22 @@ export function OotdViewerModal({
   const noteReactions = reactions.filter((r) => r.row.kind === 'note');
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View outfit">
-      <div className="sheet-shell">
-        <header className="ios-topbar">
-          <div>
-            <h2 className="ios-topbar-title">{posterName}&apos;s Fit</h2>
-            <p className="ios-topbar-sub">
-              {post.local_date} · {formatBytes(post.size_bytes)} ·{' '}
-              {post.is_favorite ? 'Kept encrypted' : `${daysLeft}d left`}
-            </p>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            Done
-          </button>
-        </header>
+    <Portal>
+      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View outfit">
+        <div className="sheet-shell">
+          <header className="ios-topbar">
+            <button type="button" className="icon-btn" onClick={onClose}>
+              ‹ Back
+            </button>
+            <div style={{ flex: '1 1 auto', minWidth: 0, textAlign: 'right' }}>
+              <h2 className="ios-topbar-title" style={{ fontSize: 17 }}>{posterName}&apos;s Fit</h2>
+              <p className="ios-topbar-sub">
+                {post.local_date} · {formatBytes(post.size_bytes)} ·{' '}
+                {post.is_favorite ? 'Kept encrypted' : `${daysLeft}d left`}
+                {fromCache ? ' · cached' : ''}
+              </p>
+            </div>
+          </header>
 
         <div className="ios-content">
           {error && <div className="notice notice-danger">{error}</div>}
@@ -326,5 +335,6 @@ export function OotdViewerModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

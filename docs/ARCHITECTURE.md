@@ -31,12 +31,19 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 ## Step 6 architecture: daily vlog playback, polish & upkeep
 
-- `src/components/DailyVlogPlayerModal.tsx` — Instagram-Stories-style full-screen chronological player (`sortClipsChronologically`), segmented progress bar, background pre-decryption of the next clip from `mediaCache`, iOS autoplay fallback (`Tap to Play`), `min-height: 0` stage so bottom controls stay pinned above the Home Indicator, and end-of-day replay screen.
-- `supabase/migrations/007_step6_pet_upgrades.sql` — adds `pet_state.plushie_outfits` (per-kid outfit JSONB map) and tamper-proof `public.pet_reward_claims` (unique `(couple_id, claim_key)`, **no `DELETE` grant for `authenticated`** so deleting & reposting cannot farm snacks or outfits).
+- `src/components/Portal.tsx` — mounts all full-screen modals (`DailyVlogPlayerModal`, `ClipViewerModal`, `ClipRecorderModal`, `OotdViewerModal`, `OotdComposerModal`, `QrScannerModal`) and `.floating-toast` banners directly into `document.body` so they escape `.ios-content`'s iOS WebKit scroll stacking context and sit cleanly above `.ios-topbar` & `.ios-tabbar`.
+- `src/components/DailyVlogPlayerModal.tsx` — Instagram-Stories-style full-screen chronological player (`sortClipsChronologically`), segmented progress bar, background pre-decryption of the next clip from `mediaCache`, iOS autoplay fallback (`Tap to Play`), translucent paused resume pill, and `height: 100%; max-height: 100%` layout so **⏮ Prev · ⏸ Pause · 🔊 Sound · ⏭ Next** stay pinned cleanly above the Home Indicator.
+- `supabase/migrations/007_step6_pet_upgrades.sql` — adds `pet_state.plushie_outfits` (per-kid outfit JSONB map) and tamper-proof `public.pet_reward_claims` (unique `(couple_id, claim_key)`, **no `DELETE` grant for `authenticated`** so deleting & reposting cannot farm snacks, daily task credit, or outfits).
+- `supabase/migrations/008_step6_streaks_shop.sql` — adds `daily_tasks` (JSONB 7-day rolling map), `streak_days`, `best_streak_days`, and `last_streak_date` on `pet_state`, re-asserting explicit `authenticated` and `service_role` grants.
+- **3-track outfit progression (`src/lib/petLogic.ts`, `src/lib/petApi.ts`, `src/components/PetsScreen.tsx`):**
+  - **Both-partner 5-task daily streak:** Each partner completes `1 OOTD + 2 hourly clips + 2 pet feeds` per day (total 5/5 each). When both hit 5/5, the shared streak advances and unlocks exclusive skins at **1d (Rosy Bow Tie), 3d (Cozy Scarf), 5d (Flower Crown), 10d (French Beret), 15d (Gold Crown)**.
+  - **Snack Shop:** Spend Cozy Snacks directly on **Knit Beanie (6), Cool Shades (8), Bucket Hat (10), Headphones (14)**.
+  - **Activity Milestones:** **Party Hat** (1st clip) and **Tiny Chef Hat** (10× crew feeds).
+  - **OOTD once-a-day rule:** Posting an OOTD grants `+2 snacks` and `1/1` daily OOTD task credit strictly once per day per partner (enforced via `pet_reward_claims`).
 - `src/components/PlushieArt.tsx` — `PLUSHIE_ANCHORS` gives every plushie custom anatomical coordinates so bow ties, scarves, sunglasses, headphones, and hats fit naturally across all 10 kids (including Bows, Ellie, and Chubs).
-- `src/lib/offlineCache.ts` — lightweight `localStorage` cache storing **encrypted rows only** so switching tabs offline in Airplane Mode hydrates immediately instead of hanging on `"Loading..."`.
+- `src/lib/offlineCache.ts` + `warmMediaCache()` (`src/lib/clipsApi.ts`) — lightweight `localStorage` cache storing **encrypted rows only** (kept synced on mutations & Realtime updates) paired with sequential background IndexedDB ciphertext warming in `App.tsx`, `OotdScreen.tsx`, `OotdViewerModal.tsx`, and `TodayScreen.tsx` so favorited OOTDs, today's clips, and the Pets room work reliably offline.
 - `vite.config.ts` — splits `react`, `supabase`, and `qr` into dedicated vendor chunks so production builds have zero chunk-size warnings.
-- `TodayScreen.tsx` & `OotdScreen.tsx` — pinned `.floating-toast` reward banners with dismiss button; `computeClipReward` unlocks a welcome outfit on clip #1 and every 3rd clip thereafter (plus daily both-posted bonus).
+- `TodayScreen.tsx`, `OotdScreen.tsx`, `PetsScreen.tsx` — pinned `.floating-toast` reward banners (portaled to `document.body`) with dismiss button.
 - `App.tsx` — live `online`/`offline` banner reminding users cached clips still play offline.
 - `docs/UPKEEP.md` — plain-English guide covering 7-day Supabase restore, free-tier budgets, recovery codes, and push troubleshooting.
 

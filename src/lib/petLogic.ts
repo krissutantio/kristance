@@ -1,5 +1,5 @@
 /**
- * Pure virtual pet crew logic for Kristance Step 5.
+ * Pure virtual pet crew logic for Kristance.
  * Zero DOM dependencies so Node unit tests can run directly against this module.
  */
 
@@ -35,26 +35,70 @@ export const PLUSHIE_ROSTER: PlushieInfo[] = [
   { id: 'bows', name: 'Bows', species: 'Turtle', note: 'Sunny yellow turtle, green shell' },
 ];
 
+export type OutfitUnlockRule =
+  | { kind: 'starter' }
+  | { kind: 'streak'; days: number }
+  | { kind: 'shop'; cost: number }
+  | { kind: 'milestone'; metric: 'clips' | 'feeds'; target: number; hint: string };
+
 export interface PetOutfit {
   id: string;
   label: string;
   icon: string;
+  unlock: OutfitUnlockRule;
 }
 
+export const STREAK_MILESTONES = [1, 3, 5, 10, 15] as const;
+
 export const PET_OUTFITS: PetOutfit[] = [
-  { id: 'none', label: 'Au Naturel', icon: '✨' },
-  { id: 'bow_tie', label: 'Rosy Bow Tie', icon: '🎀' },
-  { id: 'beanie', label: 'Knit Beanie', icon: '🧶' },
-  { id: 'sunglasses', label: 'Cool Shades', icon: '🕶️' },
-  { id: 'flower_crown', label: 'Flower Crown', icon: '🌼' },
-  { id: 'scarf', label: 'Cozy Scarf', icon: '🧣' },
-  { id: 'party_hat', label: 'Party Hat', icon: '🥳' },
-  { id: 'chef_hat', label: 'Tiny Chef Hat', icon: '👨‍🍳' },
-  { id: 'beret', label: 'French Beret', icon: '🎨' },
-  { id: 'crown', label: 'Gold Crown', icon: '👑' },
-  { id: 'headphones', label: 'Headphones', icon: '🎧' },
-  { id: 'bucket_hat', label: 'Bucket Hat', icon: '👒' },
+  { id: 'none', label: 'Au Naturel', icon: '✨', unlock: { kind: 'starter' } },
+  // Both-partner 5-task daily streak outfits (1, 3, 5, 10, 15 days)
+  { id: 'bow_tie', label: 'Rosy Bow Tie', icon: '🎀', unlock: { kind: 'streak', days: 1 } },
+  { id: 'scarf', label: 'Cozy Scarf', icon: '🧣', unlock: { kind: 'streak', days: 3 } },
+  { id: 'flower_crown', label: 'Flower Crown', icon: '🌼', unlock: { kind: 'streak', days: 5 } },
+  { id: 'beret', label: 'French Beret', icon: '🎨', unlock: { kind: 'streak', days: 10 } },
+  { id: 'crown', label: 'Gold Crown', icon: '👑', unlock: { kind: 'streak', days: 15 } },
+  // Snack Shop outfits (spend Cozy Snacks)
+  { id: 'beanie', label: 'Knit Beanie', icon: '🧶', unlock: { kind: 'shop', cost: 6 } },
+  { id: 'sunglasses', label: 'Cool Shades', icon: '🕶️', unlock: { kind: 'shop', cost: 8 } },
+  { id: 'bucket_hat', label: 'Bucket Hat', icon: '👒', unlock: { kind: 'shop', cost: 10 } },
+  { id: 'headphones', label: 'Headphones', icon: '🎧', unlock: { kind: 'shop', cost: 14 } },
+  // Activity milestone outfits
+  {
+    id: 'party_hat',
+    label: 'Party Hat',
+    icon: '🥳',
+    unlock: { kind: 'milestone', metric: 'clips', target: 1, hint: 'Post your 1st clip' },
+  },
+  {
+    id: 'chef_hat',
+    label: 'Tiny Chef Hat',
+    icon: '👨‍🍳',
+    unlock: { kind: 'milestone', metric: 'feeds', target: 10, hint: 'Feed the crew 10×' },
+  },
 ];
+
+export const DAILY_TASK_TARGETS = {
+  ootd: 1,
+  clips: 2,
+  feeds: 2,
+} as const;
+
+export interface DailyTaskProgress {
+  ootd: number;
+  clips: number;
+  feeds: number;
+}
+
+export type DailyTaskMap = Record<string, Record<string, DailyTaskProgress>>;
+
+export interface PartnerDailySummary {
+  ootd: number;
+  clips: number;
+  feeds: number;
+  completedCount: number;
+  isComplete: boolean;
+}
 
 export function getPlushieInfo(id: string): PlushieInfo {
   return PLUSHIE_ROSTER.find((p) => p.id === id) ?? PLUSHIE_ROSTER[0];
@@ -85,6 +129,223 @@ export function buildOotdClaimKey(userId: string, localDate: string): string {
 
 export function buildBothBonusClaimKey(localDate: string): string {
   return `both_bonus:${localDate}`;
+}
+
+export function getPartnerDailyProgress(
+  dailyTasks: DailyTaskMap | null | undefined,
+  localDate: string,
+  userId: string,
+): PartnerDailySummary {
+  const raw = dailyTasks?.[localDate]?.[userId];
+  const ootd = Math.max(0, Math.min(DAILY_TASK_TARGETS.ootd, raw?.ootd ?? 0));
+  const clips = Math.max(0, Math.min(DAILY_TASK_TARGETS.clips, raw?.clips ?? 0));
+  const feeds = Math.max(0, Math.min(DAILY_TASK_TARGETS.feeds, raw?.feeds ?? 0));
+  const completedCount = ootd + clips + feeds;
+  return {
+    ootd,
+    clips,
+    feeds,
+    completedCount,
+    isComplete: completedCount >= 5,
+  };
+}
+
+export function previousDateString(localDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate);
+  if (!match) return localDate;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month, day));
+  dt.setUTCDate(dt.getUTCDate() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+export function pruneDailyTasks(
+  dailyTasks: DailyTaskMap | null | undefined,
+  referenceDate: string,
+  keepDays = 7,
+): DailyTaskMap {
+  if (!dailyTasks) return {};
+  let cutoff = referenceDate;
+  for (let i = 1; i < keepDays; i += 1) {
+    cutoff = previousDateString(cutoff);
+  }
+  const next: DailyTaskMap = {};
+  for (const [dateKey, perUser] of Object.entries(dailyTasks)) {
+    if (dateKey >= cutoff) {
+      next[dateKey] = perUser;
+    }
+  }
+  return next;
+}
+
+export function getActiveStreakDays(
+  streakDays: number,
+  lastStreakDate: string | null | undefined,
+  todayDate: string,
+): number {
+  if (!streakDays || streakDays <= 0 || !lastStreakDate) return 0;
+  if (lastStreakDate === todayDate) return streakDays;
+  if (lastStreakDate === previousDateString(todayDate)) return streakDays;
+  // Partner in a timezone ahead of us may already have completed tomorrow's date
+  if (lastStreakDate > todayDate) return streakDays;
+  return 0;
+}
+
+export function getNextStreakOutfit(unlockedOutfits: string[]): PetOutfit | null {
+  const unlocked = new Set(['none', ...unlockedOutfits]);
+  const streakOutfits = PET_OUTFITS.filter(
+    (o): o is PetOutfit & { unlock: { kind: 'streak'; days: number } } =>
+      o.unlock.kind === 'streak',
+  ).sort((a, b) => a.unlock.days - b.unlock.days);
+  return streakOutfits.find((o) => !unlocked.has(o.id)) ?? null;
+}
+
+export interface DailyTaskEventResult {
+  nextDailyTasks: DailyTaskMap;
+  nextStreakDays: number;
+  nextBestStreak: number;
+  nextLastStreakDate: string | null;
+  streakIncremented: boolean;
+  newlyUnlockedIds: string[];
+  userTaskCount: number;
+}
+
+export function applyDailyTaskEvent(params: {
+  dailyTasks: DailyTaskMap | null | undefined;
+  localDate: string;
+  userId: string;
+  partnerIds: string[];
+  taskType: 'ootd' | 'clip' | 'feed';
+  streakDays: number;
+  bestStreakDays: number;
+  lastStreakDate: string | null | undefined;
+  unlockedOutfits: string[];
+}): DailyTaskEventResult {
+  const nextDailyTasks: DailyTaskMap = {};
+  if (params.dailyTasks) {
+    for (const [dKey, perUser] of Object.entries(params.dailyTasks)) {
+      nextDailyTasks[dKey] = {};
+      for (const [uKey, prog] of Object.entries(perUser)) {
+        nextDailyTasks[dKey][uKey] = {
+          ootd: prog?.ootd ?? 0,
+          clips: prog?.clips ?? 0,
+          feeds: prog?.feeds ?? 0,
+        };
+      }
+    }
+  }
+
+  const dayBucket = nextDailyTasks[params.localDate] ?? {};
+  const existing = dayBucket[params.userId] ?? { ootd: 0, clips: 0, feeds: 0 };
+  const updated: DailyTaskProgress = { ...existing };
+
+  if (params.taskType === 'ootd') updated.ootd += 1;
+  else if (params.taskType === 'clip') updated.clips += 1;
+  else updated.feeds += 1;
+
+  dayBucket[params.userId] = updated;
+  nextDailyTasks[params.localDate] = dayBucket;
+
+  const pruned = pruneDailyTasks(nextDailyTasks, params.localDate, 7);
+  const userSummary = getPartnerDailyProgress(pruned, params.localDate, params.userId);
+
+  const distinctPartners = [...new Set(params.partnerIds.filter(Boolean))];
+  const bothComplete =
+    distinctPartners.length >= 2 &&
+    distinctPartners.every((pid) => getPartnerDailyProgress(pruned, params.localDate, pid).isComplete);
+
+  let nextStreakDays = Math.max(0, params.streakDays || 0);
+  let nextBestStreak = Math.max(nextStreakDays, params.bestStreakDays || 0);
+  let nextLastStreakDate = params.lastStreakDate ?? null;
+  let streakIncremented = false;
+  const newlyUnlockedIds: string[] = [];
+
+  if (
+    bothComplete &&
+    nextLastStreakDate !== params.localDate &&
+    (!nextLastStreakDate || params.localDate > nextLastStreakDate)
+  ) {
+    nextStreakDays =
+      nextLastStreakDate === previousDateString(params.localDate) ? nextStreakDays + 1 : 1;
+    nextBestStreak = Math.max(nextBestStreak, nextStreakDays);
+    nextLastStreakDate = params.localDate;
+    streakIncremented = true;
+
+    const unlockedSet = new Set(['none', ...params.unlockedOutfits]);
+    for (const outfit of PET_OUTFITS) {
+      if (
+        outfit.unlock.kind === 'streak' &&
+        outfit.unlock.days <= nextStreakDays &&
+        !unlockedSet.has(outfit.id)
+      ) {
+        newlyUnlockedIds.push(outfit.id);
+      }
+    }
+  }
+
+  return {
+    nextDailyTasks: pruned,
+    nextStreakDays,
+    nextBestStreak,
+    nextLastStreakDate,
+    streakIncremented,
+    newlyUnlockedIds,
+    userTaskCount: userSummary.completedCount,
+  };
+}
+
+export function checkMilestoneUnlocks(params: {
+  clipRewardCount: number;
+  totalFed: number;
+  unlockedOutfits: string[];
+}): string[] {
+  const unlockedSet = new Set(['none', ...params.unlockedOutfits]);
+  const newlyUnlocked: string[] = [];
+  for (const outfit of PET_OUTFITS) {
+    if (outfit.unlock.kind !== 'milestone' || unlockedSet.has(outfit.id)) continue;
+    if (outfit.unlock.metric === 'clips' && params.clipRewardCount >= outfit.unlock.target) {
+      newlyUnlocked.push(outfit.id);
+    }
+    if (outfit.unlock.metric === 'feeds' && params.totalFed >= outfit.unlock.target) {
+      newlyUnlocked.push(outfit.id);
+    }
+  }
+  return newlyUnlocked;
+}
+
+export function computeShopPurchase(params: {
+  foodCount: number;
+  unlockedOutfits: string[];
+  outfitId: string;
+}): {
+  nextFoodCount: number;
+  nextUnlockedOutfits: string[];
+  outfit: PetOutfit;
+} {
+  const outfit = PET_OUTFITS.find((o) => o.id === params.outfitId);
+  if (!outfit) {
+    throw new Error('Outfit not found.');
+  }
+  if (outfit.unlock.kind !== 'shop') {
+    throw new Error(`${outfit.label} cannot be bought in the Snack Shop.`);
+  }
+  const currentSet = new Set(['none', ...params.unlockedOutfits]);
+  if (currentSet.has(outfit.id)) {
+    throw new Error(`${outfit.label} is already unlocked.`);
+  }
+  if (params.foodCount < outfit.unlock.cost) {
+    throw new Error(
+      `Need ${outfit.unlock.cost} snacks for ${outfit.label} (${params.foodCount} available).`,
+    );
+  }
+  currentSet.add(outfit.id);
+  return {
+    nextFoodCount: params.foodCount - outfit.unlock.cost,
+    nextUnlockedOutfits: [...currentSet],
+    outfit,
+  };
 }
 
 export interface PetMoodResult {
@@ -160,14 +421,6 @@ export function computePetMood(params: {
   };
 }
 
-export function pickNextLockedOutfit(unlockedOutfits: string[]): string | null {
-  const set = new Set(unlockedOutfits);
-  for (const outfit of PET_OUTFITS) {
-    if (!set.has(outfit.id)) return outfit.id;
-  }
-  return null;
-}
-
 export interface ClipRewardResult {
   nextFoodCount: number;
   nextClipRewardCount: number;
@@ -189,28 +442,21 @@ export function computeClipReward(params: {
   let foodEarned = 2;
   const nextClipRewardCount = params.clipRewardCount + 1;
   const nextUnlockedOutfits = [...new Set(['none', ...params.unlockedOutfits])];
-  const unlockedOutfitIds: string[] = [];
-
-  // Unlock a welcome outfit on the very first clip AND every 3rd clip thereafter
-  if (nextClipRewardCount === 1 || nextClipRewardCount % 3 === 0) {
-    const nextOutfit = pickNextLockedOutfit(nextUnlockedOutfits);
-    if (nextOutfit) {
-      nextUnlockedOutfits.push(nextOutfit);
-      unlockedOutfitIds.push(nextOutfit);
-    }
+  const unlockedOutfitIds = checkMilestoneUnlocks({
+    clipRewardCount: nextClipRewardCount,
+    totalFed: 0,
+    unlockedOutfits: nextUnlockedOutfits,
+  });
+  for (const id of unlockedOutfitIds) {
+    if (!nextUnlockedOutfits.includes(id)) nextUnlockedOutfits.push(id);
   }
 
   let gotBothBonus = false;
   let nextLastBonusDate = params.lastBonusDate;
   if (params.bothPostedToday && params.lastBonusDate !== params.localDate) {
     gotBothBonus = true;
-    foodEarned += 4;
+    foodEarned += 3;
     nextLastBonusDate = params.localDate;
-    const bonusOutfit = pickNextLockedOutfit(nextUnlockedOutfits);
-    if (bonusOutfit) {
-      nextUnlockedOutfits.push(bonusOutfit);
-      unlockedOutfitIds.push(bonusOutfit);
-    }
   }
 
   return {
@@ -226,24 +472,14 @@ export function computeClipReward(params: {
 
 export interface OotdRewardResult {
   nextFoodCount: number;
-  nextUnlockedOutfits: string[];
   foodEarned: number;
-  unlockedOutfitId: string | null;
 }
 
 export function computeOotdReward(params: {
   foodCount: number;
-  unlockedOutfits: string[];
 }): OotdRewardResult {
-  const nextUnlockedOutfits = [...new Set(['none', ...params.unlockedOutfits])];
-  const unlockedOutfitId = pickNextLockedOutfit(nextUnlockedOutfits);
-  if (unlockedOutfitId) {
-    nextUnlockedOutfits.push(unlockedOutfitId);
-  }
   return {
-    nextFoodCount: params.foodCount + 1,
-    nextUnlockedOutfits,
-    foodEarned: 1,
-    unlockedOutfitId,
+    nextFoodCount: params.foodCount + 2,
+    foodEarned: 2,
   };
 }

@@ -3,6 +3,7 @@ import { uploadEncryptedClip } from '../lib/clipsApi';
 import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
 import { formatError, type ClipRow } from '../lib/supabase';
 import { formatHourSlot } from '../lib/timeline';
+import { Portal } from './Portal';
 
 interface ClipRecorderModalProps {
   coupleId: string;
@@ -285,7 +286,8 @@ export function ClipRecorderModal({
   const durationSec = recordedDurationMs / 1000;
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Record daily clip">
+    <Portal>
+      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Record daily clip">
       <div className="sheet-shell">
         <header className="ios-topbar">
           <div>
@@ -412,5 +414,6 @@ export function ClipRecorderModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

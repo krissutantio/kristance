@@ -7,7 +7,7 @@ A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-
 ## Version 1 features
 
 - **Hourly vlogs:** Local waking-hour prompts (with low-key mode and pause), 2–4 second video clips with optional captions, side-by-side daily timeline with neutral *"busy or asleep"* cards for missed hours, sequential daily playback, and emoji or voice-note reactions.
-- **Shared virtual pet crew:** Your 10 stuffed animal kids hanging out in one synced cozy room — earning food and outfits from clips and OOTDs, getting a bonus when both post, packing a suitcase before your next visit, and napping peacefully when quiet.
+- **Shared virtual pet crew:** Your 10 stuffed animal kids hanging out in one synced cozy room — each wears their own outfit, earning snacks and skins via a **both-partner 5-task daily streak** (1 OOTD + 2 hourly clips + 2 feeds; unlocks at 1, 3, 5, 10, 15 days), the **Snack Shop** (spend Cozy Snacks), and activity milestones, packing a suitcase before your next visit, and napping peacefully when quiet.
 - **Visit countdown:** Time-zone-accurate countdown to your next visit (or a warm prompt to plan one) plus a shared checkable list of things to do together.
 - **Outfit of the day (OOTD):** One photo each per day, side-by-side view, emoji or short-note reactions, and a private calendar of past outfits with favorites (**Option B:** regular OOTDs delete from the server after 30 days; starred favorites stay encrypted on the server).
 

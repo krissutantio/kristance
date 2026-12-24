@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  PET_OUTFITS,
   PLUSHIE_ROSTER,
+  applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
   buildOotdClaimKey,
+  checkMilestoneUnlocks,
   computeClipReward,
   computeOotdReward,
   computePetMood,
+  computeShopPurchase,
+  getActiveStreakDays,
+  getNextStreakOutfit,
+  getPartnerDailyProgress,
   getPlushieOutfit,
+  previousDateString,
 } from '../src/lib/petLogic.ts';
 
 test('PLUSHIE_ROSTER contains all 10 named stuffed animal kids including Bows', () => {
@@ -73,7 +79,7 @@ test('computePetMood handles happy, gentle naps, and progressive suitcase packin
   assert.equal(stage3.packingStage, 3);
 });
 
-test('computeClipReward unlocks welcome outfit on clip #1, every 3rd clip, and one-time both-posted bonus', () => {
+test('computeClipReward unlocks party_hat on clip #1 and awards one-time both-posted bonus snacks', () => {
   const first = computeClipReward({
     foodCount: 3,
     clipRewardCount: 0,
@@ -83,33 +89,32 @@ test('computeClipReward unlocks welcome outfit on clip #1, every 3rd clip, and o
     localDate: '2026-12-24',
   });
   assert.equal(first.foodEarned, 2);
-  assert.equal(first.unlockedOutfitIds.length, 1);
+  assert.equal(first.nextFoodCount, 5);
+  assert.deepEqual(first.unlockedOutfitIds, ['party_hat']);
 
-  const r1 = computeClipReward({
-    foodCount: 3,
+  const third = computeClipReward({
+    foodCount: 5,
     clipRewardCount: 2,
-    unlockedOutfits: ['none'],
+    unlockedOutfits: first.nextUnlockedOutfits,
     bothPostedToday: false,
     lastBonusDate: null,
     localDate: '2026-12-24',
   });
-  assert.equal(r1.foodEarned, 2);
-  assert.equal(r1.nextFoodCount, 5);
-  assert.equal(r1.gotBothBonus, false);
-  assert.equal(r1.unlockedOutfitIds.length, 1);
+  assert.equal(third.foodEarned, 2);
+  assert.equal(third.nextFoodCount, 7);
+  assert.equal(third.unlockedOutfitIds.length, 0);
 
   const bonus = computeClipReward({
-    foodCount: 5,
+    foodCount: 7,
     clipRewardCount: 3,
-    unlockedOutfits: r1.nextUnlockedOutfits,
+    unlockedOutfits: third.nextUnlockedOutfits,
     bothPostedToday: true,
     lastBonusDate: null,
     localDate: '2026-12-24',
   });
   assert.equal(bonus.gotBothBonus, true);
-  assert.equal(bonus.foodEarned, 6);
+  assert.equal(bonus.foodEarned, 5); // 2 base + 3 both-posted bonus
   assert.equal(bonus.nextLastBonusDate, '2026-12-24');
-  assert.equal(bonus.unlockedOutfitIds.length, 1);
 
   // Calling again same day should not double-grant the daily both-posted bonus
   const noRepeat = computeClipReward({
@@ -124,10 +129,11 @@ test('computeClipReward unlocks welcome outfit on clip #1, every 3rd clip, and o
   assert.equal(noRepeat.foodEarned, 2);
 });
 
-test('computeOotdReward unlocks next outfit and awards 1 snack', () => {
-  const r = computeOotdReward({ foodCount: 2, unlockedOutfits: ['none'] });
-  assert.equal(r.nextFoodCount, 3);
-  assert.equal(r.unlockedOutfitId, PET_OUTFITS[1].id);
+test('computeOotdReward grants +2 snacks without handing out streak or shop outfits', () => {
+  const r = computeOotdReward({ foodCount: 2 });
+  assert.equal(r.foodEarned, 2);
+  assert.equal(r.nextFoodCount, 4);
+  assert.equal('unlockedOutfitId' in r, false);
 });
 
 test('per-kid outfits and deterministic anti-cheat claim keys', () => {
@@ -142,4 +148,152 @@ test('per-kid outfits and deterministic anti-cheat claim keys', () => {
   assert.equal(buildClipClaimKey('u1', '2026-12-24', 14), 'clip:u1:2026-12-24:14');
   assert.equal(buildOotdClaimKey('u1', '2026-12-24'), 'ootd:u1:2026-12-24');
   assert.equal(buildBothBonusClaimKey('2026-12-24'), 'both_bonus:2026-12-24');
+});
+
+test('5-task daily tracker counts 1 OOTD + 2 clips + 2 feeds per partner', () => {
+  const tasks = {
+    '2026-12-24': {
+      kris: { ootd: 1, clips: 2, feeds: 2 },
+      tiff: { ootd: 1, clips: 3, feeds: 1 }, // extra clips capped at 2
+    },
+  };
+  const kris = getPartnerDailyProgress(tasks, '2026-12-24', 'kris');
+  assert.equal(kris.completedCount, 5);
+  assert.equal(kris.isComplete, true);
+
+  const tiff = getPartnerDailyProgress(tasks, '2026-12-24', 'tiff');
+  assert.equal(tiff.clips, 2);
+  assert.equal(tiff.completedCount, 4);
+  assert.equal(tiff.isComplete, false);
+});
+
+test('both-partner streak progresses across 1, 3, 5, 10, 15 days and resets after a gap', () => {
+  const partners = ['kris', 'tiff'];
+  const unlockByDay = {
+    1: 'bow_tie',
+    3: 'scarf',
+    5: 'flower_crown',
+    10: 'beret',
+    15: 'crown',
+  };
+
+  let dailyTasks = {};
+  let streakDays = 0;
+  let bestStreak = 0;
+  let lastStreakDate = null;
+  let unlocked = ['none'];
+
+  const completeDay = (dateStr) => {
+    const events = [
+      ['kris', 'ootd'],
+      ['kris', 'clip'],
+      ['kris', 'clip'],
+      ['kris', 'feed'],
+      ['kris', 'feed'],
+      ['tiff', 'ootd'],
+      ['tiff', 'clip'],
+      ['tiff', 'clip'],
+      ['tiff', 'feed'],
+      ['tiff', 'feed'],
+    ];
+    let lastRes = null;
+    for (const [uid, taskType] of events) {
+      lastRes = applyDailyTaskEvent({
+        dailyTasks,
+        localDate: dateStr,
+        userId: uid,
+        partnerIds: partners,
+        taskType,
+        streakDays,
+        bestStreakDays: bestStreak,
+        lastStreakDate,
+        unlockedOutfits: unlocked,
+      });
+      dailyTasks = lastRes.nextDailyTasks;
+      streakDays = lastRes.nextStreakDays;
+      bestStreak = lastRes.nextBestStreak;
+      lastStreakDate = lastRes.nextLastStreakDate;
+      unlocked = [...new Set([...unlocked, ...lastRes.newlyUnlockedIds])];
+    }
+    return lastRes;
+  };
+
+  assert.equal(previousDateString('2026-12-01'), '2026-11-30');
+  assert.equal(getNextStreakOutfit(unlocked)?.id, 'bow_tie');
+
+  let d = '2026-12-01';
+  for (let dayNum = 1; dayNum <= 15; dayNum += 1) {
+    const res = completeDay(d);
+    assert.equal(res.streakIncremented, true);
+    assert.equal(streakDays, dayNum);
+    assert.equal(bestStreak, dayNum);
+    if (unlockByDay[dayNum]) {
+      assert.ok(res.newlyUnlockedIds.includes(unlockByDay[dayNum]), `Day ${dayNum} should unlock ${unlockByDay[dayNum]}`);
+    } else {
+      assert.equal(res.newlyUnlockedIds.length, 0);
+    }
+
+    // Extra task same day must NOT double-increment the streak
+    const dup = applyDailyTaskEvent({
+      dailyTasks,
+      localDate: d,
+      userId: 'kris',
+      partnerIds: partners,
+      taskType: 'feed',
+      streakDays,
+      bestStreakDays: bestStreak,
+      lastStreakDate,
+      unlockedOutfits: unlocked,
+    });
+    assert.equal(dup.streakIncremented, false);
+    assert.equal(dup.nextStreakDays, dayNum);
+
+    // Advance one UTC calendar day
+    const dt = new Date(`${d}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + 1);
+    d = dt.toISOString().slice(0, 10);
+  }
+
+  assert.equal(getNextStreakOutfit(unlocked), null);
+  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-15'), 15);
+  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-16'), 15);
+  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-17'), 0);
+
+  // Skipping a day resets current streak to 1 while preserving bestStreak = 15
+  const afterGap = completeDay('2026-12-20');
+  assert.equal(afterGap.streakIncremented, true);
+  assert.equal(afterGap.nextStreakDays, 1);
+  assert.equal(afterGap.nextBestStreak, 15);
+});
+
+test('Snack Shop purchases deduct snacks and validate eligibility', () => {
+  const bought = computeShopPurchase({
+    foodCount: 10,
+    unlockedOutfits: ['none'],
+    outfitId: 'beanie',
+  });
+  assert.equal(bought.nextFoodCount, 4);
+  assert.ok(bought.nextUnlockedOutfits.includes('beanie'));
+
+  assert.throws(
+    () => computeShopPurchase({ foodCount: 3, unlockedOutfits: ['none'], outfitId: 'sunglasses' }),
+    /Need 8 snacks/,
+  );
+  assert.throws(
+    () => computeShopPurchase({ foodCount: 20, unlockedOutfits: ['none'], outfitId: 'crown' }),
+    /cannot be bought/,
+  );
+  assert.throws(
+    () => computeShopPurchase({ foodCount: 20, unlockedOutfits: ['none', 'beanie'], outfitId: 'beanie' }),
+    /already unlocked/,
+  );
+});
+
+test('activity milestones unlock party_hat at 1 clip and chef_hat at 10 feeds', () => {
+  assert.deepEqual(checkMilestoneUnlocks({ clipRewardCount: 0, totalFed: 9, unlockedOutfits: ['none'] }), []);
+  assert.deepEqual(checkMilestoneUnlocks({ clipRewardCount: 1, totalFed: 0, unlockedOutfits: ['none'] }), ['party_hat']);
+  assert.deepEqual(
+    checkMilestoneUnlocks({ clipRewardCount: 1, totalFed: 10, unlockedOutfits: ['none', 'party_hat'] }),
+    ['chef_hat'],
+  );
 });

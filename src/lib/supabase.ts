@@ -127,6 +127,14 @@ export interface OotdReactionRow {
   created_at: string;
 }
 
+export interface DailyTaskProgress {
+  ootd: number;
+  clips: number;
+  feeds: number;
+}
+
+export type DailyTaskMap = Record<string, Record<string, DailyTaskProgress>>;
+
 export interface PetStateRow {
   couple_id: string;
   featured_plushie: string;
@@ -136,6 +144,10 @@ export interface PetStateRow {
   food_count: number;
   total_fed: number;
   clip_reward_count: number;
+  daily_tasks?: DailyTaskMap | null;
+  streak_days?: number;
+  best_streak_days?: number;
+  last_streak_date?: string | null;
   last_fed_at: string | null;
   last_activity_at: string;
   last_bonus_date: string | null;

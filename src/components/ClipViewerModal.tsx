@@ -14,6 +14,7 @@ import {
 } from '../lib/media';
 import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
 import { daysUntilExpiry, formatHourSlot } from '../lib/timeline';
+import { Portal } from './Portal';
 
 export interface DecryptedReaction {
   row: ClipReactionRow;
@@ -319,22 +320,23 @@ export function ClipViewerModal({
   const daysLeft = daysUntilExpiry(clip.expires_at);
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View clip">
-      <div className="sheet-shell">
-        <header className="ios-topbar">
-          <div>
-            <h2 className="ios-topbar-title">
-              {posterName} · {formatHourSlot(clip.hour_slot)}
-            </h2>
-            <p className="ios-topbar-sub">
-              {recordedTime} · {formatBytes(clip.size_bytes)} · {daysLeft}d left
-              {fromCache ? ' · cached' : ''}
-            </p>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            Done
-          </button>
-        </header>
+    <Portal>
+      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View clip">
+        <div className="sheet-shell">
+          <header className="ios-topbar">
+            <button type="button" className="icon-btn" onClick={onClose}>
+              ‹ Back
+            </button>
+            <div style={{ flex: '1 1 auto', minWidth: 0, textAlign: 'right' }}>
+              <h2 className="ios-topbar-title" style={{ fontSize: 17 }}>
+                {posterName} · {formatHourSlot(clip.hour_slot)}
+              </h2>
+              <p className="ios-topbar-sub">
+                {recordedTime} · {formatBytes(clip.size_bytes)} · {daysLeft}d left
+                {fromCache ? ' · cached' : ''}
+              </p>
+            </div>
+          </header>
 
         <div className="ios-content">
           {error && <div className="notice notice-danger">{error}</div>}
@@ -484,5 +486,6 @@ export function ClipViewerModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

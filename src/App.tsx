@@ -11,11 +11,21 @@ import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
 import { TodayScreen } from './components/TodayScreen';
 import { VisitScreen } from './components/VisitScreen';
+import { warmMediaCache } from './lib/clipsApi';
 import { importAesKey } from './lib/crypto';
-import { clearOfflineCache } from './lib/offlineCache';
+import { clearOfflineCache, writeOfflineCache } from './lib/offlineCache';
+import { ensurePetState } from './lib/petApi';
 import { syncCurrentPushSubscription } from './lib/pushApi';
 import { registerServiceWorker } from './lib/pwa';
-import { formatError, isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
+import {
+  formatError,
+  isSupabaseConfigured,
+  supabase,
+  type Couple,
+  type OotdPostRow,
+  type OotdReactionRow,
+  type Profile,
+} from './lib/supabase';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
 
 function readIncomingPairHash(): string | null {
@@ -213,6 +223,55 @@ export function App() {
       void supabase?.removeChannel(channel);
     };
   }, [couple?.id, couple?.status]);
+
+  // Background offline warm-up for OOTDs (especially favorites) and Pets once per paired session
+  useEffect(() => {
+    if (!supabase || !couple?.id || couple.status !== 'paired' || !aesKey || !isOnline) return;
+    let active = true;
+    const coupleId = couple.id;
+
+    const warmOfflineData = async () => {
+      try {
+        const [{ data: postData }, { data: reactData }] = await Promise.all([
+          supabase!
+            .from('ootd_posts')
+            .select('*')
+            .eq('couple_id', coupleId)
+            .order('local_date', { ascending: false }),
+          supabase!
+            .from('ootd_reactions')
+            .select('*')
+            .eq('couple_id', coupleId)
+            .order('created_at', { ascending: true }),
+        ]);
+
+        if (!active) return;
+        const allPosts = (postData ?? []) as OotdPostRow[];
+        const rawReactions = (reactData ?? []) as OotdReactionRow[];
+        writeOfflineCache(`ootd:${coupleId}`, { posts: allPosts, reactions: rawReactions });
+
+        const favPaths = allPosts.filter((p) => p.is_favorite).map((p) => p.storage_path);
+        const recentPaths = allPosts.slice(0, 4).map((p) => p.storage_path);
+        void warmMediaCache([...favPaths, ...recentPaths]);
+      } catch {
+        // Best-effort offline warming
+      }
+
+      try {
+        const pet = await ensurePetState(coupleId);
+        if (active) {
+          writeOfflineCache(`pet_state:${coupleId}`, pet);
+        }
+      } catch {
+        // Best-effort offline warming
+      }
+    };
+
+    void warmOfflineData();
+    return () => {
+      active = false;
+    };
+  }, [couple?.id, couple?.status, aesKey, isOnline]);
 
   const handleSignOut = async (clearLocalKey = false) => {
     if (clearLocalKey) {
@@ -415,7 +474,9 @@ export function App() {
           />
         )}
 
-        {activeTab === 'pets' && <PetsScreen couple={couple} />}
+        {activeTab === 'pets' && (
+          <PetsScreen couple={couple} profile={profile} partner={partner} />
+        )}
 
         {activeTab === 'visit' && (
           <VisitScreen

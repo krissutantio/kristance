@@ -129,6 +129,28 @@ export async function loadDecryptedMediaBlob({
   };
 }
 
+/**
+ * Best-effort background cache warmer for encrypted media objects (sequential to be gentle on mobile).
+ */
+export async function warmMediaCache(storagePaths: string[]): Promise<void> {
+  if (!supabase) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+  const unique = [...new Set(storagePaths.filter((p) => Boolean(p && p.trim())))];
+  for (const path of unique) {
+    try {
+      const existing = await getCachedMedia(path);
+      if (existing) continue;
+      const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(path);
+      if (error || !data) continue;
+      const ciphertext = new Uint8Array(await data.arrayBuffer());
+      await putCachedMedia(path, ciphertext);
+    } catch {
+      // Best-effort warming only; never interrupt UI flows
+    }
+  }
+}
+
 export async function deleteClipAndMedia(
   clip: ClipRow,
   reactions: ClipReactionRow[],

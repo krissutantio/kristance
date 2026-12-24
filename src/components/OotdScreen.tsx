@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadDecryptedMediaBlob } from '../lib/clipsApi';
+import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
@@ -8,6 +8,7 @@ import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/tim
 import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
+import { Portal } from './Portal';
 
 interface OotdScreenProps {
   profile: Profile;
@@ -22,10 +23,12 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
+    setFailed(false);
     loadDecryptedMediaBlob({
       storagePath: post.storage_path,
       iv: post.media_iv,
@@ -37,7 +40,9 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setFailed(true);
+      });
 
     return () => {
       active = false;
@@ -45,6 +50,9 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
     };
   }, [post.id, post.storage_path, post.media_iv, post.mime_type, aesKey]);
 
+  if (failed) {
+    return <div className="ootd-thumb-loading">Not cached offline</div>;
+  }
   if (!url) {
     return <div className="ootd-thumb-loading">Decrypting...</div>;
   }
@@ -70,6 +78,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   const [viewingPost, setViewingPost] = useState<OotdPostRow | null>(null);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const hasHydratedRef = useRef(false);
+  const cacheKey = `ootd:${couple.id}`;
+  const partnerIds = useMemo(
+    () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
+    [couple.partner_a_id, couple.partner_b_id],
+  );
 
   const decryptCaption = useCallback(
     async (post: OotdPostRow): Promise<string | null> => {
@@ -104,11 +118,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    const cacheKey = `ootd:${couple.id}`;
+    hasHydratedRef.current = false;
     const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(cacheKey);
 
     const hydrateAll = async (allPosts: OotdPostRow[], rawReactions: OotdReactionRow[]) => {
       if (!active) return;
+      hasHydratedRef.current = true;
       setPosts(allPosts);
 
       const capEntries = await Promise.all(
@@ -166,6 +181,9 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
         await hydrateAll(allPosts, rawReactions);
         writeOfflineCache(cacheKey, { posts: allPosts, reactions: rawReactions });
+        const favPaths = allPosts.filter((p) => p.is_favorite).map((p) => p.storage_path);
+        const recentPaths = allPosts.slice(0, 6).map((p) => p.storage_path);
+        void warmMediaCache([...favPaths, ...recentPaths]);
       } catch (err) {
         if (active && !cached) setError(formatError(err, 'Could not load outfits.'));
       } finally {
@@ -239,7 +257,14 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       active = false;
       void supabase?.removeChannel(channel);
     };
-  }, [couple.id, decryptCaption, decryptReaction]);
+  }, [couple.id, cacheKey, decryptCaption, decryptReaction]);
+
+  // Keep offline metadata cache synced on every local mutation & Realtime update
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    const rawRows = Object.values(reactions).flat().map((item) => item.row);
+    writeOfflineCache(cacheKey, { posts, reactions: rawRows });
+  }, [cacheKey, posts, reactions]);
 
   const postsByDate = useMemo(() => {
     const map = new Map<string, OotdPostRow[]>();
@@ -355,17 +380,19 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
       {error && <div className="notice notice-danger">{error}</div>}
       {rewardToast && (
-        <div className="floating-toast" role="status">
-          <span>{rewardToast}</span>
-          <button
-            type="button"
-            className="toast-close"
-            aria-label="Dismiss"
-            onClick={() => setRewardToast(null)}
-          >
-            ×
-          </button>
-        </div>
+        <Portal>
+          <div className="floating-toast" role="status">
+            <span>{rewardToast}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="Dismiss"
+              onClick={() => setRewardToast(null)}
+            >
+              ×
+            </button>
+          </div>
+        </Portal>
       )}
 
       {mode === 'today' && (
@@ -522,7 +549,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             void decryptCaption(newPost).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
             });
-            void awardOotdPosted(couple.id, profile.id, todayDate)
+            void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
               .then(({ message }) => {
                 setRewardToast(message);
                 setTimeout(() => setRewardToast(null), 5000);

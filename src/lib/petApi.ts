@@ -1,11 +1,14 @@
 import {
+  applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
   buildOotdClaimKey,
+  checkMilestoneUnlocks,
   computeClipReward,
   computeOotdReward,
+  computeShopPurchase,
   getOutfitInfo,
-  pickNextLockedOutfit,
+  type PetOutfit,
   type PlushieId,
 } from './petLogic';
 import { supabase, type PetStateRow } from './supabase';
@@ -45,7 +48,7 @@ export async function ensurePetState(coupleId: string): Promise<PetStateRow> {
 /**
  * Inserts a permanent reward claim key into public.pet_reward_claims.
  * Returns 'duplicate' on Postgres unique violation (23505) so deleting & reposting
- * the same hour's clip or day's OOTD can never farm extra snacks or outfits!
+ * the same hour's clip or day's OOTD can never farm extra snacks, tasks, or outfits!
  */
 async function tryInsertRewardClaim(
   coupleId: string,
@@ -63,9 +66,16 @@ async function tryInsertRewardClaim(
   throw error;
 }
 
+function formatUnlockSuffix(ids: string[]): string {
+  if (ids.length === 0) return '';
+  const labels = ids.map((id) => getOutfitInfo(id).label).join(', ');
+  return ` Unlocked ${labels}!`;
+}
+
 export async function awardClipPosted(
   coupleId: string,
   userId: string,
+  partnerIds: string[],
   localDate: string,
   hourSlot: number,
 ): Promise<{ message: string; state: PetStateRow }> {
@@ -92,7 +102,7 @@ export async function awardClipPosted(
     canClaimBothBonus = bonusClaim === 'claimed';
   }
 
-  // If this exact hour was already claimed (e.g. deleted & reposted), don't grant base snacks/outfit again
+  // If this exact hour was already claimed (e.g. deleted & reposted), don't grant base snacks/tasks again
   if (clipClaim === 'duplicate') {
     if (!canClaimBothBonus) {
       return {
@@ -101,16 +111,11 @@ export async function awardClipPosted(
       };
     }
 
-    const nextUnlocked = [...new Set(['none', ...(current.unlocked_outfits ?? ['none'])])];
-    const bonusOutfit = pickNextLockedOutfit(nextUnlocked);
-    if (bonusOutfit) nextUnlocked.push(bonusOutfit);
-
     const nowIso = new Date().toISOString();
     const { data: bonusUpdated, error: bonusErr } = await supabase
       .from('pet_state')
       .update({
-        food_count: current.food_count + 4,
-        unlocked_outfits: nextUnlocked,
+        food_count: current.food_count + 3,
         last_bonus_date: localDate,
         last_activity_at: nowIso,
         updated_at: nowIso,
@@ -120,10 +125,10 @@ export async function awardClipPosted(
       .single();
     if (bonusErr) throw bonusErr;
 
-    const bonusMsg = bonusOutfit
-      ? `Both posted today! +4 bonus snacks & unlocked ${getOutfitInfo(bonusOutfit).label}!`
-      : 'Both posted today! +4 bonus snacks!';
-    return { message: bonusMsg, state: bonusUpdated as PetStateRow };
+    return {
+      message: 'Both posted today! +3 bonus snacks!',
+      state: bonusUpdated as PetStateRow,
+    };
   }
 
   const reward = computeClipReward({
@@ -135,14 +140,33 @@ export async function awardClipPosted(
     localDate,
   });
 
+  const taskRes = applyDailyTaskEvent({
+    dailyTasks: current.daily_tasks,
+    localDate,
+    userId,
+    partnerIds,
+    taskType: 'clip',
+    streakDays: current.streak_days ?? 0,
+    bestStreakDays: current.best_streak_days ?? 0,
+    lastStreakDate: current.last_streak_date ?? null,
+    unlockedOutfits: reward.nextUnlockedOutfits,
+  });
+
+  const mergedUnlocked = [...new Set([...reward.nextUnlockedOutfits, ...taskRes.newlyUnlockedIds])];
+  const allNewUnlocks = [...new Set([...reward.unlockedOutfitIds, ...taskRes.newlyUnlockedIds])];
+
   const nowIso = new Date().toISOString();
   const { data: updated, error } = await supabase
     .from('pet_state')
     .update({
       food_count: reward.nextFoodCount,
       clip_reward_count: reward.nextClipRewardCount,
-      unlocked_outfits: reward.nextUnlockedOutfits,
+      unlocked_outfits: mergedUnlocked,
       last_bonus_date: reward.nextLastBonusDate,
+      daily_tasks: taskRes.nextDailyTasks,
+      streak_days: taskRes.nextStreakDays,
+      best_streak_days: taskRes.nextBestStreak,
+      last_streak_date: taskRes.nextLastStreakDate,
       last_activity_at: nowIso,
       updated_at: nowIso,
     })
@@ -152,14 +176,14 @@ export async function awardClipPosted(
 
   if (error) throw error;
 
-  let message = `Earned +${reward.foodEarned} snacks for the plushie crew!`;
-  if (reward.gotBothBonus) {
-    message = `Both posted today! +${reward.foodEarned} bonus snacks!`;
+  let message = reward.gotBothBonus
+    ? `Both posted today! +${reward.foodEarned} snacks! (${taskRes.userTaskCount}/5 daily)`
+    : `+${reward.foodEarned} snacks! (${taskRes.userTaskCount}/5 daily)`;
+
+  if (taskRes.streakIncremented) {
+    message = `🔥 ${taskRes.nextStreakDays}-day streak! ${message}`;
   }
-  if (reward.unlockedOutfitIds.length > 0) {
-    const label = getOutfitInfo(reward.unlockedOutfitIds[0]).label;
-    message = `${message} Unlocked ${label}!`;
-  }
+  message += formatUnlockSuffix(allNewUnlocks);
 
   return { message, state: updated as PetStateRow };
 }
@@ -167,6 +191,7 @@ export async function awardClipPosted(
 export async function awardOotdPosted(
   coupleId: string,
   userId: string,
+  partnerIds: string[],
   localDate: string,
 ): Promise<{ message: string; state: PetStateRow }> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -183,15 +208,34 @@ export async function awardOotdPosted(
 
   const reward = computeOotdReward({
     foodCount: current.food_count,
+  });
+
+  const taskRes = applyDailyTaskEvent({
+    dailyTasks: current.daily_tasks,
+    localDate,
+    userId,
+    partnerIds,
+    taskType: 'ootd',
+    streakDays: current.streak_days ?? 0,
+    bestStreakDays: current.best_streak_days ?? 0,
+    lastStreakDate: current.last_streak_date ?? null,
     unlockedOutfits: current.unlocked_outfits ?? ['none'],
   });
+
+  const mergedUnlocked = [
+    ...new Set(['none', ...(current.unlocked_outfits ?? ['none']), ...taskRes.newlyUnlockedIds]),
+  ];
 
   const nowIso = new Date().toISOString();
   const { data: updated, error } = await supabase
     .from('pet_state')
     .update({
       food_count: reward.nextFoodCount,
-      unlocked_outfits: reward.nextUnlockedOutfits,
+      unlocked_outfits: mergedUnlocked,
+      daily_tasks: taskRes.nextDailyTasks,
+      streak_days: taskRes.nextStreakDays,
+      best_streak_days: taskRes.nextBestStreak,
+      last_streak_date: taskRes.nextLastStreakDate,
       last_activity_at: nowIso,
       updated_at: nowIso,
     })
@@ -201,28 +245,64 @@ export async function awardOotdPosted(
 
   if (error) throw error;
 
-  const message = reward.unlockedOutfitId
-    ? `OOTD reward! +1 snack & unlocked ${getOutfitInfo(reward.unlockedOutfitId).label}!`
-    : 'OOTD reward! +1 snack for the plushie crew!';
+  let message = `OOTD reward! +${reward.foodEarned} snacks! (${taskRes.userTaskCount}/5 daily)`;
+  if (taskRes.streakIncremented) {
+    message = `🔥 ${taskRes.nextStreakDays}-day streak! ${message}`;
+  }
+  message += formatUnlockSuffix(taskRes.newlyUnlockedIds);
 
   return { message, state: updated as PetStateRow };
 }
 
 export async function feedPetCrew(
   coupleId: string,
+  userId: string,
+  partnerIds: string[],
+  localDate: string,
   current: PetStateRow,
-): Promise<PetStateRow> {
+): Promise<{ state: PetStateRow; message: string | null }> {
   if (!supabase) throw new Error('Supabase is not configured.');
   if (current.food_count <= 0) {
     throw new Error('No snacks left right now — post a clip or OOTD to earn more!');
   }
+
+  const nextTotalFed = current.total_fed + 1;
+  const milestoneUnlocks = checkMilestoneUnlocks({
+    clipRewardCount: current.clip_reward_count,
+    totalFed: nextTotalFed,
+    unlockedOutfits: current.unlocked_outfits ?? ['none'],
+  });
+
+  const baseUnlocked = [
+    ...new Set(['none', ...(current.unlocked_outfits ?? ['none']), ...milestoneUnlocks]),
+  ];
+
+  const taskRes = applyDailyTaskEvent({
+    dailyTasks: current.daily_tasks,
+    localDate,
+    userId,
+    partnerIds,
+    taskType: 'feed',
+    streakDays: current.streak_days ?? 0,
+    bestStreakDays: current.best_streak_days ?? 0,
+    lastStreakDate: current.last_streak_date ?? null,
+    unlockedOutfits: baseUnlocked,
+  });
+
+  const mergedUnlocked = [...new Set([...baseUnlocked, ...taskRes.newlyUnlockedIds])];
+  const allNewUnlocks = [...new Set([...milestoneUnlocks, ...taskRes.newlyUnlockedIds])];
 
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from('pet_state')
     .update({
       food_count: Math.max(0, current.food_count - 1),
-      total_fed: current.total_fed + 1,
+      total_fed: nextTotalFed,
+      unlocked_outfits: mergedUnlocked,
+      daily_tasks: taskRes.nextDailyTasks,
+      streak_days: taskRes.nextStreakDays,
+      best_streak_days: taskRes.nextBestStreak,
+      last_streak_date: taskRes.nextLastStreakDate,
       last_fed_at: nowIso,
       last_activity_at: nowIso,
       updated_at: nowIso,
@@ -232,7 +312,43 @@ export async function feedPetCrew(
     .single();
 
   if (error) throw error;
-  return data as PetStateRow;
+
+  let message: string | null = null;
+  if (taskRes.streakIncremented) {
+    message = `🔥 ${taskRes.nextStreakDays}-day couple streak!${formatUnlockSuffix(allNewUnlocks)}`;
+  } else if (allNewUnlocks.length > 0) {
+    message = `Crew milestone!${formatUnlockSuffix(allNewUnlocks)}`;
+  }
+
+  return { state: data as PetStateRow, message };
+}
+
+export async function buyPetOutfit(
+  coupleId: string,
+  outfitId: string,
+  current: PetStateRow,
+): Promise<{ state: PetStateRow; outfit: PetOutfit }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const purchase = computeShopPurchase({
+    foodCount: current.food_count,
+    unlockedOutfits: current.unlocked_outfits ?? ['none'],
+    outfitId,
+  });
+
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      food_count: purchase.nextFoodCount,
+      unlocked_outfits: purchase.nextUnlockedOutfits,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return { state: data as PetStateRow, outfit: purchase.outfit };
 }
 
 export async function updatePetLook(

@@ -3,6 +3,7 @@ import { compressImageToJpeg } from '../lib/imageCompress';
 import { formatBytes } from '../lib/media';
 import { uploadEncryptedOotd } from '../lib/ootdApi';
 import { formatError, type OotdPostRow } from '../lib/supabase';
+import { Portal } from './Portal';
 
 interface OotdComposerModalProps {
   file: File;
@@ -79,7 +80,8 @@ export function OotdComposerModal({
   };
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Post outfit of the day">
+    <Portal>
+      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Post outfit of the day">
       <div className="sheet-shell">
         <header className="ios-topbar">
           <div>
@@ -127,5 +129,6 @@ export function OotdComposerModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

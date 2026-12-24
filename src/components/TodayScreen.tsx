@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { warmMediaCache } from '../lib/clipsApi';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
@@ -16,6 +17,7 @@ import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
+import { Portal } from './Portal';
 
 interface TodayScreenProps {
   profile: Profile;
@@ -53,6 +55,11 @@ export function TodayScreen({
   const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
   const [playingDay, setPlayingDay] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
+  const hydratedDateRef = useRef<string | null>(null);
+  const partnerIds = useMemo(
+    () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
+    [couple.partner_a_id, couple.partner_b_id],
+  );
 
   // Refresh current hour every minute while app stays open
   useEffect(() => {
@@ -113,9 +120,11 @@ export function TodayScreen({
     async (dateStr: string) => {
       if (!supabase) return;
       const cacheKey = `clips:${couple.id}:${dateStr}`;
+      hydratedDateRef.current = null;
       const cached = readOfflineCache<{ clips: ClipRow[]; reactions: ClipReactionRow[] }>(cacheKey);
 
       const hydrateRows = async (dayClips: ClipRow[], rawReactions: ClipReactionRow[]) => {
+        hydratedDateRef.current = dateStr;
         setClips(dayClips);
         const captionEntries = await Promise.all(
           dayClips.map(async (c) => [c.id, await decryptCaption(c)] as const),
@@ -173,6 +182,9 @@ export function TodayScreen({
 
         await hydrateRows(dayClips, rawReactions);
         writeOfflineCache(cacheKey, { clips: dayClips, reactions: rawReactions });
+        if (dateStr === todayDate && dayClips.length > 0) {
+          void warmMediaCache(dayClips.map((c) => c.storage_path));
+        }
       } catch (err) {
         if (!cached) {
           setError(formatError(err, 'Could not load clips for this day.'));
@@ -181,12 +193,19 @@ export function TodayScreen({
         setLoading(false);
       }
     },
-    [couple.id, decryptCaption, decryptReaction],
+    [couple.id, todayDate, decryptCaption, decryptReaction],
   );
 
   useEffect(() => {
     void fetchDay(selectedDate);
   }, [selectedDate, fetchDay]);
+
+  // Keep offline metadata cache synced on local mutations & Realtime updates
+  useEffect(() => {
+    if (hydratedDateRef.current !== selectedDate) return;
+    const rawRows = Object.values(reactions).flat().map((item) => item.row);
+    writeOfflineCache(`clips:${couple.id}:${selectedDate}`, { clips, reactions: rawRows });
+  }, [couple.id, selectedDate, clips, reactions]);
 
   // Realtime sync for partner clips & reactions
   useEffect(() => {
@@ -462,17 +481,19 @@ export function TodayScreen({
 
       {error && <div className="notice notice-danger">{error}</div>}
       {rewardToast && (
-        <div className="floating-toast" role="status">
-          <span>{rewardToast}</span>
-          <button
-            type="button"
-            className="toast-close"
-            aria-label="Dismiss"
-            onClick={() => setRewardToast(null)}
-          >
-            ×
-          </button>
-        </div>
+        <Portal>
+          <div className="floating-toast" role="status">
+            <span>{rewardToast}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="Dismiss"
+              onClick={() => setRewardToast(null)}
+            >
+              ×
+            </button>
+          </div>
+        </Portal>
       )}
 
       {chronologicalClips.length > 0 && (
@@ -538,7 +559,7 @@ export function TodayScreen({
             void decryptCaption(newClip).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
             });
-            void awardClipPosted(couple.id, profile.id, todayDate, newClip.hour_slot)
+            void awardClipPosted(couple.id, profile.id, partnerIds, todayDate, newClip.hour_slot)
               .then(({ message }) => {
                 setRewardToast(message);
                 setTimeout(() => setRewardToast(null), 5000);

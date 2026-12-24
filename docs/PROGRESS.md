@@ -37,6 +37,13 @@
 
 ## Changelog
 
+### 2026-12-24 — Step 6b: Portal modals, OOTD offline cache, both-partner streaks & Snack Shop
+- **Escaped iOS stacking context (`src/components/Portal.tsx`):** Portaled all 6 full-screen modals and `.floating-toast` banners into `document.body` and switched `.sheet-shell`/`.vlog-sheet` from `100dvh` to `100%`, fixing both hidden Daily Vlog controls (covered by `.ios-tabbar`) and the obscured exit button on hourly clip rewatch (covered by `.ios-topbar`).
+- **Clear viewer navigation & vlog feedback:** Added explicit `‹ Back` pill buttons to `ClipViewerModal` and `OotdViewerModal`, plus crisp `⏮ Prev · ⏸ Pause · 🔊 Sound · ⏭ Next` controls and a translucent `Paused · Tap to resume` pill in `DailyVlogPlayerModal`.
+- **OOTD & favorite offline caching:** Added `warmMediaCache()` in `src/lib/clipsApi.ts`, background warm-up on paired launch in `App.tsx`, mutation/Realtime `offlineCache` syncing in `OotdScreen` & `TodayScreen`, `cached` badge + immediate star warming in `OotdViewerModal`, and clear `"Not cached offline"` fallback in `DecryptedThumb`.
+- **Both-partner 5-task daily streak & Snack Shop (`supabase/migrations/008_step6_streaks_shop.sql`):** Organized outfits into 5 streak unlocks (`1, 3, 5, 10, 15` days where both partners complete `1 OOTD + 2 hourly clips + 2 feeds`), 4 Snack Shop skins (spend Cozy Snacks), and 2 activity milestones (`1st clip`, `10× feeds`). Kept OOTD rewards strictly once per day per partner (`+2 snacks` + `1/1` task credit).
+- **Tests:** Expanded `scripts/test-pet.mjs` to cover the 5-task daily tracker, 15-day streak unlocks & gap reset, Snack Shop validation, once-a-day OOTD reward, and milestones.
+
 ### 2026-12-24 — Step 6 polish: 5 real-iPhone fixes
 - **Vlog controls fixed:** Added `min-height: 0` to `.vlog-stage` and `max-height: 100%` to `.vlog-video` in `src/styles/app.css` so **‹ Prev · Pause/Play · Sound · Next ›** stay pinned cleanly above the Home Indicator.
 - **Per-plushie anatomical anchors:** Added `PLUSHIE_ANCHORS` in `src/components/PlushieArt.tsx` so bow ties, scarves, sunglasses, headphones, and hats sit naturally on all 10 kids (including Bows, Ellie, and Chubs).

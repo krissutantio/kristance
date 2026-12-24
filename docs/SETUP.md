@@ -4,6 +4,27 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 6b: Modal Controls, OOTD Offline Cache, Both-Partner Streaks & Snack Shop (1 minute)
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Step 6b database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/008_step6_streaks_shop.sql](../supabase/migrations/008_step6_streaks_shop.sql) and click **Run**.
+   *(Adds `daily_tasks`, `streak_days`, `best_streak_days`, and `last_streak_date` on `pet_state`, with explicit `authenticated` and `service_role` grants.)*
+
+### 3. Re-test checklist (iPhone)
+1. **Daily Vlog controls:** Tap **▶ Play Day Vlog** on **Today** — verify **⏮ Prev · ⏸ Pause · 🔊 Sound · ⏭ Next** sit cleanly above the Home Indicator, and pausing shows the translucent **Paused · Tap to resume** pill.
+2. **Rewatch back button:** Open an hourly video you posted (via **View mine** or a timeline tile) — confirm the **‹ Back** button sits cleanly in the top-left corner and returns you straight to **Today**.
+3. **OOTD & Favorites offline cache:** Open **Kristance** once while online (so background warm-up caches favorited OOTDs + today's clips), turn on Airplane Mode, and open **OOTD → ★ Favorites** and **Today** — favorited photos load offline with `cached` in the viewer subtitle!
+4. **Once-a-day OOTD rule:** Post an OOTD today (earns `+2 snacks` & `1/1` OOTD task); deleting and reposting today shows *"Outfit updated! (Daily OOTD reward already claimed)"*.
+5. **Both-partner 5-task streak & Snack Shop:** On **Pets**, check the **Both-Partner Daily Streak** card (`OOTD 0/1 · Clips 0/2 · Feeds 0/2`, unlocks at `1d · 3d · 5d · 10d · 15d`) and try buying a skin with Cozy Snacks in **Wardrobe & Shop**!
+
+---
+
 ## Step 6 Polish: Per-Kid Outfits & Anti-Cheat Reward Claims (1 minute)
 
 ### 1. Push to GitHub

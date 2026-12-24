@@ -1,31 +1,54 @@
 import { useEffect, useMemo, useState } from 'react';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
-import { ensurePetState, feedPetCrew, updatePetLook } from '../lib/petApi';
+import { buyPetOutfit, ensurePetState, feedPetCrew, updatePetLook } from '../lib/petApi';
 import {
+  DAILY_TASK_TARGETS,
   PET_OUTFITS,
   PLUSHIE_ROSTER,
+  STREAK_MILESTONES,
   computePetMood,
+  getActiveStreakDays,
+  getNextStreakOutfit,
   getOutfitInfo,
+  getPartnerDailyProgress,
   getPlushieInfo,
   getPlushieOutfit,
   type PlushieId,
 } from '../lib/petLogic';
-import { formatError, supabase, type Couple, type PetStateRow } from '../lib/supabase';
+import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
+import { getLocalDateString } from '../lib/timeline';
 import { PlushieArt, SuitcaseArt } from './PlushieArt';
+import { Portal } from './Portal';
 
 interface PetsScreenProps {
   couple: Couple;
+  profile: Profile;
+  partner: Profile | null;
 }
 
-export function PetsScreen({ couple }: PetsScreenProps) {
+export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
+  const [todayDate] = useState(() => getLocalDateString());
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
   );
   const [loading, setLoading] = useState(() => !readOfflineCache<PetStateRow>(cacheKey));
   const [busy, setBusy] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const partnerIds = useMemo(
+    () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
+    [couple.partner_a_id, couple.partner_b_id],
+  );
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 4800);
+  };
 
   useEffect(() => {
     let active = true;
@@ -94,11 +117,18 @@ export function PetsScreen({ couple }: PetsScreenProps) {
     setError(null);
     setBusy(true);
     try {
-      const updated = await feedPetCrew(couple.id, petState);
+      const { state: updated, message } = await feedPetCrew(
+        couple.id,
+        profile.id,
+        partnerIds,
+        todayDate,
+        petState,
+      );
       setPetState(updated);
       writeOfflineCache(cacheKey, updated);
       setHeartPop(true);
       setTimeout(() => setHeartPop(false), 900);
+      if (message) showToast(message);
     } catch (err) {
       setError(formatError(err, 'Could not feed the crew.'));
     } finally {
@@ -144,6 +174,30 @@ export function PetsScreen({ couple }: PetsScreenProps) {
     }
   };
 
+  const handleBuyOutfit = async (outfitId: string) => {
+    if (!petState || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const { state: bought, outfit } = await buyPetOutfit(couple.id, outfitId, petState);
+      const featuredId = getPlushieInfo(bought.featured_plushie).id;
+      const equipped = await updatePetLook(couple.id, {
+        equipped_outfit: outfit.id,
+        plushie_outfits: {
+          ...(bought.plushie_outfits ?? {}),
+          [featuredId]: outfit.id,
+        },
+      });
+      setPetState(equipped);
+      writeOfflineCache(cacheKey, equipped);
+      showToast(`Bought & equipped ${outfit.label} on ${getPlushieInfo(featuredId).name}!`);
+    } catch (err) {
+      setError(formatError(err, 'Could not buy outfit.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <section className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -158,7 +212,8 @@ export function PetsScreen({ couple }: PetsScreenProps) {
         <h2 className="card-title">Plushie room unavailable offline</h2>
         {error && <div className="notice notice-danger">{error}</div>}
         <p className="helper-text">
-          Reconnect once to load your plushie room, or confirm <code>006_step5_pet.sql</code> and <code>007_step6_pet_upgrades.sql</code> have been run in Supabase SQL Editor.
+          Reconnect once to load your plushie room, or confirm <code>006_step5_pet.sql</code>,{' '}
+          <code>007_step6_pet_upgrades.sql</code>, and <code>008_step6_streaks_shop.sql</code> have been run in Supabase SQL Editor.
         </p>
       </section>
     );
@@ -169,9 +224,36 @@ export function PetsScreen({ couple }: PetsScreenProps) {
   const currentOutfit = getOutfitInfo(featuredOutfitId);
   const unlockedSet = new Set(['none', ...(petState.unlocked_outfits ?? [])]);
 
+  const activeStreak = getActiveStreakDays(
+    petState.streak_days ?? 0,
+    petState.last_streak_date ?? null,
+    todayDate,
+  );
+  const bestStreak = Math.max(activeStreak, petState.best_streak_days ?? 0);
+  const nextStreakOutfit = getNextStreakOutfit(petState.unlocked_outfits ?? []);
+  const myDaily = getPartnerDailyProgress(petState.daily_tasks, todayDate, profile.id);
+  const partnerDaily = partner
+    ? getPartnerDailyProgress(petState.daily_tasks, todayDate, partner.id)
+    : null;
+
   return (
     <>
       {error && <div className="notice notice-danger">{error}</div>}
+      {toast && (
+        <Portal>
+          <div className="floating-toast" role="status">
+            <span>{toast}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="Dismiss"
+              onClick={() => setToast(null)}
+            >
+              ×
+            </button>
+          </div>
+        </Portal>
+      )}
 
       <section className="card pet-stage-card">
         <div className="card-header">
@@ -233,6 +315,70 @@ export function PetsScreen({ couple }: PetsScreenProps) {
         </div>
       </section>
 
+      <section className="card streak-card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Both-Partner Daily Streak</h2>
+            <p className="card-desc">
+              {nextStreakOutfit && nextStreakOutfit.unlock.kind === 'streak'
+                ? `Next: ${nextStreakOutfit.icon} ${nextStreakOutfit.label} at ${nextStreakOutfit.unlock.days}d · Best: ${bestStreak}d`
+                : `All streak outfits unlocked! Best: ${bestStreak}d`}
+            </p>
+          </div>
+          <span className={`badge ${activeStreak > 0 ? 'badge-amber' : 'badge-soft'}`}>
+            🔥 {activeStreak}d
+          </span>
+        </div>
+
+        <div className="streak-milestones">
+          {STREAK_MILESTONES.map((days) => {
+            const reached = bestStreak >= days || activeStreak >= days;
+            return (
+              <span key={days} className={`streak-pill ${reached ? 'earned' : ''}`}>
+                {days}d
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="task-pair-grid">
+          {[
+            { name: profile.display_name, summary: myDaily },
+            {
+              name: partner?.display_name ?? 'Partner',
+              summary: partnerDaily ?? { ootd: 0, clips: 0, feeds: 0, completedCount: 0, isComplete: false },
+            },
+          ].map(({ name, summary }) => (
+            <div key={name} className={`task-partner-box ${summary.isComplete ? 'complete' : ''}`}>
+              <div className="task-partner-head">
+                <strong>{name}</strong>
+                <span className={`badge ${summary.isComplete ? 'badge-sage' : 'badge-soft'}`}>
+                  {summary.isComplete ? '✓ 5/5' : `${summary.completedCount}/5`}
+                </span>
+              </div>
+              <div className="task-chips">
+                <span className={`task-chip ${summary.ootd >= DAILY_TASK_TARGETS.ootd ? 'done' : ''}`}>
+                  <span>OOTD</span>
+                  <span>{summary.ootd}/{DAILY_TASK_TARGETS.ootd}</span>
+                </span>
+                <span className={`task-chip ${summary.clips >= DAILY_TASK_TARGETS.clips ? 'done' : ''}`}>
+                  <span>Clips</span>
+                  <span>{summary.clips}/{DAILY_TASK_TARGETS.clips}</span>
+                </span>
+                <span className={`task-chip ${summary.feeds >= DAILY_TASK_TARGETS.feeds ? 'done' : ''}`}>
+                  <span>Feeds</span>
+                  <span>{summary.feeds}/{DAILY_TASK_TARGETS.feeds}</span>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="helper-text" style={{ textAlign: 'center' }}>
+          Both finish 5 daily tasks (1 OOTD · 2 hourly clips · 2 feeds) to grow the streak.
+        </p>
+      </section>
+
       <section className="card">
         <div className="card-header">
           <div>
@@ -268,8 +414,10 @@ export function PetsScreen({ couple }: PetsScreenProps) {
       <section className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Wardrobe for {featured.name}</h2>
-            <p className="card-desc">Earn outfits by posting new clips, daily OOTDs &amp; both posting together.</p>
+            <h2 className="card-title">Wardrobe &amp; Shop for {featured.name}</h2>
+            <p className="card-desc">
+              Equip unlocked outfits, buy skins with Cozy Snacks, or earn exclusives from streaks &amp; milestones.
+            </p>
           </div>
         </div>
 
@@ -277,16 +425,34 @@ export function PetsScreen({ couple }: PetsScreenProps) {
           {PET_OUTFITS.map((item) => {
             const unlocked = unlockedSet.has(item.id);
             const equipped = featuredOutfitId === item.id;
+            const canBuy = item.unlock.kind === 'shop' && !unlocked && petState.food_count >= item.unlock.cost;
+
+            let subLabel = 'Unlocked';
+            if (equipped) subLabel = 'Equipped';
+            else if (!unlocked) {
+              if (item.unlock.kind === 'shop') subLabel = `Buy · ${item.unlock.cost} 🍪`;
+              else if (item.unlock.kind === 'streak') subLabel = `🔥 ${item.unlock.days}d streak`;
+              else if (item.unlock.kind === 'milestone') subLabel = `🏆 ${item.unlock.hint}`;
+            }
+
             return (
               <button
                 key={item.id}
                 type="button"
-                className={`wardrobe-chip ${equipped ? 'active' : ''} ${!unlocked ? 'locked' : ''}`}
-                disabled={!unlocked}
-                onClick={() => void handleEquipOutfit(item.id)}
+                className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
+                disabled={busy || (!unlocked && !canBuy)}
+                onClick={() => {
+                  if (unlocked) void handleEquipOutfit(item.id);
+                  else if (canBuy) void handleBuyOutfit(item.id);
+                }}
               >
-                <span>{unlocked ? item.icon : '🔒'}</span>
-                <span>{item.label}</span>
+                <span style={{ fontSize: 18 }}>
+                  {unlocked || item.unlock.kind === 'shop' ? item.icon : '🔒'}
+                </span>
+                <span className="wardrobe-chip-meta">
+                  <span>{item.label}</span>
+                  <span className="wardrobe-chip-sub">{subLabel}</span>
+                </span>
               </button>
             );
           })}

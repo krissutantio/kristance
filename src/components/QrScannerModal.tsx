@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
+import { Portal } from './Portal';
 
 interface QrScannerModalProps {
   onScan: (value: string) => void;
@@ -97,7 +98,8 @@ export function QrScannerModal({ onScan, onClose }: QrScannerModalProps) {
   }, [onScan]);
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Scan pairing QR code">
+    <Portal>
+      <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Scan pairing QR code">
       <div className="modal-card">
         <div className="card-header">
           <div>
@@ -120,5 +122,6 @@ export function QrScannerModal({ onScan, onClose }: QrScannerModalProps) {
         </button>
       </div>
     </div>
+    </Portal>
   );
 }
