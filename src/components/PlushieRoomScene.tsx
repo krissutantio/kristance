@@ -362,38 +362,42 @@ export function PlushieRoomScene({
       )}
 
       {/* Feed cookie burst */}
-      <AnimatePresence>
-        {showFeedBurst && (
-          <motion.div
-            key={`feed-${feedBurstKey}`}
-            className="room-feed-burst"
-            initial={{ opacity: 0, y: 8, scale: 0.7 }}
-            animate={{ opacity: [0, 1, 1, 0], y: -26, scale: 1.05 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.1, ease: 'easeOut' }}
-            aria-hidden="true"
-          >
-            <Cookie size={20} strokeWidth={2.2} />
-            <span>Yum!</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="room-overlay-center mid">
+        <AnimatePresence>
+          {showFeedBurst && (
+            <motion.div
+              key={`feed-${feedBurstKey}`}
+              className="room-feed-burst"
+              initial={{ opacity: 0, y: 8, scale: 0.7 }}
+              animate={{ opacity: [0, 1, 1, 0], y: -26, scale: 1.05 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.1, ease: 'easeOut' }}
+              aria-hidden="true"
+            >
+              <Cookie size={20} strokeWidth={2.2} />
+              <span>Yum!</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Personality speech bubble */}
-      <AnimatePresence>
-        {activeQuip && (
-          <motion.div
-            key={activeQuip.key}
-            className="room-speech-bubble"
-            initial={{ opacity: 0, y: 6, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.95 }}
-            transition={{ duration: 0.18 }}
-          >
-            <strong>{getPlushieInfo(activeQuip.id).name}:</strong> {activeQuip.text}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="room-overlay-center top">
+        <AnimatePresence mode="wait">
+          {activeQuip && (
+            <motion.div
+              key={activeQuip.key}
+              className="room-speech-bubble"
+              initial={{ opacity: 0, y: 6, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.95 }}
+              transition={{ duration: 0.18 }}
+            >
+              <strong>{getPlushieInfo(activeQuip.id).name}:</strong> {activeQuip.text}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Plushie actors */}
       {viewMode === 'group' ? (
