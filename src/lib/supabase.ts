@@ -8,6 +8,9 @@ export interface Couple {
   invite_code_hash: string | null;
   invite_expires_at: string | null;
   key_fingerprint: string;
+  next_visit_at?: string | null;
+  visit_title_ciphertext?: string | null;
+  visit_title_iv?: string | null;
   created_at: string;
   paired_at: string | null;
 }
@@ -82,6 +85,45 @@ export interface ClipReactionRow {
   voice_mime_type: string | null;
   voice_duration_ms: number | null;
   voice_size_bytes: number | null;
+  created_at: string;
+}
+
+export interface VisitTodoRow {
+  id: string;
+  couple_id: string;
+  created_by: string;
+  text_ciphertext: string;
+  text_iv: string;
+  is_done: boolean;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface OotdPostRow {
+  id: string;
+  couple_id: string;
+  user_id: string;
+  local_date: string;
+  storage_path: string;
+  media_iv: string;
+  mime_type: string;
+  size_bytes: number;
+  caption_ciphertext: string | null;
+  caption_iv: string | null;
+  is_favorite: boolean;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface OotdReactionRow {
+  id: string;
+  post_id: string;
+  couple_id: string;
+  user_id: string;
+  kind: 'emoji' | 'note';
+  content_ciphertext: string;
+  content_iv: string;
   created_at: string;
 }
 

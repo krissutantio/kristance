@@ -1,0 +1,438 @@
+import { useCallback, useEffect, useState } from 'react';
+import { decryptText } from '../lib/crypto';
+import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
+import { addVisitTodo, deleteVisitTodo, saveNextVisit, toggleVisitTodo } from '../lib/visitApi';
+import {
+  computeCountdownParts,
+  formatVisitInTimezone,
+  toDatetimeLocalValue,
+} from '../lib/visitOotd';
+
+interface VisitScreenProps {
+  profile: Profile;
+  partner: Profile | null;
+  couple: Couple;
+  aesKey: CryptoKey;
+  onCoupleUpdated: (nextCouple: Couple) => void;
+}
+
+interface DecryptedTodo {
+  row: VisitTodoRow;
+  text: string;
+}
+
+export function VisitScreen({
+  profile,
+  partner,
+  couple,
+  aesKey,
+  onCoupleUpdated,
+}: VisitScreenProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [visitTitle, setVisitTitle] = useState<string>('');
+
+  const [editing, setEditing] = useState(false);
+  const [dateInput, setDateInput] = useState('');
+  const [titleInput, setTitleInput] = useState('');
+  const [savingVisit, setSavingVisit] = useState(false);
+
+  const [todos, setTodos] = useState<DecryptedTodo[]>([]);
+  const [todoDraft, setTodoDraft] = useState('');
+  const [addingTodo, setAddingTodo] = useState(false);
+  const [loadingTodos, setLoadingTodos] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Tick countdown every 30s
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Decrypt visit title when couple changes
+  useEffect(() => {
+    let active = true;
+    if (couple.visit_title_ciphertext && couple.visit_title_iv) {
+      decryptText(aesKey, {
+        ciphertext: couple.visit_title_ciphertext,
+        iv: couple.visit_title_iv,
+      })
+        .then((text) => {
+          if (active) setVisitTitle(text);
+        })
+        .catch(() => {
+          if (active) setVisitTitle('');
+        });
+    } else {
+      setVisitTitle('');
+    }
+    return () => {
+      active = false;
+    };
+  }, [couple.visit_title_ciphertext, couple.visit_title_iv, aesKey]);
+
+  const decryptTodoRow = useCallback(
+    async (row: VisitTodoRow): Promise<DecryptedTodo> => {
+      try {
+        const text = await decryptText(aesKey, {
+          ciphertext: row.text_ciphertext,
+          iv: row.text_iv,
+        });
+        return { row, text };
+      } catch {
+        return { row, text: 'Locked item' };
+      }
+    },
+    [aesKey],
+  );
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    setLoadingTodos(true);
+
+    const loadTodos = async () => {
+      try {
+        const { data, error: fetchErr } = await supabase!
+          .from('visit_todos')
+          .select('*')
+          .eq('couple_id', couple.id)
+          .order('created_at', { ascending: false });
+        if (!active) return;
+        if (fetchErr) {
+          setError(formatError(fetchErr, 'Could not load checklist.'));
+          return;
+        }
+        const decoded = await Promise.all(((data ?? []) as VisitTodoRow[]).map(decryptTodoRow));
+        if (active) setTodos(decoded);
+      } catch (err) {
+        if (active) setError(formatError(err, 'Could not load checklist.'));
+      } finally {
+        if (active) setLoadingTodos(false);
+      }
+    };
+    void loadTodos();
+
+    const channel = supabase
+      .channel(`visit-todos-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
+        async (payload) => {
+          const decoded = await decryptTodoRow(payload.new as VisitTodoRow);
+          setTodos((prev) => (prev.some((t) => t.row.id === decoded.row.id) ? prev : [decoded, ...prev]));
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
+        async (payload) => {
+          const decoded = await decryptTodoRow(payload.new as VisitTodoRow);
+          setTodos((prev) => prev.map((t) => (t.row.id === decoded.row.id ? decoded : t)));
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (id) setTodos((prev) => prev.filter((t) => t.row.id !== id));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, decryptTodoRow]);
+
+  const openEditor = () => {
+    setError(null);
+    if (couple.next_visit_at) {
+      setDateInput(toDatetimeLocalValue(couple.next_visit_at));
+    } else {
+      const next = new Date();
+      next.setDate(next.getDate() + 14);
+      next.setHours(18, 0, 0, 0);
+      setDateInput(toDatetimeLocalValue(next.toISOString()));
+    }
+    setTitleInput(visitTitle);
+    setEditing(true);
+  };
+
+  const handleSaveVisit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!dateInput) {
+      setError('Pick a date and time for your next visit.');
+      return;
+    }
+    setError(null);
+    setSavingVisit(true);
+    try {
+      const iso = new Date(dateInput).toISOString();
+      const updated = await saveNextVisit({
+        nextVisitIso: iso,
+        title: titleInput,
+        aesKey,
+      });
+      onCoupleUpdated(updated);
+      setEditing(false);
+    } catch (err) {
+      setError(formatError(err, 'Could not save visit date.'));
+    } finally {
+      setSavingVisit(false);
+    }
+  };
+
+  const handleClearVisit = async () => {
+    setError(null);
+    setSavingVisit(true);
+    try {
+      const updated = await saveNextVisit({ nextVisitIso: null, aesKey });
+      onCoupleUpdated(updated);
+      setEditing(false);
+    } catch (err) {
+      setError(formatError(err, 'Could not clear visit date.'));
+    } finally {
+      setSavingVisit(false);
+    }
+  };
+
+  const handleAddTodo = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = todoDraft.trim();
+    if (!text) return;
+    setError(null);
+    setAddingTodo(true);
+    try {
+      const row = await addVisitTodo({
+        coupleId: couple.id,
+        userId: profile.id,
+        text,
+        aesKey,
+      });
+      setTodoDraft('');
+      const decoded = await decryptTodoRow(row);
+      setTodos((prev) => (prev.some((t) => t.row.id === decoded.row.id) ? prev : [decoded, ...prev]));
+    } catch (err) {
+      setError(formatError(err, 'Could not add checklist item.'));
+    } finally {
+      setAddingTodo(false);
+    }
+  };
+
+  const handleToggleTodo = async (item: DecryptedTodo) => {
+    setError(null);
+    const nextDone = !item.row.is_done;
+    try {
+      const updated = await toggleVisitTodo({
+        todoId: item.row.id,
+        isDone: nextDone,
+        userId: profile.id,
+      });
+      setTodos((prev) => prev.map((t) => (t.row.id === updated.id ? { ...t, row: updated } : t)));
+    } catch (err) {
+      setError(formatError(err, 'Could not update item.'));
+    }
+  };
+
+  const handleDeleteTodo = async (id: string) => {
+    setError(null);
+    try {
+      await deleteVisitTodo(id);
+      setTodos((prev) => prev.filter((t) => t.row.id !== id));
+    } catch (err) {
+      setError(formatError(err, 'Could not delete item.'));
+    }
+  };
+
+  const countdown = couple.next_visit_at ? computeCountdownParts(couple.next_visit_at, nowMs) : null;
+  const openTodos = todos.filter((t) => !t.row.is_done);
+  const doneTodos = todos.filter((t) => t.row.is_done);
+
+  return (
+    <>
+      {error && <div className="notice notice-danger">{error}</div>}
+
+      <section className="card countdown-card">
+        {!couple.next_visit_at && !editing && (
+          <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 className="card-title">Plan your next visit</h2>
+            <p className="card-desc">
+              No date on the calendar yet — pick a day to count down to together.
+            </p>
+            <button type="button" className="btn btn-primary btn-full" onClick={openEditor}>
+              Set Next Visit
+            </button>
+          </div>
+        )}
+
+        {couple.next_visit_at && countdown && !editing && (
+          <>
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">{visitTitle || 'Next Visit Together'}</h2>
+                <p className="card-desc">
+                  {countdown.isToday
+                    ? 'It’s visit day!'
+                    : countdown.isPast
+                      ? 'Hope your last visit was the best — set the next one anytime!'
+                      : 'Counting down the moments'}
+                </p>
+              </div>
+              <button type="button" className="icon-btn" onClick={openEditor}>
+                Edit
+              </button>
+            </div>
+
+            {!countdown.isPast && !countdown.isToday && (
+              <div className="countdown-grid">
+                <div className="countdown-box">
+                  <span className="countdown-num">{countdown.days}</span>
+                  <span className="countdown-unit">{countdown.days === 1 ? 'day' : 'days'}</span>
+                </div>
+                <div className="countdown-box">
+                  <span className="countdown-num">{countdown.hours}</span>
+                  <span className="countdown-unit">{countdown.hours === 1 ? 'hour' : 'hours'}</span>
+                </div>
+                <div className="countdown-box">
+                  <span className="countdown-num">{countdown.minutes}</span>
+                  <span className="countdown-unit">min</span>
+                </div>
+              </div>
+            )}
+
+            <div className="stats-grid">
+              <div className="stat-item">
+                <div className="stat-label">{profile.display_name}&apos;s time</div>
+                <div className="stat-value">
+                  {formatVisitInTimezone(couple.next_visit_at, profile.timezone)}
+                </div>
+              </div>
+              <div className="stat-item">
+                <div className="stat-label">{partner?.display_name ?? 'Partner'}&apos;s time</div>
+                <div className="stat-value">
+                  {formatVisitInTimezone(
+                    couple.next_visit_at,
+                    partner?.timezone || profile.timezone,
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {editing && (
+          <form className="form-stack" onSubmit={(e) => void handleSaveVisit(e)}>
+            <h2 className="card-title">{couple.next_visit_at ? 'Update Visit' : 'Set Next Visit'}</h2>
+
+            <label className="field-label">
+              Label (optional, encrypted)
+              <input
+                type="text"
+                className="text-input-plain"
+                placeholder="e.g. Spring Weekend in Seattle"
+                maxLength={80}
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+              />
+            </label>
+
+            <label className="field-label">
+              Date &amp; time (your local time)
+              <input
+                type="datetime-local"
+                className="text-input-plain"
+                value={dateInput}
+                onChange={(e) => setDateInput(e.target.value)}
+                required
+              />
+            </label>
+
+            <div className="btn-row">
+              <button type="submit" className="btn btn-primary" disabled={savingVisit}>
+                {savingVisit ? 'Saving...' : 'Save Date'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={savingVisit}
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </button>
+            </div>
+
+            {couple.next_visit_at && (
+              <button
+                type="button"
+                className="link-btn danger"
+                style={{ alignSelf: 'center' }}
+                disabled={savingVisit}
+                onClick={() => void handleClearVisit()}
+              >
+                Clear visit date
+              </button>
+            )}
+          </form>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Things to Do Together</h2>
+            <p className="card-desc">Encrypted shared checklist for your next visit.</p>
+          </div>
+          <span className="badge badge-soft">{openTodos.length} left</span>
+        </div>
+
+        <form className="todo-add-row" onSubmit={(e) => void handleAddTodo(e)}>
+          <input
+            type="text"
+            className="text-input-plain"
+            placeholder="Try that ramen spot..."
+            maxLength={140}
+            value={todoDraft}
+            onChange={(e) => setTodoDraft(e.target.value)}
+          />
+          <button type="submit" className="record-pill-btn" disabled={addingTodo || !todoDraft.trim()}>
+            Add
+          </button>
+        </form>
+
+        {loadingTodos ? (
+          <p className="helper-text" style={{ textAlign: 'center' }}>Loading list...</p>
+        ) : todos.length === 0 ? (
+          <p className="helper-text" style={{ textAlign: 'center', padding: '6px 0' }}>
+            Nothing on the list yet — add your first date idea!
+          </p>
+        ) : (
+          <div className="todo-list">
+            {[...openTodos, ...doneTodos].map((item) => (
+              <div key={item.row.id} className={`todo-row ${item.row.is_done ? 'done' : ''}`}>
+                <button
+                  type="button"
+                  className={`todo-check ${item.row.is_done ? 'checked' : ''}`}
+                  aria-label={item.row.is_done ? 'Mark undone' : 'Mark done'}
+                  onClick={() => void handleToggleTodo(item)}
+                >
+                  {item.row.is_done ? '✓' : ''}
+                </button>
+                <span className="todo-text">{item.text}</span>
+                <button
+                  type="button"
+                  className="todo-del"
+                  aria-label="Delete item"
+                  onClick={() => void handleDeleteTodo(item.row.id)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

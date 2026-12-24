@@ -29,6 +29,20 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## Step 4 architecture: visit countdown, shared list & OOTD (Option B)
+
+### Database (`supabase/migrations/005_step4_visit_ootd.sql`)
+- Extended `public.couples` with `next_visit_at`, `visit_title_ciphertext`, and `visit_title_iv`, updated via audited `set_next_visit()` RPC.
+- `public.visit_todos`: Encrypted shared checklist items (`text_ciphertext`, `text_iv`, `is_done`, `completed_by`, `completed_at`).
+- `public.ootd_posts`: One outfit photo per person per `local_date`, stored encrypted at `{couple_id}/ootd/{id}.enc` inside `couple-media`, with `is_favorite` flag (Option B: `is_favorite = false` expires after 30 days; `is_favorite = true` stays encrypted on the server).
+- `public.ootd_reactions`: Encrypted `emoji` and short `note` reactions cascading on post delete.
+- Explicit least-privilege `GRANT`s for both `authenticated` and `service_role`, strict paired-couple RLS, and Realtime publication.
+
+### Client compression & UI
+- `src/lib/imageCompress.ts` resizes photos to max `1080px` JPEG (`0.78`, falling back to `0.62` if > 220 KB) before encrypting so 100 favorites take only ~15 MB of the 1 GB free tier.
+- `VisitScreen.tsx` — live ticking countdown, dual-timezone readout, inline date editor, and real-time encrypted checklist.
+- `OotdScreen.tsx`, `OotdComposerModal.tsx`, `OotdViewerModal.tsx` — `Today | Calendar | ★ Favorites` views, cached decrypted thumbnails, emoji + *"wear this when I see you"* quick notes, and Option B favorite toggle.
+
 ## Step 3 architecture: hourly prompts, time zones & 30-day cleanup
 
 ### Database (`supabase/migrations/003_step3_prompts.sql`)

@@ -178,47 +178,70 @@ async function sendToSubscriptions(
 
 async function cleanupExpiredMedia(
   adminClient: ReturnType<typeof createClient>,
-): Promise<{ deletedClips: number; deletedObjects: number }> {
+): Promise<{ deletedClips: number; deletedOotds: number; deletedObjects: number }> {
   const nowIso = new Date().toISOString();
+  let deletedClips = 0;
+  let deletedOotds = 0;
+  let deletedObjects = 0;
+
+  // 1. Expired video clips + associated voice note reactions
   const { data: expiredClips, error: clipsErr } = await adminClient
     .from('clips')
     .select('id, storage_path')
     .lte('expires_at', nowIso)
     .limit(100);
 
-  if (clipsErr || !expiredClips || expiredClips.length === 0) {
-    return { deletedClips: 0, deletedObjects: 0 };
-  }
+  if (!clipsErr && expiredClips && expiredClips.length > 0) {
+    const clipIds = expiredClips.map((c: { id: string }) => c.id);
+    const paths: string[] = expiredClips
+      .map((c: { storage_path: string }) => c.storage_path)
+      .filter(Boolean);
 
-  const clipIds = expiredClips.map((c: { id: string }) => c.id);
-  const paths: string[] = expiredClips
-    .map((c: { storage_path: string }) => c.storage_path)
-    .filter(Boolean);
+    const { data: voiceRows } = await adminClient
+      .from('clip_reactions')
+      .select('voice_storage_path')
+      .in('clip_id', clipIds)
+      .not('voice_storage_path', 'is', null);
 
-  const { data: voiceRows } = await adminClient
-    .from('clip_reactions')
-    .select('voice_storage_path')
-    .in('clip_id', clipIds)
-    .not('voice_storage_path', 'is', null);
-
-  if (voiceRows) {
-    for (const row of voiceRows as Array<{ voice_storage_path: string | null }>) {
-      if (row.voice_storage_path) paths.push(row.voice_storage_path);
+    if (voiceRows) {
+      for (const row of voiceRows as Array<{ voice_storage_path: string | null }>) {
+        if (row.voice_storage_path) paths.push(row.voice_storage_path);
+      }
     }
+
+    if (paths.length > 0) {
+      const { error: rmErr } = await adminClient.storage.from(MEDIA_BUCKET).remove(paths);
+      if (!rmErr) deletedObjects += paths.length;
+    }
+
+    const { error: delErr } = await adminClient.from('clips').delete().in('id', clipIds);
+    if (!delErr) deletedClips = clipIds.length;
   }
 
-  let deletedObjects = 0;
-  if (paths.length > 0) {
-    const { error: rmErr } = await adminClient.storage.from(MEDIA_BUCKET).remove(paths);
-    if (!rmErr) deletedObjects = paths.length;
+  // 2. Expired non-favorite OOTD photos (Option B: starred favorites stay encrypted!)
+  const { data: expiredOotds, error: ootdErr } = await adminClient
+    .from('ootd_posts')
+    .select('id, storage_path')
+    .eq('is_favorite', false)
+    .lte('expires_at', nowIso)
+    .limit(100);
+
+  if (!ootdErr && expiredOotds && expiredOotds.length > 0) {
+    const ootdIds = expiredOotds.map((p: { id: string }) => p.id);
+    const ootdPaths: string[] = expiredOotds
+      .map((p: { storage_path: string }) => p.storage_path)
+      .filter(Boolean);
+
+    if (ootdPaths.length > 0) {
+      const { error: rmErr } = await adminClient.storage.from(MEDIA_BUCKET).remove(ootdPaths);
+      if (!rmErr) deletedObjects += ootdPaths.length;
+    }
+
+    const { error: delErr } = await adminClient.from('ootd_posts').delete().in('id', ootdIds);
+    if (!delErr) deletedOotds = ootdIds.length;
   }
 
-  const { error: delErr } = await adminClient.from('clips').delete().in('id', clipIds);
-  if (delErr) {
-    return { deletedClips: 0, deletedObjects };
-  }
-
-  return { deletedClips: clipIds.length, deletedObjects };
+  return { deletedClips, deletedOotds, deletedObjects };
 }
 
 const PROMPT_BODIES = [
@@ -397,7 +420,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  let cleanup: { deletedClips: number; deletedObjects: number } | undefined;
+  let cleanup: { deletedClips: number; deletedOotds: number; deletedObjects: number } | undefined;
   if (now.getUTCHours() === 4) {
     cleanup = await cleanupExpiredMedia(adminClient);
   }

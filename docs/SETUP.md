@@ -4,6 +4,31 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 4: Visit Countdown & Outfit of the Day Setup (2 minutes)
+
+No new environment variables are needed!
+
+### 1. Push Step 4 to GitHub
+```bash
+git push
+```
+
+### 2. Run the Step 4 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/005_step4_visit_ootd.sql](../supabase/migrations/005_step4_visit_ootd.sql) and click **Run**.
+   *(Adds visit countdown columns + RPC on `couples`, `visit_todos`, `ootd_posts`, `ootd_reactions`, explicit `authenticated` + `service_role` grants, RLS, and Realtime sync.)*
+
+### 3. Optional: Refresh Edge Function for 30-day OOTD cleanup
+In **Supabase → Edge Functions → `kristance-scheduler` → Code**, paste the updated [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts) and click **Deploy** so non-starred OOTD photos are automatically cleaned up after 30 days (while starred favorites stay encrypted forever per Option B!).
+
+### 4. Test Step 4 on both iPhones
+1. Wait ~1 minute for Cloudflare Pages to redeploy, then reopen **Kristance**.
+2. **Visit tab:** Tap **Set Next Visit**, add a date & optional encrypted label, and verify it displays accurately in **both time zones**. Add, check off, and delete a shared checklist item.
+3. **OOTD tab:** Tap **+ Outfit**, take or choose a photo, check the compressed encrypted size (~100–200 KB), and post. Open it to test **emoji reactions**, the **"wear this when I see you"** quick note, **Save to iPhone**, and toggling **★ Star to Keep in Favorites**.
+4. Switch to **Calendar** (dots appear on days with outfits; gold dot = favorited!) and **★ Favorites** to see starred fits preserved across days.
+
+---
+
 ## Step 3: Hourly Prompts, Waking Hours & 30-Day Cleanup Setup
 
 Everything stays 100% on the free plans. **Never** put `VAPID_PRIVATE_KEY`, `CRON_SECRET`, or `service_role` in Cloudflare Pages or Git.

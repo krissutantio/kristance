@@ -5,8 +5,8 @@
 | 0 | iPhone PWA Spike (camera, voice note, notifications) | Confirmed on iPhone (iOS 26.6.1) |
 | 1 | Sign-in, long-distance pairing & end-to-end encryption | Confirmed on both iPhones |
 | 2 | Recording, uploading & viewing encrypted clips | Confirmed upload/persistence/cache on iPhone (awaiting partner check) |
-| 3 | Hourly prompts, waking hours & time zones | Built — awaiting Edge Function/cron setup & iPhone check |
-| 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Pending |
+| 3 | Hourly prompts, waking hours & time zones | Confirmed on iPhone (real APNs push + non-selectable tiles verified) |
+| 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Built — awaiting SQL run & iPhone confirmation |
 | 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Pending |
 | 6 | Daily vlog playback, polish & upkeep/restore guide | Pending |
 
@@ -24,6 +24,17 @@
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
+
+### 2026-12-24 — Step 4 built
+- Added `supabase/migrations/005_step4_visit_ootd.sql` (`next_visit_*` on `couples` + `set_next_visit()` RPC, `visit_todos`, `ootd_posts`, `ootd_reactions`, explicit `authenticated` + `service_role` grants, strict paired-couple RLS, and Realtime publication).
+- Extended `supabase/functions/kristance-scheduler/index.ts` cleanup to remove expired non-favorite OOTD photos while strictly preserving starred favorites (Option B).
+- Built `src/lib/visitOotd.ts`, `src/lib/imageCompress.ts`, `src/lib/visitApi.ts`, and `src/lib/ootdApi.ts`.
+- Built `VisitScreen.tsx`, `OotdScreen.tsx`, `OotdComposerModal.tsx`, and `OotdViewerModal.tsx`, wired live into **Visit** and **OOTD** tabs with Realtime `couples` sync in `App.tsx`.
+- Added `scripts/test-visit-ootd.mjs` (`npm test` now covers all 4 test suites).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-24 — Step 3 confirmed on iPhone
+- Verified live Apple APNs test push (`"Hourly prompts are connected!"`) and non-selectable native tiles/chrome.
 
 ### 2026-12-24 — Step 3 fix: Explicit `service_role` grants for Edge Function
 - Added least-privilege `service_role` grants on `push_subscriptions`, `profiles`, `couples`, `clips`, and `clip_reactions` in `supabase/migrations/003_step3_prompts.sql` to resolve `HTTP 500: permission denied for table push_subscriptions`.

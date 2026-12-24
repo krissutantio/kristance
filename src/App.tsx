@@ -3,12 +3,14 @@ import type { Session } from '@supabase/supabase-js';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
+import { OotdScreen } from './components/OotdScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
 import { TabPlaceholder } from './components/TabPlaceholder';
 import { TodayScreen } from './components/TodayScreen';
+import { VisitScreen } from './components/VisitScreen';
 import { importAesKey } from './lib/crypto';
 import { syncCurrentPushSubscription } from './lib/pushApi';
 import { registerServiceWorker } from './lib/pwa';
@@ -179,6 +181,24 @@ export function App() {
     }
   }, [session, loadAccountState]);
 
+  // Live sync for couple updates (e.g. partner setting or changing the next visit date)
+  useEffect(() => {
+    if (!supabase || !couple?.id || couple.status !== 'paired') return;
+    const channel = supabase
+      .channel(`couple-sync-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${couple.id}` },
+        (payload) => {
+          setCouple(payload.new as Couple);
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple?.id, couple?.status]);
+
   const handleSignOut = async (clearLocalKey = false) => {
     if (clearLocalKey) {
       await clearAllVaultKeys();
@@ -341,7 +361,7 @@ export function App() {
   };
 
   const currentTop = topBarMeta[activeTab];
-  const isCenteredTab = activeTab === 'ootd' || activeTab === 'pets' || activeTab === 'visit';
+  const isCenteredTab = activeTab === 'pets';
 
   return (
     <div className="ios-app">
@@ -366,8 +386,25 @@ export function App() {
           />
         )}
 
-        {(activeTab === 'ootd' || activeTab === 'pets' || activeTab === 'visit') && (
-          <TabPlaceholder tab={activeTab} />
+        {activeTab === 'ootd' && (
+          <OotdScreen
+            profile={profile}
+            partner={partner}
+            couple={couple}
+            aesKey={aesKey}
+          />
+        )}
+
+        {activeTab === 'pets' && <TabPlaceholder tab="pets" />}
+
+        {activeTab === 'visit' && (
+          <VisitScreen
+            profile={profile}
+            partner={partner}
+            couple={couple}
+            aesKey={aesKey}
+            onCoupleUpdated={(updated) => setCouple(updated)}
+          />
         )}
 
         {activeTab === 'you' && (
