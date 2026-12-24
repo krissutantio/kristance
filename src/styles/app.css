@@ -2715,7 +2715,7 @@ details.sub-panel summary {
   z-index: 2;
   width: 100%;
   height: 100%;
-  padding: 0 8px 10px;
+  padding: 0 8px 14px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -2774,11 +2774,25 @@ details.sub-panel summary {
 .room-mini-heart {
   position: absolute;
   top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
   color: var(--primary);
   pointer-events: none;
   z-index: 5;
+}
+
+.room-tea-foreground {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: 82px;
+  height: 30px;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(45, 36, 32, 0.16));
 }
 
 .room-suitcase-wrap {
