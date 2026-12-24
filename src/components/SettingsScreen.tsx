@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { encodeRecoveryCode } from '../lib/crypto';
-import { supabase, type Couple, type Profile } from '../lib/supabase';
+import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 
 interface SettingsScreenProps {
@@ -73,7 +73,7 @@ export function SettingsScreen({
       await deleteCoupleKey(couple.id);
       onUnpaired();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not unpair.');
+      setError(formatError(err, 'Could not unpair.'));
     } finally {
       setBusy(false);
     }
@@ -90,7 +90,7 @@ export function SettingsScreen({
       await supabase.auth.signOut();
       onAccountDeleted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete account.');
+      setError(formatError(err, 'Could not delete account.'));
     } finally {
       setBusy(false);
     }

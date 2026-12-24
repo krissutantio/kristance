@@ -9,7 +9,7 @@ import {
   parsePairingInput,
   sha256Hex,
 } from '../lib/crypto';
-import { supabase, type Couple, type Profile } from '../lib/supabase';
+import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import {
   clearPendingInvite,
   loadPendingInvite,
@@ -161,7 +161,7 @@ export function PairingScreen({
       );
       onPaired(); // refreshes couple row in App while staying on PairingScreen because status='pending'
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create invite.');
+      setError(formatError(err, 'Could not create invite.'));
     } finally {
       setBusy(false);
     }
@@ -191,7 +191,7 @@ export function PairingScreen({
         setMessage('Still waiting for your partner to accept the invite.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not check pairing status.');
+      setError(formatError(err, 'Could not check pairing status.'));
     } finally {
       setBusy(false);
     }
@@ -230,7 +230,7 @@ export function PairingScreen({
       onClearIncomingPairCode();
       onPaired();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not pair accounts.');
+      setError(formatError(err, 'Could not pair accounts.'));
     } finally {
       setBusy(false);
     }

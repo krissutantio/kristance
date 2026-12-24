@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { decryptText, encodeRecoveryCode, encryptText } from '../lib/crypto';
-import { supabase, type Couple, type EncryptedPing, type Profile } from '../lib/supabase';
+import { formatError, supabase, type Couple, type EncryptedPing, type Profile } from '../lib/supabase';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 
 interface HomeScreenProps {
@@ -178,7 +178,7 @@ export function HomeScreen({
       const decoded = await decryptRow(data as EncryptedPing);
       setPings((prev) => (prev.some((p) => p.id === decoded.id) ? prev : [decoded, ...prev]));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send encrypted note.');
+      setError(formatError(err, 'Could not send encrypted note.'));
     } finally {
       setSending(false);
     }

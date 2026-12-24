@@ -11,7 +11,7 @@ import { SetupMissingCard } from './components/SetupMissingCard';
 import { TabPlaceholder } from './components/TabPlaceholder';
 import { importAesKey } from './lib/crypto';
 import { registerServiceWorker } from './lib/pwa';
-import { isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
+import { formatError, isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
 
 function readIncomingPairHash(): string | null {
@@ -156,7 +156,7 @@ export function App() {
         setAesKey(null);
       }
     } catch (err) {
-      setAccountError(err instanceof Error ? err.message : 'Could not load your profile.');
+      setAccountError(formatError(err, 'Could not load your profile.'));
     } finally {
       setDataLoading(false);
     }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase, type SignupStatus } from '../lib/supabase';
+import { formatError, supabase, type SignupStatus } from '../lib/supabase';
 
 interface AuthScreenProps {
   onAuthenticated: () => void;
@@ -119,7 +119,7 @@ export function AuthScreen({
         onAuthenticated();
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong.';
+      const msg = formatError(err, 'Something went wrong.');
       setError(msg);
     } finally {
       setBusy(false);

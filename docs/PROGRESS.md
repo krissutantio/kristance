@@ -25,6 +25,9 @@
 
 ## Changelog
 
+### 2026-12-23 — Step 1 fix: Unwrap Supabase error objects
+- Added `formatError()` in `src/lib/supabase.ts` so plain Supabase `PostgrestError` objects (`{ message, code }`) display their real message and code instead of generic fallback text.
+
 ### 2026-12-23 — Step 1 fix: Profile loading race & error handling
 - Removed the duplicate `profiles.upsert` in `AuthScreen.tsx` (passing `display_name` and `timezone` via `signUp` metadata) so `App.tsx` is the single place that loads/creates the profile with `{ onConflict: 'id' }`.
 - Surfaced Supabase profile/couple fetch errors clearly with **Try Again** and **Sign Out** buttons (plus a migration reminder when `profiles` is missing), fixing the stuck `"Loading your profile..."` state.

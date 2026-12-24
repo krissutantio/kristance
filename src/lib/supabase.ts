@@ -49,3 +49,20 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       },
     })
   : null;
+
+/**
+ * Unwraps Supabase PostgrestError plain objects ({ message, code }) as well as standard Errors.
+ */
+export function formatError(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    return err.message || fallback;
+  }
+  if (err && typeof err === 'object' && 'message' in err) {
+    const obj = err as { message?: unknown; code?: unknown };
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      const code = typeof obj.code === 'string' && obj.code.trim() ? ` (code: ${obj.code})` : '';
+      return `${obj.message}${code}`;
+    }
+  }
+  return fallback;
+}
