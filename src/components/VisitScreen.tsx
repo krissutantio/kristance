@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Plus, X } from 'lucide-react';
+import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
@@ -42,6 +44,7 @@ export function VisitScreen({
   const [addingTodo, setAddingTodo] = useState(false);
   const [loadingTodos, setLoadingTodos] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const celebratedRef = useRef(false);
 
   // Tick countdown every 30s
   useEffect(() => {
@@ -269,6 +272,13 @@ export function VisitScreen({
   const openTodos = todos.filter((t) => !t.row.is_done);
   const doneTodos = todos.filter((t) => t.row.is_done);
 
+  useEffect(() => {
+    if (countdown?.isToday && !celebratedRef.current) {
+      celebratedRef.current = true;
+      fireCozyConfetti();
+    }
+  }, [countdown?.isToday]);
+
   return (
     <>
       {error && <div className="notice notice-danger">{error}</div>}
@@ -415,8 +425,9 @@ export function VisitScreen({
             value={todoDraft}
             onChange={(e) => setTodoDraft(e.target.value)}
           />
-          <button type="submit" className="record-pill-btn" disabled={addingTodo || !todoDraft.trim()}>
-            Add
+          <button type="submit" className="record-pill-btn inline-icon" disabled={addingTodo || !todoDraft.trim()}>
+            <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+            <span>Add</span>
           </button>
         </form>
 
@@ -436,7 +447,7 @@ export function VisitScreen({
                   aria-label={item.row.is_done ? 'Mark undone' : 'Mark done'}
                   onClick={() => void handleToggleTodo(item)}
                 >
-                  {item.row.is_done ? '✓' : ''}
+                  {item.row.is_done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
                 </button>
                 <span className="todo-text">{item.text}</span>
                 <button
@@ -445,7 +456,7 @@ export function VisitScreen({
                   aria-label="Delete item"
                   onClick={() => void handleDeleteTodo(item.row.id)}
                 >
-                  ×
+                  <X size={18} strokeWidth={2.1} aria-hidden="true" />
                 </button>
               </div>
             ))}

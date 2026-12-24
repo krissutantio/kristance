@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Check, Cookie, Flame, Heart, Lock, Trophy, X } from 'lucide-react';
+import { motion } from 'motion/react';
+import { fireCozyConfetti } from '../lib/confetti';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { buyPetOutfit, ensurePetState, feedPetCrew, updatePetLook } from '../lib/petApi';
 import {
@@ -128,7 +131,10 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       writeOfflineCache(cacheKey, updated);
       setHeartPop(true);
       setTimeout(() => setHeartPop(false), 900);
-      if (message) showToast(message);
+      if (message) {
+        showToast(message);
+        fireCozyConfetti();
+      }
     } catch (err) {
       setError(formatError(err, 'Could not feed the crew.'));
     } finally {
@@ -190,6 +196,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       });
       setPetState(equipped);
       writeOfflineCache(cacheKey, equipped);
+      fireCozyConfetti();
       showToast(`Bought & equipped ${outfit.label} on ${getPlushieInfo(featuredId).name}!`);
     } catch (err) {
       setError(formatError(err, 'Could not buy outfit.'));
@@ -212,9 +219,16 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         <h2 className="card-title">Plushie room unavailable offline</h2>
         {error && <div className="notice notice-danger">{error}</div>}
         <p className="helper-text">
-          Reconnect once to load your plushie room, or confirm <code>006_step5_pet.sql</code>,{' '}
-          <code>007_step6_pet_upgrades.sql</code>, and <code>008_step6_streaks_shop.sql</code> have been run in Supabase SQL Editor.
+          Reconnect once so your plushie room can save to this iPhone for offline visits.
         </p>
+        <details className="sub-panel">
+          <summary>Troubleshooting</summary>
+          <div className="sub-panel-body">
+            <p className="helper-text">
+              If this keeps happening while online, check that the database setup scripts in <code>docs/SETUP.md</code> have all been run in Supabase.
+            </p>
+          </div>
+        </details>
       </section>
     );
   }
@@ -249,7 +263,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
               aria-label="Dismiss"
               onClick={() => setToast(null)}
             >
-              ×
+              <X size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
           </div>
         </Portal>
@@ -275,7 +289,11 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         </div>
 
         <div className={`pet-room ${moodInfo.mood === 'napping' ? 'napping' : ''}`}>
-          {heartPop && <span className="heart-pop" aria-hidden="true">❤️</span>}
+          {heartPop && (
+            <span className="heart-pop" aria-hidden="true" style={{ color: 'var(--primary)' }}>
+              <Heart size={28} fill="currentColor" strokeWidth={1.8} />
+            </span>
+          )}
           {moodInfo.mood === 'napping' && <span className="zzz-float" aria-hidden="true">z z</span>}
 
           <div className={`pet-spotlight ${moodInfo.mood === 'napping' ? 'asleep' : 'alive'}`}>
@@ -304,9 +322,12 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           disabled={busy || petState.food_count <= 0}
           onClick={() => void handleFeed()}
         >
-          {petState.food_count > 0
-            ? `Feed Snack (${petState.food_count} left)`
-            : 'No snacks yet — post a clip or OOTD!'}
+          <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
+          <span>
+            {petState.food_count > 0
+              ? `Feed Snack (${petState.food_count} left)`
+              : 'No snacks yet — post a clip or OOTD!'}
+          </span>
         </button>
 
         <div className="pet-stats-row">
@@ -321,12 +342,13 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             <h2 className="card-title">Both-Partner Daily Streak</h2>
             <p className="card-desc">
               {nextStreakOutfit && nextStreakOutfit.unlock.kind === 'streak'
-                ? `Next: ${nextStreakOutfit.icon} ${nextStreakOutfit.label} at ${nextStreakOutfit.unlock.days}d · Best: ${bestStreak}d`
+                ? `Next: ${nextStreakOutfit.label} at ${nextStreakOutfit.unlock.days}d · Best: ${bestStreak}d`
                 : `All streak outfits unlocked! Best: ${bestStreak}d`}
             </p>
           </div>
-          <span className={`badge ${activeStreak > 0 ? 'badge-amber' : 'badge-soft'}`}>
-            🔥 {activeStreak}d
+          <span className={`badge inline-icon ${activeStreak > 0 ? 'badge-amber' : 'badge-soft'}`} style={{ gap: 4 }}>
+            <Flame size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span>{activeStreak}d</span>
           </span>
         </div>
 
@@ -352,8 +374,9 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             <div key={name} className={`task-partner-box ${summary.isComplete ? 'complete' : ''}`}>
               <div className="task-partner-head">
                 <strong>{name}</strong>
-                <span className={`badge ${summary.isComplete ? 'badge-sage' : 'badge-soft'}`}>
-                  {summary.isComplete ? '✓ 5/5' : `${summary.completedCount}/5`}
+                <span className={`badge inline-icon ${summary.isComplete ? 'badge-sage' : 'badge-soft'}`} style={{ gap: 3 }}>
+                  {summary.isComplete && <Check size={12} strokeWidth={2.8} aria-hidden="true" />}
+                  <span>{summary.completedCount}/5</span>
                 </span>
               </div>
               <div className="task-chips">
@@ -392,9 +415,10 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             const active = kid.id === featured.id;
             const kidOutfit = getPlushieOutfit(petState, kid.id);
             return (
-              <button
+              <motion.button
                 key={kid.id}
                 type="button"
+                whileTap={{ scale: 0.94 }}
                 className={`plushie-tile ${active ? 'active' : ''}`}
                 onClick={() => void handleSelectPlushie(kid.id)}
               >
@@ -405,7 +429,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                   outfitId={kidOutfit}
                 />
                 <span className="plushie-name">{kid.name}</span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -427,18 +451,39 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             const equipped = featuredOutfitId === item.id;
             const canBuy = item.unlock.kind === 'shop' && !unlocked && petState.food_count >= item.unlock.cost;
 
-            let subLabel = 'Unlocked';
-            if (equipped) subLabel = 'Equipped';
-            else if (!unlocked) {
-              if (item.unlock.kind === 'shop') subLabel = `Buy · ${item.unlock.cost} 🍪`;
-              else if (item.unlock.kind === 'streak') subLabel = `🔥 ${item.unlock.days}d streak`;
-              else if (item.unlock.kind === 'milestone') subLabel = `🏆 ${item.unlock.hint}`;
+            let subContent = <span>Unlocked</span>;
+            if (equipped) {
+              subContent = <span>Equipped</span>;
+            } else if (!unlocked) {
+              if (item.unlock.kind === 'shop') {
+                subContent = (
+                  <>
+                    <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Buy · {item.unlock.cost}</span>
+                  </>
+                );
+              } else if (item.unlock.kind === 'streak') {
+                subContent = (
+                  <>
+                    <Flame size={11} strokeWidth={2.2} aria-hidden="true" />
+                    <span>{item.unlock.days}d streak</span>
+                  </>
+                );
+              } else if (item.unlock.kind === 'milestone') {
+                subContent = (
+                  <>
+                    <Trophy size={11} strokeWidth={2.2} aria-hidden="true" />
+                    <span>{item.unlock.hint}</span>
+                  </>
+                );
+              }
             }
 
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
                 className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
                 disabled={busy || (!unlocked && !canBuy)}
                 onClick={() => {
@@ -446,14 +491,18 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                   else if (canBuy) void handleBuyOutfit(item.id);
                 }}
               >
-                <span style={{ fontSize: 18 }}>
-                  {unlocked || item.unlock.kind === 'shop' ? item.icon : '🔒'}
+                <span style={{ fontSize: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
+                  {unlocked || item.unlock.kind === 'shop' ? (
+                    item.icon
+                  ) : (
+                    <Lock size={16} strokeWidth={2.1} aria-hidden="true" />
+                  )}
                 </span>
                 <span className="wardrobe-chip-meta">
                   <span>{item.label}</span>
-                  <span className="wardrobe-chip-sub">{subLabel}</span>
+                  <span className="wardrobe-chip-sub">{subContent}</span>
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>

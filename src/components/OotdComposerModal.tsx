@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Send } from 'lucide-react';
 import { compressImageToJpeg } from '../lib/imageCompress';
 import { formatBytes } from '../lib/media';
 import { uploadEncryptedOotd } from '../lib/ootdApi';
 import { formatError, type OotdPostRow } from '../lib/supabase';
-import { Portal } from './Portal';
+import { IosSheet } from './IosSheet';
+import { ModalHeader } from './ModalHeader';
 
 interface OotdComposerModalProps {
   file: File;
@@ -80,55 +82,54 @@ export function OotdComposerModal({
   };
 
   return (
-    <Portal>
-      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Post outfit of the day">
-      <div className="sheet-shell">
-        <header className="ios-topbar">
-          <div>
-            <h2 className="ios-topbar-title">Outfit of the Day</h2>
-            <p className="ios-topbar-sub">
-              {compressedBlob
-                ? `${formatBytes(compressedBlob.size)}${dims ? ` · ${dims.width}×${dims.height}` : ''} · Encrypted`
-                : 'Compressing photo...'}
-            </p>
-          </div>
-          <button type="button" className="icon-btn" disabled={uploading} onClick={onClose}>
-            Cancel
-          </button>
-        </header>
+    <IosSheet
+      ariaLabel="Post outfit of the day"
+      dismissible={!uploading}
+      onClose={onClose}
+      header={
+        <ModalHeader
+          title="Outfit of the Day"
+          subtitle={
+            compressedBlob
+              ? `${formatBytes(compressedBlob.size)}${dims ? ` · ${dims.width}×${dims.height}` : ''} · Encrypted`
+              : 'Compressing photo...'
+          }
+          leftLabel="Cancel"
+          leftIcon="close"
+          leftDisabled={uploading}
+          onLeftClick={onClose}
+        />
+      }
+    >
+      {error && <div className="notice notice-danger">{error}</div>}
 
-        <div className="ios-content">
-          {error && <div className="notice notice-danger">{error}</div>}
-
-          <div className="photo-frame">
-            {compressing && <div className="video-loading-overlay">Compressing...</div>}
-            {previewUrl && <img src={previewUrl} alt="Outfit preview" />}
-          </div>
-
-          <label className="field-label">
-            Caption (optional, encrypted)
-            <input
-              type="text"
-              className="text-input-plain"
-              placeholder="Cozy sweater weather today..."
-              maxLength={140}
-              value={caption}
-              disabled={uploading}
-              onChange={(e) => setCaption(e.target.value)}
-            />
-          </label>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-full"
-            disabled={compressing || !compressedBlob || uploading}
-            onClick={() => void handlePost()}
-          >
-            {uploading ? 'Encrypting & Posting...' : 'Encrypt & Post Outfit'}
-          </button>
-        </div>
+      <div className="photo-frame">
+        {compressing && <div className="video-loading-overlay">Compressing...</div>}
+        {previewUrl && <img src={previewUrl} alt="Outfit preview" />}
       </div>
-    </div>
-    </Portal>
+
+      <label className="field-label">
+        Caption (optional, encrypted)
+        <input
+          type="text"
+          className="text-input-plain"
+          placeholder="Cozy sweater weather today..."
+          maxLength={140}
+          value={caption}
+          disabled={uploading}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+      </label>
+
+      <button
+        type="button"
+        className="btn btn-primary btn-full"
+        disabled={compressing || !compressedBlob || uploading}
+        onClick={() => void handlePost()}
+      >
+        <Send size={16} strokeWidth={2.1} aria-hidden="true" />
+        <span>{uploading ? 'Encrypting & Posting...' : 'Encrypt & Post Outfit'}</span>
+      </button>
+    </IosSheet>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Download, Lock, Mic, Play, Square, Trash2 } from 'lucide-react';
 import {
   deleteClipAndMedia,
   deleteReaction,
@@ -12,10 +13,11 @@ import {
   pickSupportedAudioMimeType,
   saveBlobToDevice,
 } from '../lib/media';
-import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
 import { notifyPartnerActivity } from '../lib/pushApi';
+import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
 import { daysUntilExpiry, formatHourSlot } from '../lib/timeline';
-import { Portal } from './Portal';
+import { IosSheet } from './IosSheet';
+import { ModalHeader } from './ModalHeader';
 
 export interface DecryptedReaction {
   row: ClipReactionRow;
@@ -323,172 +325,178 @@ export function ClipViewerModal({
   const daysLeft = daysUntilExpiry(clip.expires_at);
 
   return (
-    <Portal>
-      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View clip">
-        <div className="sheet-shell">
-          <header className="ios-topbar">
-            <button type="button" className="icon-btn" onClick={onClose}>
-              ‹ Back
+    <IosSheet
+      ariaLabel="View clip"
+      onClose={onClose}
+      header={
+        <ModalHeader
+          title={`${posterName} · ${formatHourSlot(clip.hour_slot)}`}
+          subtitle={`${recordedTime} · ${formatBytes(clip.size_bytes)} · ${daysLeft}d left${fromCache ? ' · cached' : ''}`}
+          leftLabel="Back"
+          leftIcon="back"
+          onLeftClick={onClose}
+        />
+      }
+    >
+      {error && <div className="notice notice-danger">{error}</div>}
+      {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
+
+      <div className="video-frame">
+        {loadingVideo && (
+          <div className="video-loading-overlay">Decrypting clip...</div>
+        )}
+        {videoUrl && <video src={videoUrl} controls playsInline autoPlay />}
+      </div>
+
+      <button
+        type="button"
+        className="btn btn-primary btn-full"
+        disabled={!videoBlob}
+        onClick={() => void handleSave()}
+      >
+        <Download size={18} strokeWidth={2.1} aria-hidden="true" />
+        <span>Save to iPhone</span>
+      </button>
+
+      {captionText && (
+        <div className="card" style={{ padding: '12px 14px' }}>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{captionText}</p>
+        </div>
+      )}
+
+      <section className="card" style={{ gap: 10 }}>
+        <h3 className="card-title" style={{ fontSize: 15 }}>React</h3>
+        <div className="emoji-bar">
+          {QUICK_EMOJIS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="emoji-btn"
+              onClick={() => void handleEmojiTap(emoji)}
+            >
+              {emoji}
             </button>
-            <div style={{ flex: '1 1 auto', minWidth: 0, textAlign: 'right' }}>
-              <h2 className="ios-topbar-title" style={{ fontSize: 17 }}>
-                {posterName} · {formatHourSlot(clip.hour_slot)}
-              </h2>
-              <p className="ios-topbar-sub">
-                {recordedTime} · {formatBytes(clip.size_bytes)} · {daysLeft}d left
-                {fromCache ? ' · cached' : ''}
-              </p>
-            </div>
-          </header>
+          ))}
+        </div>
 
-        <div className="ios-content">
-          {error && <div className="notice notice-danger">{error}</div>}
-          {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
-
-          <div className="video-frame">
-            {loadingVideo && (
-              <div className="video-loading-overlay">Decrypting clip...</div>
-            )}
-            {videoUrl && <video src={videoUrl} controls playsInline autoPlay />}
+        {emojiReactions.length > 0 && (
+          <div className="reaction-chips">
+            {emojiReactions.map(({ row, emoji }) => {
+              const isMine = row.user_id === myProfile.id;
+              const who = isMine ? 'You' : partnerProfile?.display_name ?? 'Partner';
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  className={`reaction-chip ${isMine ? 'mine' : ''}`}
+                  title={isMine ? 'Tap to remove' : who}
+                  onClick={() => {
+                    if (isMine) void handleRemoveReaction(row);
+                  }}
+                >
+                  <span>{emoji ?? <Lock size={13} aria-hidden="true" />}</span>
+                  <span className="reaction-who">{who}</span>
+                </button>
+              );
+            })}
           </div>
+        )}
 
-          <div className="btn-row">
+        <div className="divider-line" />
+
+        {recordingVoice ? (
+          <button
+            type="button"
+            className="btn btn-danger btn-full"
+            onClick={stopVoiceRecording}
+          >
+            <Square size={16} fill="currentColor" aria-hidden="true" />
+            <span>Stop &amp; Send ({(voiceElapsedMs / 1000).toFixed(1)}s / 15s)</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-full"
+            disabled={sendingVoice}
+            onClick={() => void startVoiceRecording()}
+          >
+            <Mic size={17} strokeWidth={2} aria-hidden="true" />
+            <span>{sendingVoice ? 'Encrypting voice note...' : 'Record Voice Note Reaction'}</span>
+          </button>
+        )}
+
+        {voiceReactions.length > 0 && (
+          <div className="voice-list">
+            {voiceReactions.map(({ row }) => {
+              const isMine = row.user_id === myProfile.id;
+              const who = isMine ? myProfile.display_name : partnerProfile?.display_name ?? 'Partner';
+              const sec = ((row.voice_duration_ms ?? 0) / 1000).toFixed(1);
+              const url = voiceUrls[row.id];
+              return (
+                <div key={row.id} className="voice-item">
+                  <div className="ping-meta">
+                    <strong>{who} · {sec}s voice note</strong>
+                    {isMine && (
+                      <button
+                        type="button"
+                        className="link-btn danger"
+                        onClick={() => void handleRemoveReaction(row)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {url ? (
+                    <audio src={url} controls playsInline />
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-full"
+                      disabled={loadingVoiceId === row.id}
+                      onClick={() => void handlePlayVoice(row)}
+                    >
+                      <Play size={15} fill="currentColor" aria-hidden="true" />
+                      <span>{loadingVoiceId === row.id ? 'Decrypting...' : `Play Voice Note (${sec}s)`}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <div className="sheet-danger-zone">
+        {!confirmDelete ? (
+          <button
+            type="button"
+            className="danger-link-btn"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Delete Clip</span>
+          </button>
+        ) : (
+          <div className="btn-row" style={{ width: '100%' }}>
             <button
               type="button"
-              className="btn btn-primary"
-              disabled={!videoBlob}
-              onClick={() => void handleSave()}
+              className="btn btn-danger"
+              disabled={deleting}
+              onClick={() => void handleDeleteClip()}
             >
-              Save to iPhone
+              {deleting ? 'Deleting...' : 'Confirm Delete'}
             </button>
-            {!confirmDelete ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ color: 'var(--danger)' }}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={deleting}
-                onClick={() => void handleDeleteClip()}
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={deleting}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </button>
           </div>
-
-          {captionText && (
-            <div className="card" style={{ padding: '12px 14px' }}>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{captionText}</p>
-            </div>
-          )}
-
-          <section className="card" style={{ gap: 10 }}>
-            <h3 className="card-title" style={{ fontSize: 15 }}>React</h3>
-            <div className="emoji-bar">
-              {QUICK_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  className="emoji-btn"
-                  onClick={() => void handleEmojiTap(emoji)}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-
-            {emojiReactions.length > 0 && (
-              <div className="reaction-chips">
-                {emojiReactions.map(({ row, emoji }) => {
-                  const isMine = row.user_id === myProfile.id;
-                  const who = isMine ? 'You' : partnerProfile?.display_name ?? 'Partner';
-                  return (
-                    <button
-                      key={row.id}
-                      type="button"
-                      className={`reaction-chip ${isMine ? 'mine' : ''}`}
-                      title={isMine ? 'Tap to remove' : who}
-                      onClick={() => {
-                        if (isMine) void handleRemoveReaction(row);
-                      }}
-                    >
-                      <span>{emoji ?? '🔒'}</span>
-                      <span className="reaction-who">{who}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="divider-line" />
-
-            {recordingVoice ? (
-              <button
-                type="button"
-                className="btn btn-danger btn-full"
-                onClick={stopVoiceRecording}
-              >
-                Stop &amp; Send Voice Note ({(voiceElapsedMs / 1000).toFixed(1)}s / 15s)
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-full"
-                disabled={sendingVoice}
-                onClick={() => void startVoiceRecording()}
-              >
-                {sendingVoice ? 'Encrypting voice note...' : 'Record Voice Note Reaction'}
-              </button>
-            )}
-
-            {voiceReactions.length > 0 && (
-              <div className="voice-list">
-                {voiceReactions.map(({ row }) => {
-                  const isMine = row.user_id === myProfile.id;
-                  const who = isMine ? myProfile.display_name : partnerProfile?.display_name ?? 'Partner';
-                  const sec = ((row.voice_duration_ms ?? 0) / 1000).toFixed(1);
-                  const url = voiceUrls[row.id];
-                  return (
-                    <div key={row.id} className="voice-item">
-                      <div className="ping-meta">
-                        <strong>{who} · {sec}s voice note</strong>
-                        {isMine && (
-                          <button
-                            type="button"
-                            className="link-btn danger"
-                            onClick={() => void handleRemoveReaction(row)}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                      {url ? (
-                        <audio src={url} controls playsInline />
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-full"
-                          disabled={loadingVoiceId === row.id}
-                          onClick={() => void handlePlayVoice(row)}
-                        >
-                          {loadingVoiceId === row.id ? 'Decrypting...' : `Play Voice Note (${sec}s)`}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
+        )}
       </div>
-    </div>
-    </Portal>
+    </IosSheet>
   );
 }

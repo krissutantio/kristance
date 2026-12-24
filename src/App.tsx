@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
@@ -438,79 +439,89 @@ export function App() {
   const currentTop = topBarMeta[activeTab];
 
   return (
-    <div className="ios-app">
-      <header className="ios-topbar">
-        <div>
-          <h1 className="ios-topbar-title">{currentTop.title}</h1>
-          <p className="ios-topbar-sub">{currentTop.sub}</p>
-        </div>
-        {currentTop.pill && <span className="fingerprint-pill">{currentTop.pill}</span>}
-      </header>
-
-      <main className="ios-content">
-        {!isOnline && (
-          <div className="offline-bar" role="status">
-            Offline — cached clips &amp; photos still play
+    <MotionConfig reducedMotion="user">
+      <div className="ios-app">
+        <header className="ios-topbar">
+          <div>
+            <h1 className="ios-topbar-title">{currentTop.title}</h1>
+            <p className="ios-topbar-sub">{currentTop.sub}</p>
           </div>
-        )}
-        {activeTab === 'today' && (
-          <TodayScreen
-            profile={profile}
-            partner={partner}
-            couple={couple}
-            storedKey={storedKey}
-            aesKey={aesKey}
-            onRecoverySaved={() => void loadAccountState(session)}
-            onProfileUpdated={() => void loadAccountState(session)}
-          />
-        )}
+          {currentTop.pill && <span className="fingerprint-pill">{currentTop.pill}</span>}
+        </header>
 
-        {activeTab === 'ootd' && (
-          <OotdScreen
-            profile={profile}
-            partner={partner}
-            couple={couple}
-            aesKey={aesKey}
-          />
-        )}
+        <main className="ios-content">
+          {!isOnline && (
+            <div className="offline-bar" role="status">
+              Offline — cached clips &amp; photos still play
+            </div>
+          )}
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0.72, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+          >
+            {activeTab === 'today' && (
+              <TodayScreen
+                profile={profile}
+                partner={partner}
+                couple={couple}
+                storedKey={storedKey}
+                aesKey={aesKey}
+                onRecoverySaved={() => void loadAccountState(session)}
+                onProfileUpdated={() => void loadAccountState(session)}
+              />
+            )}
 
-        {activeTab === 'pets' && (
-          <PetsScreen couple={couple} profile={profile} partner={partner} />
-        )}
+            {activeTab === 'ootd' && (
+              <OotdScreen
+                profile={profile}
+                partner={partner}
+                couple={couple}
+                aesKey={aesKey}
+              />
+            )}
 
-        {activeTab === 'visit' && (
-          <VisitScreen
-            profile={profile}
-            partner={partner}
-            couple={couple}
-            aesKey={aesKey}
-            onCoupleUpdated={(updated) => setCouple(updated)}
-          />
-        )}
+            {activeTab === 'pets' && (
+              <PetsScreen couple={couple} profile={profile} partner={partner} />
+            )}
 
-        {activeTab === 'you' && (
-          <SettingsScreen
-            profile={profile}
-            partner={partner}
-            couple={couple}
-            storedKey={storedKey}
-            onProfileUpdated={() => void loadAccountState(session)}
-            onOpenHardwareCheck={() => setShowHardwareCheck(true)}
-            onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
-            onUnpaired={() => {
-              setActiveTab('today');
-              void loadAccountState(session);
-            }}
-            onAccountDeleted={() => {
-              setActiveTab('today');
-              setSession(null);
-            }}
-          />
-        )}
-      </main>
+            {activeTab === 'visit' && (
+              <VisitScreen
+                profile={profile}
+                partner={partner}
+                couple={couple}
+                aesKey={aesKey}
+                onCoupleUpdated={(updated) => setCouple(updated)}
+              />
+            )}
 
-      <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
-    </div>
+            {activeTab === 'you' && (
+              <SettingsScreen
+                profile={profile}
+                partner={partner}
+                couple={couple}
+                storedKey={storedKey}
+                onProfileUpdated={() => void loadAccountState(session)}
+                onOpenHardwareCheck={() => setShowHardwareCheck(true)}
+                onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
+                onUnpaired={() => {
+                  setActiveTab('today');
+                  void loadAccountState(session);
+                }}
+                onAccountDeleted={() => {
+                  setActiveTab('today');
+                  setSession(null);
+                }}
+              />
+            )}
+          </motion.div>
+        </main>
+
+        <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
+      </div>
+    </MotionConfig>
   );
 }
 

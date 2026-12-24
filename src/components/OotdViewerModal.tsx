@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { Download, Star, Trash2 } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { formatBytes, saveBlobToDevice } from '../lib/media';
 import { deleteOotdPost, deleteOotdReaction, sendOotdReaction, toggleOotdFavorite } from '../lib/ootdApi';
-import { formatError, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { notifyPartnerActivity } from '../lib/pushApi';
+import { formatError, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { daysUntilExpiry } from '../lib/timeline';
-import { Portal } from './Portal';
+import { IosSheet } from './IosSheet';
+import { ModalHeader } from './ModalHeader';
 
 export interface DecryptedOotdReaction {
   row: OotdReactionRow;
@@ -165,178 +167,189 @@ export function OotdViewerModal({
   const noteReactions = reactions.filter((r) => r.row.kind === 'note');
 
   return (
-    <Portal>
-      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="View outfit">
-        <div className="sheet-shell">
-          <header className="ios-topbar">
-            <button type="button" className="icon-btn" onClick={onClose}>
-              ‹ Back
-            </button>
-            <div style={{ flex: '1 1 auto', minWidth: 0, textAlign: 'right' }}>
-              <h2 className="ios-topbar-title" style={{ fontSize: 17 }}>{posterName}&apos;s Fit</h2>
-              <p className="ios-topbar-sub">
-                {post.local_date} · {formatBytes(post.size_bytes)} ·{' '}
-                {post.is_favorite ? 'Kept encrypted' : `${daysLeft}d left`}
-                {fromCache ? ' · cached' : ''}
-              </p>
-            </div>
-          </header>
+    <IosSheet
+      ariaLabel="View outfit"
+      onClose={onClose}
+      header={
+        <ModalHeader
+          title={`${posterName}'s Fit`}
+          subtitle={`${post.local_date} · ${formatBytes(post.size_bytes)} · ${post.is_favorite ? 'Kept encrypted' : `${daysLeft}d left`}${fromCache ? ' · cached' : ''}`}
+          leftLabel="Back"
+          leftIcon="back"
+          onLeftClick={onClose}
+        />
+      }
+    >
+      {error && <div className="notice notice-danger">{error}</div>}
+      {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
 
-        <div className="ios-content">
-          {error && <div className="notice notice-danger">{error}</div>}
-          {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
+      <div className="photo-frame">
+        {loading && <div className="video-loading-overlay">Decrypting photo...</div>}
+        {photoUrl && <img src={photoUrl} alt={`${posterName} outfit`} />}
+      </div>
 
-          <div className="photo-frame">
-            {loading && <div className="video-loading-overlay">Decrypting photo...</div>}
-            {photoUrl && <img src={photoUrl} alt={`${posterName} outfit`} />}
-          </div>
+      <div className="btn-row">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!photoBlob}
+          onClick={() => void handleSave()}
+        >
+          <Download size={17} strokeWidth={2.1} aria-hidden="true" />
+          <span>Save to iPhone</span>
+        </button>
+        <button
+          type="button"
+          className={`btn ${post.is_favorite ? 'fav-active-btn' : 'btn-secondary'}`}
+          disabled={busyFav}
+          onClick={() => void handleToggleFav()}
+        >
+          <Star
+            size={17}
+            strokeWidth={2}
+            fill={post.is_favorite ? 'currentColor' : 'none'}
+            aria-hidden="true"
+          />
+          <span>{post.is_favorite ? 'Favorited' : 'Favorite'}</span>
+        </button>
+      </div>
 
-          <div className="btn-row">
+      {captionText && (
+        <div className="card" style={{ padding: '12px 14px' }}>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{captionText}</p>
+        </div>
+      )}
+
+      <section className="card" style={{ gap: 10 }}>
+        <h3 className="card-title" style={{ fontSize: 15 }}>React</h3>
+        <div className="emoji-bar">
+          {OOTD_EMOJIS.map((emoji) => (
             <button
+              key={emoji}
               type="button"
-              className="btn btn-primary"
-              disabled={!photoBlob}
-              onClick={() => void handleSave()}
+              className="emoji-btn"
+              onClick={() => void handleSendReaction('emoji', emoji)}
             >
-              Save to iPhone
+              {emoji}
             </button>
-            {!confirmDelete ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ color: 'var(--danger)' }}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={deleting}
-                onClick={() => void handleDelete()}
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            )}
-          </div>
+          ))}
+        </div>
 
+        {emojiReactions.length > 0 && (
+          <div className="reaction-chips">
+            {emojiReactions.map(({ row, content }) => {
+              const isMine = row.user_id === myProfile.id;
+              const who = isMine ? 'You' : partnerProfile?.display_name ?? 'Partner';
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  className={`reaction-chip ${isMine ? 'mine' : ''}`}
+                  onClick={() => {
+                    if (isMine) void handleRemoveReaction(row.id);
+                  }}
+                >
+                  <span>{content}</span>
+                  <span className="reaction-who">{who}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="divider-line" />
+
+        <div className="pill-group">
+          {QUICK_NOTES.map((text) => (
+            <button
+              key={text}
+              type="button"
+              className="quick-note-chip"
+              onClick={() => void handleSendReaction('note', text)}
+            >
+              “{text}”
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="todo-add-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSendReaction('note', noteDraft);
+          }}
+        >
+          <input
+            type="text"
+            className="text-input-plain"
+            placeholder="Write a short note..."
+            maxLength={120}
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+          />
+          <button type="submit" className="record-pill-btn" disabled={!noteDraft.trim()}>
+            Send
+          </button>
+        </form>
+
+        {noteReactions.length > 0 && (
+          <div className="voice-list">
+            {noteReactions.map(({ row, content }) => {
+              const isMine = row.user_id === myProfile.id;
+              const who = isMine ? myProfile.display_name : partnerProfile?.display_name ?? 'Partner';
+              return (
+                <div key={row.id} className="voice-item" style={{ gap: 4 }}>
+                  <div className="ping-meta">
+                    <strong>{who}</strong>
+                    {isMine && (
+                      <button
+                        type="button"
+                        className="link-btn danger"
+                        onClick={() => void handleRemoveReaction(row.id)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <span style={{ fontSize: 14 }}>{content}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <div className="sheet-danger-zone">
+        {!confirmDelete ? (
           <button
             type="button"
-            className={`btn btn-full ${post.is_favorite ? 'fav-active-btn' : 'btn-secondary'}`}
-            disabled={busyFav}
-            onClick={() => void handleToggleFav()}
+            className="danger-link-btn"
+            onClick={() => setConfirmDelete(true)}
           >
-            {post.is_favorite ? '★ Favorited · Kept encrypted forever' : '☆ Star to Keep in Favorites'}
+            <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Delete Outfit</span>
           </button>
-
-          {captionText && (
-            <div className="card" style={{ padding: '12px 14px' }}>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{captionText}</p>
-            </div>
-          )}
-
-          <section className="card" style={{ gap: 10 }}>
-            <h3 className="card-title" style={{ fontSize: 15 }}>React</h3>
-            <div className="emoji-bar">
-              {OOTD_EMOJIS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  className="emoji-btn"
-                  onClick={() => void handleSendReaction('emoji', emoji)}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-
-            {emojiReactions.length > 0 && (
-              <div className="reaction-chips">
-                {emojiReactions.map(({ row, content }) => {
-                  const isMine = row.user_id === myProfile.id;
-                  const who = isMine ? 'You' : partnerProfile?.display_name ?? 'Partner';
-                  return (
-                    <button
-                      key={row.id}
-                      type="button"
-                      className={`reaction-chip ${isMine ? 'mine' : ''}`}
-                      onClick={() => {
-                        if (isMine) void handleRemoveReaction(row.id);
-                      }}
-                    >
-                      <span>{content}</span>
-                      <span className="reaction-who">{who}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="divider-line" />
-
-            <div className="pill-group">
-              {QUICK_NOTES.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  className="quick-note-chip"
-                  onClick={() => void handleSendReaction('note', text)}
-                >
-                  “{text}”
-                </button>
-              ))}
-            </div>
-
-            <form
-              className="todo-add-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleSendReaction('note', noteDraft);
-              }}
+        ) : (
+          <div className="btn-row" style={{ width: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={deleting}
+              onClick={() => void handleDelete()}
             >
-              <input
-                type="text"
-                className="text-input-plain"
-                placeholder="Write a short note..."
-                maxLength={120}
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-              />
-              <button type="submit" className="record-pill-btn" disabled={!noteDraft.trim()}>
-                Send
-              </button>
-            </form>
-
-            {noteReactions.length > 0 && (
-              <div className="voice-list">
-                {noteReactions.map(({ row, content }) => {
-                  const isMine = row.user_id === myProfile.id;
-                  const who = isMine ? myProfile.display_name : partnerProfile?.display_name ?? 'Partner';
-                  return (
-                    <div key={row.id} className="voice-item" style={{ gap: 4 }}>
-                      <div className="ping-meta">
-                        <strong>{who}</strong>
-                        {isMine && (
-                          <button
-                            type="button"
-                            className="link-btn danger"
-                            onClick={() => void handleRemoveReaction(row.id)}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                      <span style={{ fontSize: 14 }}>{content}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
+              {deleting ? 'Deleting...' : 'Confirm Delete'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={deleting}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
-    </div>
-    </Portal>
+    </IosSheet>
   );
 }

@@ -5,6 +5,7 @@ import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../li
 import { clearOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
+import { ModalHeader } from './ModalHeader';
 import { PromptSettingsCard } from './PromptSettingsCard';
 
 interface SettingsScreenProps {
@@ -211,25 +212,29 @@ export function SettingsScreen({
       </section>
 
       <section className="card">
-        <h2 className="card-title">iPhone Hardware Check</h2>
+        <h2 className="card-title">Camera &amp; Notification Check</h2>
         <p className="card-desc">
-          Re-open the Step 0 camera, voice note, and push notification test screen anytime.
+          Re-run the iPhone camera, microphone, and notification test anytime.
         </p>
         <button type="button" className="btn btn-secondary btn-full" onClick={onOpenHardwareCheck}>
-          Open Hardware Check
+          Open Device Check
         </button>
       </section>
 
       <section className="card">
         <h2 className="card-title">Privacy &amp; Account Controls</h2>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: 'var(--text-muted)' }}>
-          <input
-            type="checkbox"
-            checked={clearKeyOnSignOut}
-            onChange={(e) => setClearKeyOnSignOut(e.target.checked)}
-          />
-          Also clear local encryption key when signing out (useful to test Recovery Code)
+        <label className="toggle-row" style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
+          <span>Also clear local encryption key when signing out</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={clearKeyOnSignOut}
+            className="ios-switch"
+            onClick={() => setClearKeyOnSignOut((v) => !v)}
+          >
+            <span className="ios-switch-thumb" aria-hidden="true" />
+          </button>
         </label>
 
         <button
@@ -254,7 +259,7 @@ export function SettingsScreen({
             ) : (
               <div className="notice notice-danger" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <span>
-                  Unpairing disconnects both accounts and deletes all encrypted Step 1 notes from the server.
+                  Unpairing disconnects both accounts and removes your shared welcome notes from the server.
                 </span>
                 <div className="btn-row">
                   <button
@@ -328,15 +333,16 @@ export function SettingsScreen({
   if (onBack) {
     return (
       <div className="ios-app">
-        <header className="ios-topbar">
-          <div>
-            <h1 className="ios-topbar-title">Settings</h1>
-            <p className="ios-topbar-sub">Privacy, keys &amp; account</p>
-          </div>
-          <button type="button" className="icon-btn" onClick={onBack}>
-            Back
-          </button>
-        </header>
+        <div className="sheet-drag-handle">
+          <div style={{ paddingTop: 'env(safe-area-inset-top)' }} />
+          <ModalHeader
+            title="Settings"
+            subtitle="Privacy, keys & account"
+            leftLabel="Back"
+            leftIcon="back"
+            onLeftClick={onBack}
+          />
+        </div>
         <main className="ios-content">{content}</main>
       </div>
     );

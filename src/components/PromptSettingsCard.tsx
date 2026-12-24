@@ -204,7 +204,7 @@ export function PromptSettingsCard({ profile, onUpdated }: PromptSettingsCardPro
 
       {!hasVapidKey && (
         <div className="notice notice-amber">
-          Public VAPID key (<code>VITE_VAPID_PUBLIC_KEY</code>) is not added to Cloudflare Pages yet — see <strong>docs/SETUP.md</strong> (Step 3).
+          Push notifications aren&apos;t connected on this server yet. Add your public push key in your hosting settings to turn them on.
         </div>
       )}
 
@@ -322,23 +322,28 @@ export function PromptSettingsCard({ profile, onUpdated }: PromptSettingsCardPro
 
       <div className="divider-line" />
 
-      <label className="toggle-row">
-        <span>
+      <div className="toggle-row">
+        <span id="pause-prompts-label">
           <strong>Pause all prompts</strong>
           <small style={{ display: 'block', color: 'var(--text-muted)' }}>
             {pausedUntilLabel ? `Snoozed until ${pausedUntilLabel}` : 'Take a quiet break anytime.'}
           </small>
         </span>
-        <input
-          type="checkbox"
-          className="toggle-checkbox"
-          checked={promptsPaused}
-          onChange={(e) => {
-            setPromptsPaused(e.target.checked);
-            if (e.target.checked) setPromptsPausedUntil(null);
+        <button
+          type="button"
+          role="switch"
+          aria-checked={promptsPaused}
+          aria-labelledby="pause-prompts-label"
+          className="ios-switch"
+          onClick={() => {
+            const next = !promptsPaused;
+            setPromptsPaused(next);
+            if (next) setPromptsPausedUntil(null);
           }}
-        />
-      </label>
+        >
+          <span className="ios-switch-thumb" aria-hidden="true" />
+        </button>
+      </div>
 
       <div className="btn-row">
         <button

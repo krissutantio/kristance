@@ -1,22 +1,153 @@
 :root {
+  color-scheme: light dark;
+
+  /* Core warm linen palette */
   --bg: #fdf8f3;
   --surface: #ffffff;
   --surface-soft: #f8f0e8;
   --border: #ede3d9;
+
+  /* Brand & semantic accents */
   --primary: #d66e63;
   --primary-pressed: #be5b51;
   --primary-soft: #f7e3da;
+  --primary-border: #eccfc3;
+
   --sage: #5f8d6e;
+  --sage-text: #355941;
   --sage-soft: #e6f0e9;
+  --sage-border: #cfe0d4;
+
   --amber: #c98e32;
+  --amber-text: #7c5412;
   --amber-soft: #fbf1df;
+  --amber-border: #eed9b0;
+
   --danger: #b94a48;
   --danger-soft: #f9e6e5;
+  --danger-border: #edc6c4;
+
+  /* Typography */
   --text: #2d2420;
   --text-muted: #756760;
+
+  /* Two-tone couple & chrome surfaces */
+  --mine-bg: #fff4f0;
+  --mine-border: #ecd0c5;
+  --partner-bg: #f4f8f5;
+  --partner-border: #d2e2d7;
+  --empty-bg: rgba(248, 240, 232, 0.52);
+  --empty-text: #9e8f87;
+
+  --topbar-bg: rgba(253, 248, 243, 0.92);
+  --tabbar-bg: rgba(255, 255, 255, 0.94);
+  --toast-bg: #2f5740;
+  --toast-text: #ffffff;
+  --media-bg: #231c19;
+  --backdrop-scrim: rgba(29, 22, 19, 0.54);
+  --grabber: rgba(45, 36, 32, 0.22);
+
+  /* Shop & plushie stage */
+  --shop-bg: #fff9ee;
+  --shop-border: #e6c684;
+  --shop-text: #6f4708;
+
+  --room-wall-top: #fff5eb;
+  --room-wall-bot: #f5e6da;
+  --room-floor-top: #ecd7c6;
+  --room-floor-bot: #e5ccb9;
+  --room-border: #ead8ca;
+
+  --room-nap-top: #edf0f5;
+  --room-nap-bot: #e1e5ed;
+  --room-nap-floor-top: #d7d0ca;
+  --room-nap-floor-bot: #cbc2ba;
+  --room-nap-border: #d6d9e0;
+  --zzz-color: #7c8599;
+
+  /* Recovery card highlight */
+  --recovery-bg: #fffaf0;
+  --recovery-border: #ecd9b2;
+
+  /* Toggle switch */
+  --switch-track: #dfd4cb;
+  --switch-thumb: #ffffff;
+
+  /* Radii, shadows & type */
   --radius-card: 18px;
   --radius-media: 14px;
   --radius-pill: 999px;
   --shadow-card: 0 2px 10px rgba(45, 36, 32, 0.04);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181311;
+    --surface: #231c19;
+    --surface-soft: #2e2521;
+    --border: #3d312c;
+
+    --primary: #e68176;
+    --primary-pressed: #d06b60;
+    --primary-soft: #3a2622;
+    --primary-border: #5a3832;
+
+    --sage: #7ab58d;
+    --sage-text: #b7dfc4;
+    --sage-soft: #213027;
+    --sage-border: #344d3e;
+
+    --amber: #e3aa4b;
+    --amber-text: #f3cc86;
+    --amber-soft: #362b1a;
+    --amber-border: #5a4424;
+
+    --danger: #e27d7a;
+    --danger-soft: #3b2323;
+    --danger-border: #5f3434;
+
+    --text: #f7efe9;
+    --text-muted: #b5a69d;
+
+    --mine-bg: #2f221f;
+    --mine-border: #543731;
+    --partner-bg: #202c25;
+    --partner-border: #354c3e;
+    --empty-bg: rgba(46, 37, 33, 0.55);
+    --empty-text: #8f7f76;
+
+    --topbar-bg: rgba(24, 19, 17, 0.88);
+    --tabbar-bg: rgba(31, 25, 22, 0.92);
+    --toast-bg: #2f5740;
+    --toast-text: #f4faf6;
+    --media-bg: #100d0b;
+    --backdrop-scrim: rgba(0, 0, 0, 0.68);
+    --grabber: rgba(247, 239, 233, 0.28);
+
+    --shop-bg: #362b1a;
+    --shop-border: #684f26;
+    --shop-text: #f3cc86;
+
+    --room-wall-top: #322620;
+    --room-wall-bot: #29201c;
+    --room-floor-top: #3d2e27;
+    --room-floor-bot: #332620;
+    --room-border: #4a3931;
+
+    --room-nap-top: #232733;
+    --room-nap-bot: #1c202b;
+    --room-nap-floor-top: #2a272a;
+    --room-nap-floor-bot: #211e21;
+    --room-nap-border: #353b4a;
+    --zzz-color: #9ba6c0;
+
+    --recovery-bg: #332919;
+    --recovery-border: #594626;
+
+    --switch-track: #4a3d37;
+    --switch-thumb: #f7efe9;
+
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.24);
+  }
 }

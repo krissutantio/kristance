@@ -37,6 +37,17 @@
 
 ## Changelog
 
+### 2026-12-24 — Wave 1 & Wave 2 Native iOS UI/UX Polish (+ `git push` HTTP 400 fix)
+- **Fixed `git push` HTTP 400:** Soft-reset the unpushed skill commit (`7acb2e7`), untracked `.agents/` + `skills-lock.json`, and added `.agents/`, `.claude/`, and `skills-lock.json` to `.gitignore` so skills stay available locally in Antigravity while GitHub pushes stay fast and tiny.
+- **Wave 1 (zero-bloat craft floor):** Added centered 3-column `<ModalHeader>`, `44×44px` touch targets across all controls, native `.ios-switch` toggle (`role="switch"`), `prefers-reduced-motion` guard, `tabular-nums`, `11px` plushie & tab labels, merged duplicate `.wardrobe-chip` CSS, plain-English Settings/offline copy cleanup, and moved destructive `Delete` actions to calm bottom zones away from `Save to iPhone`.
+- **Wave 2 (native feel & Dark Mode):** Added `lucide-react`, `motion`, and `canvas-confetti` (split into a dedicated Vite `ui` chunk). Built `<IosSheet>` with spring slide-up + swipe-down-to-dismiss grabber handle, Stories-style left/center/right tap zones + swipe-down dismissal on `DailyVlogPlayerModal`, `MotionConfig` + subtle tab transitions, cozy confetti bursts on streaks/unlocks/visit day, and first-class **Cozy Espresso Dark Mode** (`prefers-color-scheme: dark`) across all semantic tokens and dual `theme-color` meta tags.
+- **Health score:** Updated `docs/UX_UI_AUDIT.md` from `13/20` → `18/20`.
+
+### 2026-12-24 — Installed Impeccable (UI) & Intent (UX) skills + full audit
+- Installed `impeccable` (v4.13.20) and all 18 `intent` UX skills (v1.7.6) into `.agents/skills/` (zero app bundle/runtime impact).
+- Created `DESIGN.md` ("The Linen Scrapbook" design system following Impeccable's spec with exact tokens, typography, shape/layout rules, and Do's/Don'ts).
+- Created `docs/UX_UI_AUDIT.md` combining **Intent** UX/anti-pattern evaluation and **Impeccable** native technical audit (`13/20`, prioritized P1–P3 findings, and Waves 1–3 roadmap).
+
 ### 2026-12-24 — Instant partner activity push notifications (`notify_partner`)
 - Added pure helpers `shouldNotifyPartnerActivity()` and `buildPartnerActivityPayload()` in `src/lib/promptSchedule.ts` (+ unit tests in `scripts/test-schedule.mjs`).
 - Added JWT-authenticated `notify_partner` action in `supabase/functions/kristance-scheduler/index.ts` (zero new SQL or secrets) sending generic, content-free pushes to the paired partner while respecting pause/snooze and local waking hours.

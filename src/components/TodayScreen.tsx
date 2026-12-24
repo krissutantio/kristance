@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Mic, Play, Plus, X } from 'lucide-react';
 import { warmMediaCache } from '../lib/clipsApi';
+import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
@@ -390,7 +392,9 @@ export function TodayScreen({
           onClick={() => setViewingClip(clip)}
         >
           <div className="clip-tile-top">
-            <span className="clip-play-badge" aria-hidden="true">▶</span>
+            <span className="clip-play-badge" aria-hidden="true">
+              <Play size={12} fill="currentColor" strokeWidth={2} />
+            </span>
             <span className="clip-dur">{dur}s</span>
           </div>
           <div className="clip-tile-body">
@@ -402,9 +406,14 @@ export function TodayScreen({
           </div>
           <div className="clip-tile-foot">
             <span>{timeLabel}</span>
-            <span>
+            <span className="inline-icon">
               {emojiList}
-              {voiceCount > 0 ? ` 🎙${voiceCount}` : ''}
+              {voiceCount > 0 && (
+                <span className="inline-icon" style={{ gap: 2 }}>
+                  <Mic size={12} strokeWidth={2.2} aria-hidden="true" />
+                  {voiceCount}
+                </span>
+              )}
             </span>
           </div>
         </button>
@@ -418,7 +427,7 @@ export function TodayScreen({
           className="clip-tile record-cta"
           onClick={() => setRecordHour(hour)}
         >
-          <span className="record-cta-plus" aria-hidden="true">+</span>
+          <Plus size={26} strokeWidth={2.2} aria-hidden="true" />
           <span className="record-cta-label">Record 2–4s</span>
         </button>
       );
@@ -434,7 +443,7 @@ export function TodayScreen({
   return (
     <>
       {!storedKey.recoverySaved && recoveryCode && (
-        <section className="card" style={{ borderColor: '#ecd9b2', background: '#fffaf0' }}>
+        <section className="card" style={{ borderColor: 'var(--recovery-border)', background: 'var(--recovery-bg)' }}>
           <div>
             <h2 className="card-title" style={{ fontSize: 16 }}>Save your recovery code</h2>
             <p className="card-desc">
@@ -461,7 +470,7 @@ export function TodayScreen({
             aria-label="Previous day"
             onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
           >
-            ‹
+            <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
           <span className="date-label">{formatDateHeader(selectedDate, todayDate)}</span>
           <button
@@ -471,7 +480,7 @@ export function TodayScreen({
             disabled={isToday}
             onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
           >
-            ›
+            <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
@@ -491,7 +500,7 @@ export function TodayScreen({
               aria-label="Dismiss"
               onClick={() => setRewardToast(null)}
             >
-              ×
+              <X size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
           </div>
         </Portal>
@@ -503,7 +512,10 @@ export function TodayScreen({
           className="play-day-btn"
           onClick={() => setPlayingDay(true)}
         >
-          <span>▶ Play Day Vlog</span>
+          <span className="inline-icon">
+            <Play size={15} fill="currentColor" aria-hidden="true" />
+            <span>Play Day Vlog</span>
+          </span>
           <span className="play-day-count">
             {chronologicalClips.length} {chronologicalClips.length === 1 ? 'clip' : 'clips'}
           </span>
@@ -563,6 +575,7 @@ export function TodayScreen({
             void awardClipPosted(couple.id, profile.id, partnerIds, todayDate, newClip.hour_slot)
               .then(({ message }) => {
                 setRewardToast(message);
+                if (/streak|unlocked/i.test(message)) fireCozyConfetti();
                 setTimeout(() => setRewardToast(null), 5000);
               })
               .catch(() => {});

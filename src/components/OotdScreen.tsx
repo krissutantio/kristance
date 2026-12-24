@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ImageOff, Plus, Star, X } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
+import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
@@ -52,7 +54,12 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
   }, [post.id, post.storage_path, post.media_iv, post.mime_type, aesKey]);
 
   if (failed) {
-    return <div className="ootd-thumb-loading">Not cached offline</div>;
+    return (
+      <div className="ootd-thumb-loading">
+        <ImageOff size={20} strokeWidth={1.8} aria-hidden="true" />
+        <span>Not cached offline</span>
+      </div>
+    );
   }
   if (!url) {
     return <div className="ootd-thumb-loading">Decrypting...</div>;
@@ -310,7 +317,11 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         >
           <div className="ootd-card-media">
             <DecryptedThumb post={post} aesKey={aesKey} />
-            {post.is_favorite && <span className="ootd-star-badge" aria-label="Favorite">★</span>}
+            {post.is_favorite && (
+              <span className="ootd-star-badge" aria-label="Favorite">
+                <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+              </span>
+            )}
           </div>
           <div className="ootd-card-foot">
             <span>{captions[post.id] ? captions[post.id] : 'Tap to view'}</span>
@@ -323,7 +334,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
     if (isMine && isToday) {
       return (
         <button type="button" className="ootd-card empty-cta" onClick={openPicker}>
-          <span className="record-cta-plus" aria-hidden="true">+</span>
+          <Plus size={26} strokeWidth={2.2} aria-hidden="true" />
           <span className="record-cta-label">Post Today&apos;s Fit</span>
         </button>
       );
@@ -372,10 +383,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
           type="button"
           role="tab"
           aria-selected={mode === 'favorites'}
-          className={`seg-btn ${mode === 'favorites' ? 'active' : ''}`}
+          className={`seg-btn inline-icon ${mode === 'favorites' ? 'active' : ''}`}
+          style={{ justifyContent: 'center', gap: 4 }}
           onClick={() => setMode('favorites')}
         >
-          ★ ({favorites.length})
+          <Star size={13} fill={mode === 'favorites' ? 'currentColor' : 'none'} strokeWidth={2.2} aria-hidden="true" />
+          <span>({favorites.length})</span>
         </button>
       </div>
 
@@ -390,7 +403,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               aria-label="Dismiss"
               onClick={() => setRewardToast(null)}
             >
-              ×
+              <X size={16} strokeWidth={2.4} aria-hidden="true" />
             </button>
           </div>
         </Portal>
@@ -406,7 +419,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                 aria-label="Previous day"
                 onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
               >
-                ‹
+                <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
               </button>
               <span className="date-label">{formatDateHeader(selectedDate, todayDate)}</span>
               <button
@@ -416,7 +429,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                 disabled={isToday}
                 onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
               >
-                ›
+                <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
             <button
@@ -453,12 +466,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       {mode === 'calendar' && (
         <section className="card">
           <div className="date-strip">
-            <button type="button" className="date-arrow" onClick={() => shiftMonth(-1)}>
-              ‹
+            <button type="button" className="date-arrow" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
+              <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
             </button>
             <strong style={{ fontSize: 16 }}>{formatMonthTitle(calYear, calMonth)}</strong>
-            <button type="button" className="date-arrow" onClick={() => shiftMonth(1)}>
-              ›
+            <button type="button" className="date-arrow" aria-label="Next month" onClick={() => shiftMonth(1)}>
+              <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </div>
 
@@ -523,7 +536,9 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               >
                 <div className="ootd-card-media">
                   <DecryptedThumb post={post} aesKey={aesKey} />
-                  <span className="ootd-star-badge">★</span>
+                  <span className="ootd-star-badge" aria-label="Favorite">
+                    <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                  </span>
                 </div>
                 <div className="ootd-card-foot">
                   <span>{post.local_date}</span>
@@ -553,6 +568,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
               .then(({ message }) => {
                 setRewardToast(message);
+                if (/streak|unlocked/i.test(message)) fireCozyConfetti();
                 setTimeout(() => setRewardToast(null), 5000);
               })
               .catch(() => {});

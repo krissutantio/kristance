@@ -57,6 +57,8 @@ npm run push:test   # send one remote test push from your Mac
 
 ## Documentation
 
+- [DESIGN.md](DESIGN.md) — Visual design system ("The Linen Scrapbook" tokens, typography, rules & components)
+- [docs/UX_UI_AUDIT.md](docs/UX_UI_AUDIT.md) — Intent (UX) + Impeccable (UI) audit & prioritized polish waves
 - [docs/UPKEEP.md](docs/UPKEEP.md) — Plain-English upkeep guide (7-day Supabase restore, free limits, recovery code, push checkup)
 - [docs/SETUP.md](docs/SETUP.md) — Cloudflare Pages setup, Supabase Step 1–6 setup, and iPhone test checklists
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Real iPhone metrics, Step 1 schema/RLS, E2EE design, and free-tier budgets

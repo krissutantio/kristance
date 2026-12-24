@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { RefreshCw, RotateCcw, Send, Square, Video } from 'lucide-react';
 import { uploadEncryptedClip } from '../lib/clipsApi';
 import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
 import { formatError, type ClipRow } from '../lib/supabase';
 import { formatHourSlot } from '../lib/timeline';
-import { Portal } from './Portal';
+import { IosSheet } from './IosSheet';
+import { ModalHeader } from './ModalHeader';
 
 interface ClipRecorderModalProps {
   coupleId: string;
@@ -286,134 +288,137 @@ export function ClipRecorderModal({
   const durationSec = recordedDurationMs / 1000;
 
   return (
-    <Portal>
-      <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Record daily clip">
-      <div className="sheet-shell">
-        <header className="ios-topbar">
-          <div>
-            <h2 className="ios-topbar-title">{formatHourSlot(hourSlot)} Clip</h2>
-            <p className="ios-topbar-sub">2–4 seconds · Encrypted on phone</p>
+    <IosSheet
+      ariaLabel="Record daily clip"
+      dismissible={!uploading}
+      onClose={handleClose}
+      header={
+        <ModalHeader
+          title={`${formatHourSlot(hourSlot)} Clip`}
+          subtitle="2–4 seconds · Encrypted on phone"
+          leftLabel="Cancel"
+          leftIcon="close"
+          leftDisabled={uploading}
+          onLeftClick={handleClose}
+        />
+      }
+    >
+      {error && <div className="notice notice-danger">{error}</div>}
+
+      {!recordedUrl ? (
+        <>
+          <div className="video-frame">
+            <video
+              ref={previewRef}
+              playsInline
+              muted
+              autoPlay
+              className={facingMode === 'user' ? 'mirrored' : undefined}
+            />
+            {isRecording && (
+              <div className="video-overlay-pill">
+                <span className="rec-dot" />
+                <span>{(elapsedMs / 1000).toFixed(1)}s / 4.0s</span>
+              </div>
+            )}
           </div>
-          <button type="button" className="icon-btn" disabled={uploading} onClick={handleClose}>
-            Cancel
-          </button>
-        </header>
 
-        <div className="ios-content">
-          {error && <div className="notice notice-danger">{error}</div>}
-
-          {!recordedUrl ? (
-            <>
-              <div className="video-frame">
-                <video
-                  ref={previewRef}
-                  playsInline
-                  muted
-                  autoPlay
-                  className={facingMode === 'user' ? 'mirrored' : undefined}
-                />
-                {isRecording && (
-                  <div className="video-overlay-pill">
-                    <span className="rec-dot" />
-                    <span>{(elapsedMs / 1000).toFixed(1)}s / 4.0s</span>
-                  </div>
-                )}
+          {isRecording && (
+            <div className="progress-wrap">
+              <div className="progress-track">
+                <div className="progress-target-band" aria-hidden="true" />
+                <div className="progress-fill" style={{ width: `${progressPct}%` }} />
               </div>
-
-              {isRecording && (
-                <div className="progress-wrap">
-                  <div className="progress-track">
-                    <div className="progress-target-band" aria-hidden="true" />
-                    <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-                  </div>
-                  <div className="progress-labels">
-                    <span>0s</span>
-                    <span>2s sweet spot</span>
-                    <span>4s auto-stop</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="btn-row">
-                {!isRecording ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={!cameraReady}
-                      onClick={startRecording}
-                    >
-                      Record Clip
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={!cameraReady}
-                      onClick={handleFlip}
-                    >
-                      Flip Camera
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="btn btn-danger btn-full" onClick={stopRecording}>
-                    Stop ({(elapsedMs / 1000).toFixed(1)}s)
-                  </button>
-                )}
+              <div className="progress-labels">
+                <span>0s</span>
+                <span>2s sweet spot</span>
+                <span>4s auto-stop</span>
               </div>
-            </>
-          ) : (
-            <>
-              <div className="video-frame">
-                <video src={recordedUrl} controls playsInline autoPlay />
-                {recordedBlob && (
-                  <div className="video-overlay-pill">
-                    {formatBytes(recordedBlob.size)} · {durationSec.toFixed(1)}s
-                  </div>
-                )}
-              </div>
+            </div>
+          )}
 
-              {durationSec < SOFT_MIN_SEC && (
-                <div className="notice notice-amber">
-                  That clip is pretty short ({durationSec.toFixed(1)}s) — totally fine, or retake for 2–4s.
-                </div>
-              )}
-
-              <label className="field-label">
-                Caption (optional, encrypted)
-                <input
-                  type="text"
-                  className="text-input-plain"
-                  placeholder="Coffee before my afternoon meeting..."
-                  maxLength={140}
-                  value={caption}
-                  disabled={uploading}
-                  onChange={(e) => setCaption(e.target.value)}
-                />
-              </label>
-
-              <div className="btn-row">
+          <div className="btn-row">
+            {!isRecording ? (
+              <>
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={uploading}
-                  onClick={() => void handleUpload()}
+                  disabled={!cameraReady}
+                  onClick={startRecording}
                 >
-                  {uploading ? 'Encrypting & Uploading...' : 'Encrypt & Share'}
+                  <Video size={17} strokeWidth={2.1} aria-hidden="true" />
+                  <span>Record Clip</span>
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={uploading}
-                  onClick={handleRetake}
+                  disabled={!cameraReady}
+                  onClick={handleFlip}
                 >
-                  Retake
+                  <RefreshCw size={16} strokeWidth={2.1} aria-hidden="true" />
+                  <span>Flip</span>
                 </button>
+              </>
+            ) : (
+              <button type="button" className="btn btn-danger btn-full" onClick={stopRecording}>
+                <Square size={15} fill="currentColor" aria-hidden="true" />
+                <span>Stop ({(elapsedMs / 1000).toFixed(1)}s)</span>
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="video-frame">
+            <video src={recordedUrl} controls playsInline autoPlay />
+            {recordedBlob && (
+              <div className="video-overlay-pill">
+                {formatBytes(recordedBlob.size)} · {durationSec.toFixed(1)}s
               </div>
-            </>
+            )}
+          </div>
+
+          {durationSec < SOFT_MIN_SEC && (
+            <div className="notice notice-amber">
+              That clip is pretty short ({durationSec.toFixed(1)}s) — totally fine, or retake for 2–4s.
+            </div>
           )}
-        </div>
-      </div>
-    </div>
-    </Portal>
+
+          <label className="field-label">
+            Caption (optional, encrypted)
+            <input
+              type="text"
+              className="text-input-plain"
+              placeholder="Coffee before my afternoon meeting..."
+              maxLength={140}
+              value={caption}
+              disabled={uploading}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </label>
+
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={uploading}
+              onClick={() => void handleUpload()}
+            >
+              <Send size={16} strokeWidth={2.1} aria-hidden="true" />
+              <span>{uploading ? 'Encrypting...' : 'Encrypt & Share'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={uploading}
+              onClick={handleRetake}
+            >
+              <RotateCcw size={16} strokeWidth={2.1} aria-hidden="true" />
+              <span>Retake</span>
+            </button>
+          </div>
+        </>
+      )}
+    </IosSheet>
   );
 }

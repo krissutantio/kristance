@@ -12,6 +12,7 @@ export default defineConfig({
           react: ['react', 'react-dom'],
           supabase: ['@supabase/supabase-js'],
           qr: ['qrcode', 'jsqr'],
+          ui: ['motion', 'lucide-react', 'canvas-confetti'],
         },
       },
     },
