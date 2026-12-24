@@ -131,6 +131,7 @@ export interface PetStateRow {
   couple_id: string;
   featured_plushie: string;
   equipped_outfit: string;
+  plushie_outfits?: Record<string, string> | null;
   unlocked_outfits: string[];
   food_count: number;
   total_fed: number;

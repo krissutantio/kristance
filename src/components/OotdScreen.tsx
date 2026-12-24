@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { decryptText } from '../lib/crypto';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
@@ -103,10 +104,45 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    setLoading(true);
-    setError(null);
+    const cacheKey = `ootd:${couple.id}`;
+    const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(cacheKey);
+
+    const hydrateAll = async (allPosts: OotdPostRow[], rawReactions: OotdReactionRow[]) => {
+      if (!active) return;
+      setPosts(allPosts);
+
+      const capEntries = await Promise.all(
+        allPosts.map(async (p) => [p.id, await decryptCaption(p)] as const),
+      );
+      const capMap: Record<string, string> = {};
+      for (const [id, text] of capEntries) {
+        if (text) capMap[id] = text;
+      }
+      if (active) setCaptions(capMap);
+
+      const decoded = await Promise.all(rawReactions.map(decryptReaction));
+      const grouped: Record<string, DecryptedOotdReaction[]> = {};
+      for (const item of decoded) {
+        if (!grouped[item.row.post_id]) grouped[item.row.post_id] = [];
+        grouped[item.row.post_id].push(item);
+      }
+      if (active) setReactions(grouped);
+    };
 
     const loadAll = async () => {
+      if (cached) {
+        await hydrateAll(cached.posts ?? [], cached.reactions ?? []);
+        if (active) setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (active) setLoading(false);
+        return;
+      }
+
+      setError(null);
       try {
         const { data: postData, error: postErr } = await supabase!
           .from('ootd_posts')
@@ -116,17 +152,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         if (postErr) throw postErr;
 
         const allPosts = (postData ?? []) as OotdPostRow[];
-        if (!active) return;
-        setPosts(allPosts);
-
-        const capEntries = await Promise.all(
-          allPosts.map(async (p) => [p.id, await decryptCaption(p)] as const),
-        );
-        const capMap: Record<string, string> = {};
-        for (const [id, text] of capEntries) {
-          if (text) capMap[id] = text;
-        }
-        if (active) setCaptions(capMap);
+        let rawReactions: OotdReactionRow[] = [];
 
         if (allPosts.length > 0) {
           const { data: reactData, error: reactErr } = await supabase!
@@ -135,21 +161,13 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             .eq('couple_id', couple.id)
             .order('created_at', { ascending: true });
           if (reactErr) throw reactErr;
-
-          const decoded = await Promise.all(
-            ((reactData ?? []) as OotdReactionRow[]).map(decryptReaction),
-          );
-          const grouped: Record<string, DecryptedOotdReaction[]> = {};
-          for (const item of decoded) {
-            if (!grouped[item.row.post_id]) grouped[item.row.post_id] = [];
-            grouped[item.row.post_id].push(item);
-          }
-          if (active) setReactions(grouped);
-        } else if (active) {
-          setReactions({});
+          rawReactions = (reactData ?? []) as OotdReactionRow[];
         }
+
+        await hydrateAll(allPosts, rawReactions);
+        writeOfflineCache(cacheKey, { posts: allPosts, reactions: rawReactions });
       } catch (err) {
-        if (active) setError(formatError(err, 'Could not load outfits.'));
+        if (active && !cached) setError(formatError(err, 'Could not load outfits.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -504,7 +522,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             void decryptCaption(newPost).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
             });
-            void awardOotdPosted(couple.id)
+            void awardOotdPosted(couple.id, profile.id, todayDate)
               .then(({ message }) => {
                 setRewardToast(message);
                 setTimeout(() => setRewardToast(null), 5000);

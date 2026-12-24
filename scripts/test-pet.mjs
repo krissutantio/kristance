@@ -3,9 +3,13 @@ import test from 'node:test';
 import {
   PET_OUTFITS,
   PLUSHIE_ROSTER,
+  buildBothBonusClaimKey,
+  buildClipClaimKey,
+  buildOotdClaimKey,
   computeClipReward,
   computeOotdReward,
   computePetMood,
+  getPlushieOutfit,
 } from '../src/lib/petLogic.ts';
 
 test('PLUSHIE_ROSTER contains all 10 named stuffed animal kids including Bows', () => {
@@ -124,4 +128,18 @@ test('computeOotdReward unlocks next outfit and awards 1 snack', () => {
   const r = computeOotdReward({ foodCount: 2, unlockedOutfits: ['none'] });
   assert.equal(r.nextFoodCount, 3);
   assert.equal(r.unlockedOutfitId, PET_OUTFITS[1].id);
+});
+
+test('per-kid outfits and deterministic anti-cheat claim keys', () => {
+  const state = {
+    equipped_outfit: 'none',
+    plushie_outfits: { rogers: 'bow_tie', bows: 'crown' },
+  };
+  assert.equal(getPlushieOutfit(state, 'rogers'), 'bow_tie');
+  assert.equal(getPlushieOutfit(state, 'bows'), 'crown');
+  assert.equal(getPlushieOutfit(state, 'ellie'), 'none');
+
+  assert.equal(buildClipClaimKey('u1', '2026-12-24', 14), 'clip:u1:2026-12-24:14');
+  assert.equal(buildOotdClaimKey('u1', '2026-12-24'), 'ootd:u1:2026-12-24');
+  assert.equal(buildBothBonusClaimKey('2026-12-24'), 'both_bonus:2026-12-24');
 });

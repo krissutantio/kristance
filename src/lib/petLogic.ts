@@ -64,6 +64,29 @@ export function getOutfitInfo(id: string): PetOutfit {
   return PET_OUTFITS.find((o) => o.id === id) ?? PET_OUTFITS[0];
 }
 
+export function getPlushieOutfit(
+  petState: { equipped_outfit?: string; plushie_outfits?: Record<string, string> | null },
+  id: PlushieId,
+): string {
+  const map = petState.plushie_outfits;
+  if (map && typeof map[id] === 'string' && map[id].trim()) {
+    return map[id];
+  }
+  return 'none';
+}
+
+export function buildClipClaimKey(userId: string, localDate: string, hourSlot: number): string {
+  return `clip:${userId}:${localDate}:${hourSlot}`;
+}
+
+export function buildOotdClaimKey(userId: string, localDate: string): string {
+  return `ootd:${userId}:${localDate}`;
+}
+
+export function buildBothBonusClaimKey(localDate: string): string {
+  return `both_bonus:${localDate}`;
+}
+
 export interface PetMoodResult {
   mood: 'happy' | 'napping' | 'packing';
   packingStage: 0 | 1 | 2 | 3;

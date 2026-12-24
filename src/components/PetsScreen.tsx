@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { ensurePetState, feedPetCrew, updatePetLook } from '../lib/petApi';
 import {
   PET_OUTFITS,
@@ -6,6 +7,7 @@ import {
   computePetMood,
   getOutfitInfo,
   getPlushieInfo,
+  getPlushieOutfit,
   type PlushieId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow } from '../lib/supabase';
@@ -16,23 +18,40 @@ interface PetsScreenProps {
 }
 
 export function PetsScreen({ couple }: PetsScreenProps) {
-  const [petState, setPetState] = useState<PetStateRow | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `pet_state:${couple.id}`;
+  const [petState, setPetState] = useState<PetStateRow | null>(() =>
+    readOfflineCache<PetStateRow>(cacheKey),
+  );
+  const [loading, setLoading] = useState(() => !readOfflineCache<PetStateRow>(cacheKey));
   const [busy, setBusy] = useState(false);
   const [heartPop, setHeartPop] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cached = readOfflineCache<PetStateRow>(cacheKey);
+    if (cached) {
+      setPetState(cached);
+      setLoading(false);
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLoading(false);
+      return;
+    }
+
     setError(null);
 
     ensurePetState(couple.id)
       .then((row) => {
-        if (active) setPetState(row);
+        if (!active) return;
+        setPetState(row);
+        writeOfflineCache(cacheKey, row);
       })
       .catch((err) => {
-        if (active) setError(formatError(err, 'Could not load your plushie crew.'));
+        if (active && !cached) {
+          setError(formatError(err, 'Could not load your plushie crew.'));
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -47,7 +66,9 @@ export function PetsScreen({ couple }: PetsScreenProps) {
         { event: '*', schema: 'public', table: 'pet_state', filter: `couple_id=eq.${couple.id}` },
         (payload) => {
           if (payload.new) {
-            setPetState(payload.new as PetStateRow);
+            const next = payload.new as PetStateRow;
+            setPetState(next);
+            writeOfflineCache(cacheKey, next);
           }
         },
       )
@@ -57,7 +78,7 @@ export function PetsScreen({ couple }: PetsScreenProps) {
       active = false;
       void supabase?.removeChannel(channel);
     };
-  }, [couple.id]);
+  }, [couple.id, cacheKey]);
 
   const moodInfo = useMemo(
     () =>
@@ -75,6 +96,7 @@ export function PetsScreen({ couple }: PetsScreenProps) {
     try {
       const updated = await feedPetCrew(couple.id, petState);
       setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
       setHeartPop(true);
       setTimeout(() => setHeartPop(false), 900);
     } catch (err) {
@@ -90,18 +112,33 @@ export function PetsScreen({ couple }: PetsScreenProps) {
     try {
       const updated = await updatePetLook(couple.id, { featured_plushie: id });
       setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
     } catch (err) {
       setError(formatError(err, 'Could not switch spotlight plushie.'));
     }
   };
 
   const handleEquipOutfit = async (outfitId: string) => {
-    if (!petState || petState.equipped_outfit === outfitId) return;
+    if (!petState) return;
     if (!petState.unlocked_outfits.includes(outfitId)) return;
+
+    const featuredId = getPlushieInfo(petState.featured_plushie).id;
+    const currentForKid = getPlushieOutfit(petState, featuredId);
+    if (currentForKid === outfitId) return;
+
+    const nextMap: Record<string, string> = {
+      ...(petState.plushie_outfits ?? {}),
+      [featuredId]: outfitId,
+    };
+
     setError(null);
     try {
-      const updated = await updatePetLook(couple.id, { equipped_outfit: outfitId });
+      const updated = await updatePetLook(couple.id, {
+        equipped_outfit: outfitId,
+        plushie_outfits: nextMap,
+      });
       setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
     } catch (err) {
       setError(formatError(err, 'Could not change outfit.'));
     }
@@ -118,17 +155,18 @@ export function PetsScreen({ couple }: PetsScreenProps) {
   if (!petState) {
     return (
       <section className="card">
-        <h2 className="card-title">Plushie room not ready yet</h2>
+        <h2 className="card-title">Plushie room unavailable offline</h2>
         {error && <div className="notice notice-danger">{error}</div>}
         <p className="helper-text">
-          Make sure you ran <code>supabase/migrations/006_step5_pet.sql</code> in Supabase SQL Editor.
+          Reconnect once to load your plushie room, or confirm <code>006_step5_pet.sql</code> and <code>007_step6_pet_upgrades.sql</code> have been run in Supabase SQL Editor.
         </p>
       </section>
     );
   }
 
   const featured = getPlushieInfo(petState.featured_plushie);
-  const currentOutfit = getOutfitInfo(petState.equipped_outfit);
+  const featuredOutfitId = getPlushieOutfit(petState, featured.id);
+  const currentOutfit = getOutfitInfo(featuredOutfitId);
   const unlockedSet = new Set(['none', ...(petState.unlocked_outfits ?? [])]);
 
   return (
@@ -163,7 +201,7 @@ export function PetsScreen({ couple }: PetsScreenProps) {
               id={featured.id}
               size={146}
               sleeping={moodInfo.mood === 'napping'}
-              outfitId={petState.equipped_outfit}
+              outfitId={featuredOutfitId}
             />
           </div>
 
@@ -199,13 +237,14 @@ export function PetsScreen({ couple }: PetsScreenProps) {
         <div className="card-header">
           <div>
             <h2 className="card-title">All 10 Kids</h2>
-            <p className="card-desc">Tap any stuffed animal to bring them to the front.</p>
+            <p className="card-desc">Each plushie wears their own outfit — tap to spotlight &amp; dress them.</p>
           </div>
         </div>
 
         <div className="plushie-grid">
           {PLUSHIE_ROSTER.map((kid) => {
             const active = kid.id === featured.id;
+            const kidOutfit = getPlushieOutfit(petState, kid.id);
             return (
               <button
                 key={kid.id}
@@ -213,7 +252,12 @@ export function PetsScreen({ couple }: PetsScreenProps) {
                 className={`plushie-tile ${active ? 'active' : ''}`}
                 onClick={() => void handleSelectPlushie(kid.id)}
               >
-                <PlushieArt id={kid.id} size={46} sleeping={moodInfo.mood === 'napping'} />
+                <PlushieArt
+                  id={kid.id}
+                  size={46}
+                  sleeping={moodInfo.mood === 'napping'}
+                  outfitId={kidOutfit}
+                />
                 <span className="plushie-name">{kid.name}</span>
               </button>
             );
@@ -224,15 +268,15 @@ export function PetsScreen({ couple }: PetsScreenProps) {
       <section className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Wardrobe</h2>
-            <p className="card-desc">Earn outfits by posting clips, daily OOTDs &amp; both posting together.</p>
+            <h2 className="card-title">Wardrobe for {featured.name}</h2>
+            <p className="card-desc">Earn outfits by posting new clips, daily OOTDs &amp; both posting together.</p>
           </div>
         </div>
 
         <div className="wardrobe-grid">
           {PET_OUTFITS.map((item) => {
             const unlocked = unlockedSet.has(item.id);
-            const equipped = petState.equipped_outfit === item.id;
+            const equipped = featuredOutfitId === item.id;
             return (
               <button
                 key={item.id}

@@ -31,8 +31,11 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 ## Step 6 architecture: daily vlog playback, polish & upkeep
 
-- `src/components/DailyVlogPlayerModal.tsx` — Instagram-Stories-style full-screen chronological player (`sortClipsChronologically`), segmented progress bar, background pre-decryption of the next clip from `mediaCache`, iOS autoplay fallback (`Tap to Play`), Prev/Pause/Sound/Next controls, and end-of-day replay screen.
-- `vite.config.ts` — splits `react` and `supabase` into dedicated vendor chunks so production bundles stay cleanly sized with zero Vite chunk warnings.
+- `src/components/DailyVlogPlayerModal.tsx` — Instagram-Stories-style full-screen chronological player (`sortClipsChronologically`), segmented progress bar, background pre-decryption of the next clip from `mediaCache`, iOS autoplay fallback (`Tap to Play`), `min-height: 0` stage so bottom controls stay pinned above the Home Indicator, and end-of-day replay screen.
+- `supabase/migrations/007_step6_pet_upgrades.sql` — adds `pet_state.plushie_outfits` (per-kid outfit JSONB map) and tamper-proof `public.pet_reward_claims` (unique `(couple_id, claim_key)`, **no `DELETE` grant for `authenticated`** so deleting & reposting cannot farm snacks or outfits).
+- `src/components/PlushieArt.tsx` — `PLUSHIE_ANCHORS` gives every plushie custom anatomical coordinates so bow ties, scarves, sunglasses, headphones, and hats fit naturally across all 10 kids (including Bows, Ellie, and Chubs).
+- `src/lib/offlineCache.ts` — lightweight `localStorage` cache storing **encrypted rows only** so switching tabs offline in Airplane Mode hydrates immediately instead of hanging on `"Loading..."`.
+- `vite.config.ts` — splits `react`, `supabase`, and `qr` into dedicated vendor chunks so production builds have zero chunk-size warnings.
 - `TodayScreen.tsx` & `OotdScreen.tsx` — pinned `.floating-toast` reward banners with dismiss button; `computeClipReward` unlocks a welcome outfit on clip #1 and every 3rd clip thereafter (plus daily both-posted bonus).
 - `App.tsx` — live `online`/`offline` banner reminding users cached clips still play offline.
 - `docs/UPKEEP.md` — plain-English guide covering 7-day Supabase restore, free-tier budgets, recovery codes, and push troubleshooting.

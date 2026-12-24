@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
@@ -111,7 +112,41 @@ export function TodayScreen({
   const fetchDay = useCallback(
     async (dateStr: string) => {
       if (!supabase) return;
-      setLoading(true);
+      const cacheKey = `clips:${couple.id}:${dateStr}`;
+      const cached = readOfflineCache<{ clips: ClipRow[]; reactions: ClipReactionRow[] }>(cacheKey);
+
+      const hydrateRows = async (dayClips: ClipRow[], rawReactions: ClipReactionRow[]) => {
+        setClips(dayClips);
+        const captionEntries = await Promise.all(
+          dayClips.map(async (c) => [c.id, await decryptCaption(c)] as const),
+        );
+        const nextCaptions: Record<string, string> = {};
+        for (const [id, text] of captionEntries) {
+          if (text) nextCaptions[id] = text;
+        }
+        setCaptions(nextCaptions);
+
+        const decoded = await Promise.all(rawReactions.map((r) => decryptReaction(r)));
+        const grouped: Record<string, DecryptedReaction[]> = {};
+        for (const item of decoded) {
+          if (!grouped[item.row.clip_id]) grouped[item.row.clip_id] = [];
+          grouped[item.row.clip_id].push(item);
+        }
+        setReactions(grouped);
+      };
+
+      if (cached) {
+        await hydrateRows(cached.clips ?? [], cached.reactions ?? []);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setLoading(false);
+        return;
+      }
+
       setError(null);
       try {
         const { data: clipData, error: clipErr } = await supabase
@@ -123,16 +158,7 @@ export function TodayScreen({
         if (clipErr) throw clipErr;
 
         const dayClips = (clipData ?? []) as ClipRow[];
-        setClips(dayClips);
-
-        const captionEntries = await Promise.all(
-          dayClips.map(async (c) => [c.id, await decryptCaption(c)] as const),
-        );
-        const nextCaptions: Record<string, string> = {};
-        for (const [id, text] of captionEntries) {
-          if (text) nextCaptions[id] = text;
-        }
-        setCaptions(nextCaptions);
+        let rawReactions: ClipReactionRow[] = [];
 
         if (dayClips.length > 0) {
           const ids = dayClips.map((c) => c.id);
@@ -142,21 +168,15 @@ export function TodayScreen({
             .in('clip_id', ids)
             .order('created_at', { ascending: true });
           if (reactErr) throw reactErr;
-
-          const decoded = await Promise.all(
-            ((reactData ?? []) as ClipReactionRow[]).map((r) => decryptReaction(r)),
-          );
-          const grouped: Record<string, DecryptedReaction[]> = {};
-          for (const item of decoded) {
-            if (!grouped[item.row.clip_id]) grouped[item.row.clip_id] = [];
-            grouped[item.row.clip_id].push(item);
-          }
-          setReactions(grouped);
-        } else {
-          setReactions({});
+          rawReactions = (reactData ?? []) as ClipReactionRow[];
         }
+
+        await hydrateRows(dayClips, rawReactions);
+        writeOfflineCache(cacheKey, { clips: dayClips, reactions: rawReactions });
       } catch (err) {
-        setError(formatError(err, 'Could not load clips for this day.'));
+        if (!cached) {
+          setError(formatError(err, 'Could not load clips for this day.'));
+        }
       } finally {
         setLoading(false);
       }
@@ -518,7 +538,7 @@ export function TodayScreen({
             void decryptCaption(newClip).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
             });
-            void awardClipPosted(couple.id, todayDate)
+            void awardClipPosted(couple.id, profile.id, todayDate, newClip.hour_slot)
               .then(({ message }) => {
                 setRewardToast(message);
                 setTimeout(() => setRewardToast(null), 5000);

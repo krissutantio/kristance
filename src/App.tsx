@@ -12,6 +12,7 @@ import { SetupMissingCard } from './components/SetupMissingCard';
 import { TodayScreen } from './components/TodayScreen';
 import { VisitScreen } from './components/VisitScreen';
 import { importAesKey } from './lib/crypto';
+import { clearOfflineCache } from './lib/offlineCache';
 import { syncCurrentPushSubscription } from './lib/pushApi';
 import { registerServiceWorker } from './lib/pwa';
 import { formatError, isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
@@ -216,6 +217,7 @@ export function App() {
   const handleSignOut = async (clearLocalKey = false) => {
     if (clearLocalKey) {
       await clearAllVaultKeys();
+      clearOfflineCache();
     }
     if (supabase) {
       await supabase.auth.signOut();

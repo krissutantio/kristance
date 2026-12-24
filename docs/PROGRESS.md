@@ -37,6 +37,13 @@
 
 ## Changelog
 
+### 2026-12-24 — Step 6 polish: 5 real-iPhone fixes
+- **Vlog controls fixed:** Added `min-height: 0` to `.vlog-stage` and `max-height: 100%` to `.vlog-video` in `src/styles/app.css` so **‹ Prev · Pause/Play · Sound · Next ›** stay pinned cleanly above the Home Indicator.
+- **Per-plushie anatomical anchors:** Added `PLUSHIE_ANCHORS` in `src/components/PlushieArt.tsx` so bow ties, scarves, sunglasses, headphones, and hats sit naturally on all 10 kids (including Bows, Ellie, and Chubs).
+- **Anti-cheat reward claims:** Added `supabase/migrations/007_step6_pet_upgrades.sql` (`pet_reward_claims` with no `DELETE` grant for `authenticated`) and wired permanent claim keys (`clip:user:date:hour`, `ootd:user:date`, `both_bonus:date`) into `src/lib/petApi.ts`.
+- **Per-kid outfits:** Added `pet_state.plushie_outfits` JSONB map so each of the 10 stuffed animals wears and keeps their own outfit in both the spotlight room and the 5×2 crew grid.
+- **Offline tab switching:** Built `src/lib/offlineCache.ts` (encrypted rows only) and wired instant offline-first hydration into `TodayScreen`, `OotdScreen`, `VisitScreen`, and `PetsScreen`.
+
 ### 2026-12-24 — Step 6 built (Version 1 complete!)
 - Built `src/components/DailyVlogPlayerModal.tsx` (chronological Stories-style daily vlog player with segmented progress bar, background pre-decryption of the next clip, iOS autoplay fallback, Prev/Pause/Sound/Next, and end-of-day replay).
 - Added `sortClipsChronologically()` in `src/lib/timeline.ts` (+ unit test in `scripts/test-timeline.mjs`).

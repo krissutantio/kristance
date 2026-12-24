@@ -4,6 +4,26 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 6 Polish: Per-Kid Outfits & Anti-Cheat Reward Claims (1 minute)
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Step 6 Polish database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/007_step6_pet_upgrades.sql](../supabase/migrations/007_step6_pet_upgrades.sql) and click **Run**.
+   *(Adds `plushie_outfits` per-kid outfit map on `pet_state` and the tamper-proof `pet_reward_claims` table with no delete permission for users, blocking delete-and-repost snack farming.)*
+
+### 3. Re-test checklist (iPhone)
+1. **Play Day Vlog:** Confirm **‹ Prev · Pause/Play · Sound · Next ›** now stay visible right above the Home Indicator.
+2. **Plushie outfits:** Dress **Bows**, **Ellie**, **Chubs**, and **Rogers** in **different outfits** (each kid keeps their own!), and check that bow ties/scarves/glasses/hats fit naturally on each animal.
+3. **Anti-cheat rewards:** Try deleting and reposting a clip for the same hour — confirm the toast says *"(Snacks already claimed for this hour)"* instead of granting extra snacks.
+4. **Offline tab switching:** Load your tabs once while online, then switch to Airplane Mode and bounce between **Today**, **OOTD**, **Pets**, and **Visit** — cached encrypted items show up right away instead of sticking on `"Loading..."`!
+
+---
+
 ## Step 6: Daily Vlog Playback & Final Version 1 Check (No SQL needed!)
 
 ### 1. Push Step 6 to GitHub

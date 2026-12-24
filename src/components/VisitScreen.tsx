@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { decryptText } from '../lib/crypto';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
 import { addVisitTodo, deleteVisitTodo, saveNextVisit, toggleVisitTodo } from '../lib/visitApi';
 import {
@@ -88,9 +89,25 @@ export function VisitScreen({
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    setLoadingTodos(true);
+    const cacheKey = `visit_todos:${couple.id}`;
+    const cached = readOfflineCache<VisitTodoRow[]>(cacheKey);
 
     const loadTodos = async () => {
+      if (cached) {
+        const decodedCached = await Promise.all(cached.map(decryptTodoRow));
+        if (active) {
+          setTodos(decodedCached);
+          setLoadingTodos(false);
+        }
+      } else {
+        setLoadingTodos(true);
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (active) setLoadingTodos(false);
+        return;
+      }
+
       try {
         const { data, error: fetchErr } = await supabase!
           .from('visit_todos')
@@ -99,13 +116,15 @@ export function VisitScreen({
           .order('created_at', { ascending: false });
         if (!active) return;
         if (fetchErr) {
-          setError(formatError(fetchErr, 'Could not load checklist.'));
+          if (!cached) setError(formatError(fetchErr, 'Could not load checklist.'));
           return;
         }
-        const decoded = await Promise.all(((data ?? []) as VisitTodoRow[]).map(decryptTodoRow));
+        const rows = (data ?? []) as VisitTodoRow[];
+        writeOfflineCache(cacheKey, rows);
+        const decoded = await Promise.all(rows.map(decryptTodoRow));
         if (active) setTodos(decoded);
       } catch (err) {
-        if (active) setError(formatError(err, 'Could not load checklist.'));
+        if (active && !cached) setError(formatError(err, 'Could not load checklist.'));
       } finally {
         if (active) setLoadingTodos(false);
       }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { encodeRecoveryCode } from '../lib/crypto';
 import { formatBytes } from '../lib/media';
 import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
+import { clearOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 import { PromptSettingsCard } from './PromptSettingsCard';
@@ -89,6 +90,7 @@ export function SettingsScreen({
       if (rpcErr) throw rpcErr;
       await deleteCoupleKey(couple.id);
       await clearMediaCache();
+      clearOfflineCache();
       onUnpaired();
     } catch (err) {
       setError(formatError(err, 'Could not unpair.'));
@@ -106,6 +108,7 @@ export function SettingsScreen({
       if (rpcErr) throw rpcErr;
       await clearAllVaultKeys();
       await clearMediaCache();
+      clearOfflineCache();
       await supabase.auth.signOut();
       onAccountDeleted();
     } catch (err) {

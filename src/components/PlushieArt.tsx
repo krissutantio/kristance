@@ -43,13 +43,37 @@ function Eyes({
   );
 }
 
-function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTopY?: number }) {
+interface PlushieAnchor {
+  headX: number;
+  headTopY: number;
+  eyeY: number;
+  eyeSpread: number;
+  neckX: number;
+  neckY: number;
+  bowScale?: number;
+}
+
+const PLUSHIE_ANCHORS: Record<PlushieId, PlushieAnchor> = {
+  rogers: { headX: 60, headTopY: 26, eyeY: 46, eyeSpread: 1.05, neckX: 60, neckY: 71 },
+  ellie: { headX: 60, headTopY: 32, eyeY: 58, eyeSpread: 1.35, neckX: 60, neckY: 88, bowScale: 0.9 },
+  chubs: { headX: 55, headTopY: 28, eyeY: 47, eyeSpread: 0.9, neckX: 55, neckY: 72 },
+  snowy: { headX: 60, headTopY: 31, eyeY: 49, eyeSpread: 1.0, neckX: 60, neckY: 72 },
+  miffy: { headX: 60, headTopY: 32, eyeY: 53, eyeSpread: 1.05, neckX: 60, neckY: 74 },
+  ella: { headX: 60, headTopY: 27, eyeY: 46, eyeSpread: 1.0, neckX: 60, neckY: 75 },
+  charles: { headX: 60, headTopY: 27, eyeY: 49, eyeSpread: 1.05, neckX: 60, neckY: 72 },
+  pammy: { headX: 60, headTopY: 30, eyeY: 55, eyeSpread: 1.1, neckX: 60, neckY: 75 },
+  lanabelle: { headX: 60, headTopY: 28, eyeY: 48, eyeSpread: 0.95, neckX: 60, neckY: 72 },
+  bows: { headX: 60, headTopY: 29, eyeY: 79, eyeSpread: 1.25, neckX: 60, neckY: 96, bowScale: 0.85 },
+};
+
+function OutfitOverlay({ outfitId, anchor }: { outfitId?: string; anchor: PlushieAnchor }) {
   if (!outfitId || outfitId === 'none') return null;
+  const { headX, headTopY, eyeY, eyeSpread, neckX, neckY, bowScale = 1 } = anchor;
 
   switch (outfitId) {
     case 'bow_tie':
       return (
-        <g transform="translate(60, 74)">
+        <g transform={`translate(${neckX}, ${neckY}) scale(${bowScale})`}>
           <path d="M0 0 L-12 -6 L-12 6 Z" fill="#D96E6C" />
           <path d="M0 0 L12 -6 L12 6 Z" fill="#D96E6C" />
           <circle cx="0" cy="0" r="4" fill="#F29B96" />
@@ -57,7 +81,7 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'beanie':
       return (
-        <g transform={`translate(60, ${headTopY})`}>
+        <g transform={`translate(${headX}, ${headTopY})`}>
           <path d="M-20 10 C-20 -10 20 -10 20 10 Z" fill="#C97E67" />
           <rect x="-22" y="6" width="44" height="9" rx="4.5" fill="#B26751" />
           <circle cx="0" cy="-9" r="5" fill="#F4E2D5" />
@@ -65,7 +89,7 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'sunglasses':
       return (
-        <g transform="translate(60, 48)">
+        <g transform={`translate(${headX}, ${eyeY}) scale(${eyeSpread}, 1)`}>
           <rect x="-22" y="-6" width="18" height="12" rx="4" fill="#2A2422" />
           <rect x="4" y="-6" width="18" height="12" rx="4" fill="#2A2422" />
           <line x1="-4" y1="-1" x2="4" y2="-1" stroke="#2A2422" strokeWidth="2.5" />
@@ -75,7 +99,7 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'flower_crown':
       return (
-        <g transform={`translate(60, ${headTopY + 4})`}>
+        <g transform={`translate(${headX}, ${headTopY + 4})`}>
           <path d="M-22 6 Q0 -4 22 6" fill="none" stroke="#6E9969" strokeWidth="3" strokeLinecap="round" />
           <circle cx="-14" cy="2" r="5" fill="#F7C7CE" />
           <circle cx="0" cy="-2" r="5.5" fill="#FBE498" />
@@ -87,15 +111,15 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'scarf':
       return (
-        <g transform="translate(60, 72)">
+        <g transform={`translate(${neckX}, ${neckY - 2}) scale(${bowScale})`}>
           <path d="M-22 0 Q0 8 22 0 L20 10 Q0 16 -20 10 Z" fill="#6F9A8A" />
-          <rect x="6" y="7" width="10" height="18" rx="4" fill="#5D8576" />
-          <line x1="6" y1="15" x2="16" y2="15" stroke="#E4EEEA" strokeWidth="2" />
+          <rect x="6" y="7" width="10" height="15" rx="4" fill="#5D8576" />
+          <line x1="6" y1="14" x2="16" y2="14" stroke="#E4EEEA" strokeWidth="2" />
         </g>
       );
     case 'party_hat':
       return (
-        <g transform={`translate(60, ${headTopY + 2})`}>
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
           <polygon points="-13,10 0,-18 13,10" fill="#E2877B" />
           <line x1="-8" y1="1" x2="7" y2="-4" stroke="#F8E2A2" strokeWidth="2.5" />
           <circle cx="0" cy="-19" r="4.5" fill="#F8E2A2" />
@@ -103,7 +127,7 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'chef_hat':
       return (
-        <g transform={`translate(60, ${headTopY + 2})`}>
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
           <circle cx="-10" cy="-4" r="9" fill="#FFFFFF" stroke="#E8DED5" strokeWidth="1.5" />
           <circle cx="0" cy="-8" r="10" fill="#FFFFFF" stroke="#E8DED5" strokeWidth="1.5" />
           <circle cx="10" cy="-4" r="9" fill="#FFFFFF" stroke="#E8DED5" strokeWidth="1.5" />
@@ -112,29 +136,29 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
       );
     case 'beret':
       return (
-        <g transform={`translate(56, ${headTopY + 2}) rotate(-10)`}>
+        <g transform={`translate(${headX - 4}, ${headTopY + 2}) rotate(-10)`}>
           <ellipse cx="0" cy="4" rx="22" ry="9" fill="#9E4B52" />
           <circle cx="2" cy="-5" r="3" fill="#823A40" />
         </g>
       );
     case 'crown':
       return (
-        <g transform={`translate(60, ${headTopY + 2})`}>
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
           <polygon points="-16,10 -14,-6 -5,2 0,-10 5,2 14,-6 16,10" fill="#F2C14E" stroke="#C9962B" strokeWidth="1.5" strokeLinejoin="round" />
           <circle cx="0" cy="5" r="2" fill="#E06D65" />
         </g>
       );
     case 'headphones':
       return (
-        <g transform="translate(60, 48)">
-          <path d="M-28 0 C-28 -28 28 -28 28 0" fill="none" stroke="#5D534F" strokeWidth="4" strokeLinecap="round" />
-          <rect x="-33" y="-7" width="10" height="16" rx="5" fill="#D66E63" />
-          <rect x="23" y="-7" width="10" height="16" rx="5" fill="#D66E63" />
+        <g transform={`translate(${headX}, ${eyeY}) scale(${eyeSpread}, 1)`}>
+          <path d="M-26 0 C-26 -26 26 -26 26 0" fill="none" stroke="#5D534F" strokeWidth="4" strokeLinecap="round" />
+          <rect x="-31" y="-7" width="10" height="16" rx="5" fill="#D66E63" />
+          <rect x="21" y="-7" width="10" height="16" rx="5" fill="#D66E63" />
         </g>
       );
     case 'bucket_hat':
       return (
-        <g transform={`translate(60, ${headTopY + 4})`}>
+        <g transform={`translate(${headX}, ${headTopY + 4})`}>
           <path d="M-16 4 C-16 -10 16 -10 16 4 Z" fill="#8FB19D" />
           <ellipse cx="0" cy="5" rx="25" ry="6" fill="#7CA08B" />
         </g>
@@ -146,12 +170,10 @@ function OutfitOverlay({ outfitId, headTopY = 24 }: { outfitId?: string; headTop
 
 export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: PlushieArtProps) {
   let body: React.ReactNode = null;
-  let headTopY = 24;
 
   switch (id) {
     case 'rogers':
       // Grey & white raccoon with dark eye mask
-      headTopY = 24;
       body = (
         <g>
           {/* Tail */}
@@ -183,7 +205,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'ellie':
       // Big cozy pastel-pink lying-down pig
-      headTopY = 26;
       body = (
         <g>
           {/* Lying body */}
@@ -207,7 +228,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'chubs':
       // Fluffy cream golden lying puppy
-      headTopY = 24;
       body = (
         <g>
           {/* Wagging tail */}
@@ -233,7 +253,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'snowy':
       // Cream-white dragon with silver spines & silver-trimmed wings
-      headTopY = 26;
       body = (
         <g>
           {/* Tail */}
@@ -265,7 +284,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'miffy':
       // Tall fluffy white bunny with upright ears & classic X mouth
-      headTopY = 30;
       body = (
         <g>
           {/* Long upright ears */}
@@ -288,7 +306,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'ella':
       // Shaggy warm taupe-brown elephant with floppy ears & curved trunk
-      headTopY = 26;
       body = (
         <g>
           {/* Body */}
@@ -313,7 +330,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'charles':
       // Sleek black cat with signature golden-yellow ringed eyes
-      headTopY = 26;
       body = (
         <g>
           {/* Body */}
@@ -348,7 +364,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'pammy':
       // Cute small round white panda with rosy cheeks
-      headTopY = 28;
       body = (
         <g>
           {/* Round pillowy body */}
@@ -374,7 +389,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'lanabelle':
       // Small shaggy grey bunny with floppy ears & tiny pink nose
-      headTopY = 26;
       body = (
         <g>
           {/* Body */}
@@ -396,7 +410,6 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
 
     case 'bows':
       // Sunny yellow turtle with green rounded shell & rim
-      headTopY = 24;
       body = (
         <g>
           {/* Tiny yellow stubby feet */}
@@ -429,7 +442,7 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
       {/* Soft ground shadow */}
       <ellipse cx="60" cy="105" rx="34" ry="6" fill="#3B2E28" opacity="0.09" />
       {body}
-      <OutfitOverlay outfitId={outfitId} headTopY={headTopY} />
+      <OutfitOverlay outfitId={outfitId} anchor={PLUSHIE_ANCHORS[id]} />
     </svg>
   );
 }
