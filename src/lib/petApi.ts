@@ -1,3 +1,4 @@
+import { buildDailyQuestionClaimKey } from './dailyQuestion';
 import {
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
@@ -321,6 +322,38 @@ export async function feedPetCrew(
   }
 
   return { state: data as PetStateRow, message };
+}
+
+export async function awardDailyQuestionBothAnswered(
+  coupleId: string,
+  questionDate: string,
+): Promise<{ awarded: boolean; message: string | null; state: PetStateRow }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const current = await ensurePetState(coupleId);
+  const claim = await tryInsertRewardClaim(coupleId, buildDailyQuestionClaimKey(questionDate));
+  if (claim === 'duplicate') {
+    return { awarded: false, message: null, state: current };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data: updated, error } = await supabase
+    .from('pet_state')
+    .update({
+      food_count: current.food_count + 2,
+      last_activity_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+
+  return {
+    awarded: true,
+    message: 'Both answered today’s question! +2 Cozy Snacks for the crew!',
+    state: updated as PetStateRow,
+  };
 }
 
 export async function buyPetOutfit(

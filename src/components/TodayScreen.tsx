@@ -3,6 +3,11 @@ import { ChevronLeft, ChevronRight, Mic, Play, Plus, X } from 'lucide-react';
 import { warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
+import {
+  computeDailyQuestionState,
+  pickDailyQuestion,
+} from '../lib/dailyQuestion';
+import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
@@ -20,6 +25,7 @@ import {
   type ClipReactionRow,
   type ClipRow,
   type Couple,
+  type DailyQuestionAnswerRow,
   type PartnerCheckinRow,
   type Profile,
 } from '../lib/supabase';
@@ -34,6 +40,8 @@ import {
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
+import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
+import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
@@ -75,6 +83,8 @@ export function TodayScreen({
   const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
   const [playingDay, setPlayingDay] = useState(false);
   const [pulseOpen, setPulseOpen] = useState(false);
+  const [dailyQOpen, setDailyQOpen] = useState(false);
+  const [dailyQAnswers, setDailyQAnswers] = useState<DailyQuestionAnswerRow[]>([]);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   const [myStatus, setMyStatus] = useState<string | null>(null);
@@ -215,6 +225,59 @@ export function TodayScreen({
       void supabase?.removeChannel(channel);
     };
   }, [couple.id, partner, aesKey]);
+
+  // Load, cache & live-sync Daily Question answers
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    const cacheKey = `daily_questions:${couple.id}`;
+    const cached = readOfflineCache<DailyQuestionAnswerRow[]>(cacheKey);
+    if (cached) setDailyQAnswers(cached);
+
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      void fetchDailyQuestionAnswers(couple.id)
+        .then((rows) => {
+          if (!active) return;
+          setDailyQAnswers(rows);
+          writeOfflineCache(cacheKey, rows);
+        })
+        .catch(() => {});
+    }
+
+    const upsertRow = (incoming: DailyQuestionAnswerRow) => {
+      setDailyQAnswers((prev) => {
+        const next = [
+          incoming,
+          ...prev.filter(
+            (r) =>
+              r.id !== incoming.id &&
+              !(r.question_date === incoming.question_date && r.user_id === incoming.user_id),
+          ),
+        ];
+        writeOfflineCache(cacheKey, next);
+        return next;
+      });
+    };
+
+    const channel = supabase
+      .channel(`daily-q-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'daily_question_answers', filter: `couple_id=eq.${couple.id}` },
+        (payload) => upsertRow(payload.new as DailyQuestionAnswerRow),
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'daily_question_answers', filter: `couple_id=eq.${couple.id}` },
+        (payload) => upsertRow(payload.new as DailyQuestionAnswerRow),
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id]);
 
   const decryptCaption = useCallback(
     async (clip: ClipRow): Promise<string | null> => {
@@ -444,6 +507,12 @@ export function TodayScreen({
   }, [clips, selectedDate, todayDate, currentHour, profile.wake_hour, profile.sleep_hour]);
 
   const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
+  const todayPrompt = useMemo(() => pickDailyQuestion(todayDate, couple.id), [todayDate, couple.id]);
+  const todayDailyQState = useMemo(() => {
+    const mine = dailyQAnswers.some((r) => r.question_date === todayDate && r.user_id === profile.id);
+    const theirs = dailyQAnswers.some((r) => r.question_date === todayDate && r.user_id !== profile.id);
+    return computeDailyQuestionState({ myAnswer: mine, partnerAnswer: theirs }).state;
+  }, [dailyQAnswers, todayDate, profile.id]);
 
   const promptsPaused = isCurrentlyPaused({
     prompts_paused: profile.prompts_paused ?? false,
@@ -606,6 +675,12 @@ export function TodayScreen({
           onOpen={() => setPulseOpen(true)}
         />
       )}
+
+      <DailyQuestionStrip
+        prompt={todayPrompt}
+        state={todayDailyQState}
+        onOpen={() => setDailyQOpen(true)}
+      />
 
       <div className="date-strip">
         <div className="date-nav">
@@ -797,6 +872,36 @@ export function TodayScreen({
             writeOfflineCache(`checkins:${couple.id}`, [row, ...prev].slice(0, 10));
           }}
           onClose={() => setPulseOpen(false)}
+        />
+      )}
+
+      {dailyQOpen && (
+        <DailyQuestionSheetModal
+          todayDate={todayDate}
+          coupleId={couple.id}
+          myProfile={profile}
+          partnerProfile={partner}
+          aesKey={aesKey}
+          answers={dailyQAnswers}
+          onAnswerSaved={(saved) => {
+            setDailyQAnswers((prev) => {
+              const next = [
+                saved,
+                ...prev.filter(
+                  (r) =>
+                    r.id !== saved.id &&
+                    !(r.question_date === saved.question_date && r.user_id === saved.user_id),
+                ),
+              ];
+              writeOfflineCache(`daily_questions:${couple.id}`, next);
+              return next;
+            });
+          }}
+          onRewardToast={(msg) => {
+            setRewardToast(msg);
+            setTimeout(() => setRewardToast(null), 5000);
+          }}
+          onClose={() => setDailyQOpen(false)}
         />
       )}
     </>

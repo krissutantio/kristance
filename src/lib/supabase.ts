@@ -46,6 +46,17 @@ export interface PartnerCheckinRow {
   created_at: string;
 }
 
+export interface DailyQuestionAnswerRow {
+  id: string;
+  couple_id: string;
+  question_date: string;
+  user_id: string;
+  answer_ciphertext: string;
+  answer_iv: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PushSubscriptionRow {
   id: string;
   user_id: string;

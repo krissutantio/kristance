@@ -2,11 +2,12 @@
 
 A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-distance relationship.
 
-> **Current status:** **Version 1 complete + V2 Step 1 (Partner Pulse & Gentle Check-Ins) built!**
+> **Current status:** **Version 1 complete + V2 Steps 1–2 (Partner Pulse, Gentle Check-Ins & Daily Question) built!**
 
 ## Features
 
 - **Partner Pulse & gentle check-ins (V2):** Partner's live local clock, manual-city weather via free Open-Meteo (default **°F**, zero GPS tracking), encrypted cozy status (auto-fades after 12h), and one-tap gentle check-ins (*"Thinking of you"*, *"I miss you"*, *"Rough day — send hugs"*, *"Proud of you"*, *"Sweet dreams"*) with generic lock-screen alerts and a 30-min calm cooldown.
+- **Daily Question — blind reveal (V2):** One encrypted couple prompt per day (60 curated questions across 5 categories). Neither partner sees the other's answer until both reply; completing the pair awards **+2 Cozy Snacks** (optional bonus) and saves to a private **Journal**.
 
 - **Hourly vlogs:** Local waking-hour prompts (with low-key mode and pause), 2–4 second video clips with optional captions, side-by-side daily timeline with neutral *"busy or asleep"* cards for missed hours, sequential daily playback, and emoji or voice-note reactions.
 - **Shared virtual pet crew:** Your 10 stuffed animal kids hanging out in one synced cozy room — each wears their own outfit, earning snacks and skins via a **both-partner 5-task daily streak** (1 OOTD + 2 hourly clips + 2 feeds; unlocks at 1, 3, 5, 10, 15 days), the **Snack Shop** (spend Cozy Snacks), and activity milestones, packing a suitcase before your next visit, and napping peacefully when quiet.

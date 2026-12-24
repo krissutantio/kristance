@@ -179,4 +179,9 @@ test('buildPartnerActivityPayload generates generic content-free payloads for al
     body: 'Tiff sent a gentle check-in',
     tag: 'kristance-partner-checkin',
   });
+  assert.deepEqual(buildPartnerActivityPayload('kris', 'daily_question'), {
+    title: 'Kristance',
+    body: "kris answered today's question",
+    tag: 'kristance-partner-question',
+  });
 });

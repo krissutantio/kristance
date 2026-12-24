@@ -37,6 +37,14 @@
 
 ## Changelog
 
+### 2026-12-24 — V2 Step 2: Daily Question (Blind Reveal & Encrypted Journal)
+- Added `supabase/migrations/010_v2_daily_question.sql` (`daily_question_answers` with explicit `authenticated` + `service_role` grants, owner-scoped write RLS, paired-couple read RLS, and Realtime sync).
+- Built `src/lib/dailyQuestion.ts` (60 curated prompts across 5 categories, deterministic FNV-1a daily picker, strict blind-reveal state check, anti-cheat claim key), `scripts/test-daily-question.mjs`, and `src/lib/dailyQuestionApi.ts`.
+- Added `awardDailyQuestionBothAnswered()` (+2 Cozy Snacks once per day via `pet_reward_claims`) in `src/lib/petApi.ts`.
+- Extended `kristance-scheduler/index.ts` and `src/lib/promptSchedule.ts` with generic `'daily_question'` partner push alerts.
+- Built `DailyQuestionStrip.tsx` and `DailyQuestionSheetModal.tsx` (with strict blind-reveal decryption, edit support, confetti unlock, and past-answers **Journal**), wired live into `TodayScreen.tsx` with `offlineCache` and Realtime sync.
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
 ### 2026-12-24 — V2 Step 1: Partner Pulse & Gentle Check-Ins (default °F)
 - Added `supabase/migrations/009_v2_pulse_checkins.sql` (coarse manual-city weather fields defaulting to **°F**, encrypted status fields on `profiles`, `last_checkin_push_at`, and `partner_checkins` with explicit `authenticated` + `service_role` grants, RLS, and Realtime sync).
 - Built `src/lib/pulse.ts` (+ `scripts/test-pulse.mjs`), `src/lib/weather.ts` (free Open-Meteo geocoding + weather with zero GPS and 30m/3h caching), and `src/lib/pulseApi.ts`.

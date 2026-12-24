@@ -2553,3 +2553,115 @@ details.sub-panel summary {
   text-align: left;
   cursor: pointer;
 }
+
+/* V2 Step 2 Additions: Daily Question Strip, Blind-Reveal Cards & Journal */
+
+.dq-strip {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 11px 12px 11px 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.dq-strip.needs-reply {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+}
+
+.dq-strip-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--primary-pressed);
+}
+
+.dq-strip-prompt {
+  font-size: 13px;
+  line-height: 1.32;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dq-prompt-card {
+  gap: 10px;
+}
+
+.dq-prompt-text {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.dq-answers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dq-answer-card {
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dq-answer-card.mine {
+  background: var(--mine-bg);
+  border-color: var(--mine-border);
+}
+
+.dq-answer-card.partner {
+  background: var(--partner-bg);
+  border-color: var(--partner-border);
+}
+
+.dq-answer-card.sealed {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 14px;
+  background: var(--empty-bg);
+  border-style: dashed;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.dq-answer-who {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dq-answer-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.dq-journal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

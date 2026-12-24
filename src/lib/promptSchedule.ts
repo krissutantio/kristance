@@ -162,7 +162,8 @@ export type PartnerNotifyEvent =
   | 'new_ootd'
   | 'clip_reaction'
   | 'ootd_reaction'
-  | 'check_in';
+  | 'check_in'
+  | 'daily_question';
 
 export function shouldNotifyPartnerActivity(params: {
   promptsPaused: boolean;
@@ -231,6 +232,12 @@ export function buildPartnerActivityPayload(
         title: 'Kristance',
         body: `${cleanName} sent a gentle check-in`,
         tag: 'kristance-partner-checkin',
+      };
+    case 'daily_question':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} answered today's question`,
+        tag: 'kristance-partner-question',
       };
   }
 }

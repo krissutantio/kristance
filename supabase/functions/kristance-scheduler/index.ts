@@ -352,7 +352,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Invalid or expired session.' }, 401);
     }
 
-    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction', 'check_in']);
+    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction', 'check_in', 'daily_question']);
     if (!validEvents.has(eventName)) {
       return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
     }
@@ -447,7 +447,9 @@ Deno.serve(async (req: Request) => {
             ? { title: 'Kristance', body: `${senderName} reacted to a clip`, tag: 'kristance-partner-reaction' }
             : eventName === 'ootd_reaction'
               ? { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' }
-              : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
+              : eventName === 'daily_question'
+                ? { title: 'Kristance', body: `${senderName} answered today's question`, tag: 'kristance-partner-question' }
+                : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
 
     const stats = await sendToSubscriptions(adminClient, partnerSubs as PushSubRow[], payload);
     if (eventName === 'check_in' && stats.sent > 0) {

@@ -4,6 +4,32 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 2: Daily Question (Blind Reveal & Journal) Setup (1 minute)
+
+No new environment variables or API keys needed!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the V2 Step 2 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/010_v2_daily_question.sql](../supabase/migrations/010_v2_daily_question.sql) and click **Run**.
+   *(Creates `daily_question_answers` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.)*
+
+### 3. Redeploy `kristance-scheduler` Edge Function
+1. Open **Supabase → Edge Functions → `kristance-scheduler` → Code**.
+2. Paste the updated [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts) and click **Deploy**.
+   *(Adds the generic `'daily_question'` push alert: `"kris answered today's question"` — never reveals the answer.)*
+
+### 4. Test V2 Step 2 on both iPhones
+1. On **Today**, tap the **Daily Question** strip right below Partner Pulse.
+2. Answer from phone 1 → verify your answer appears as **Sealed until partner replies**, and phone 2 gets a generic lock-screen alert + amber **Reply to reveal** pill.
+3. Answer from phone 2 → verify **both answers reveal immediately** with confetti, **+2 Cozy Snacks** are awarded once for the day, and the pair appears in **Journal**.
+
+---
+
 ## V2 Step 1: Partner Pulse & Gentle Check-Ins Setup (2 minutes)
 
 No new environment variables, no API keys, and **zero GPS/location tracking**! Default temperature unit is **Fahrenheit (°F)** (switchable to °C anytime in **You → Weather & City**).

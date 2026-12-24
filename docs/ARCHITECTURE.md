@@ -29,6 +29,13 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Step 2 architecture: Daily Question (Blind Reveal & Journal)
+
+- `supabase/migrations/010_v2_daily_question.sql`: Creates `public.daily_question_answers` (`unique (couple_id, question_date, user_id)`) with explicit `authenticated` + `service_role` grants, strict paired-couple RLS, owner-only `INSERT`/`UPDATE`/`DELETE`, and Realtime publication.
+- `src/lib/dailyQuestion.ts`: 60 curated unique couple prompts across 5 categories (`Playful`, `Cozy`, `Memories`, `Future`, `Appreciation`), deterministic FNV-1a daily picker (`pickDailyQuestion(date, coupleId)`), strict blind-reveal helper (`computeDailyQuestionState`), and anti-cheat claim key (`daily_q:${date}`).
+- `src/lib/dailyQuestionApi.ts` & `src/lib/petApi.ts`: Encrypted upsert (`AES-GCM-256`), fires generic `'daily_question'` partner push, and awards **+2 Cozy Snacks** once per day when both answer (`awardDailyQuestionBothAnswered` via `pet_reward_claims`).
+- UI: `DailyQuestionStrip.tsx` (compact card below Partner Pulse on **Today**) and `DailyQuestionSheetModal.tsx` (native swipe-down `<IosSheet>` with `Today | Journal` tabs; **only decrypts partner's answer when both partners have replied for that date**).
+
 ## V2 Step 1 architecture: Partner Pulse & Gentle Check-Ins
 
 - `supabase/migrations/009_v2_pulse_checkins.sql`: Extends `public.profiles` with coarse manual-city weather (`weather_city`, `weather_lat`, `weather_lon`, `temp_unit` defaulting to `'F'`), encrypted cozy status (`status_ciphertext`, `status_iv`, `status_updated_at`), and `last_checkin_push_at`. Creates `public.partner_checkins` (encrypted payload JSON, explicit `authenticated` + `service_role` grants, paired-couple RLS, Realtime publication).
