@@ -9,6 +9,7 @@ import {
   formatHourSlot,
   getLocalDateString,
   shiftLocalDate,
+  sortClipsChronologically,
 } from '../src/lib/timeline.ts';
 
 test('Local date formatting and shifting', () => {
@@ -65,4 +66,17 @@ test('Storage path helpers and expiry countdown', () => {
   const now = new Date('2026-12-24T12:00:00Z').getTime();
   assert.equal(daysUntilExpiry('2027-01-23T12:00:00Z', now), 30);
   assert.equal(daysUntilExpiry('2026-12-20T00:00:00Z', now), 0);
+});
+
+test('sortClipsChronologically orders morning to night and breaks ties by timestamp', () => {
+  const sorted = sortClipsChronologically([
+    { id: 'late', hour_slot: 18, recorded_at: '2026-12-24T18:10:00Z' },
+    { id: 'm2', hour_slot: 9, recorded_at: '2026-12-24T09:40:00Z' },
+    { id: 'm1', hour_slot: 9, recorded_at: '2026-12-24T09:05:00Z' },
+    { id: 'early', hour_slot: 7, recorded_at: '2026-12-24T07:20:00Z' },
+  ]);
+  assert.deepEqual(
+    sorted.map((c) => c.id),
+    ['early', 'm1', 'm2', 'late'],
+  );
 });

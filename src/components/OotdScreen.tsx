@@ -336,7 +336,19 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
-      {rewardToast && <div className="notice notice-sage">{rewardToast}</div>}
+      {rewardToast && (
+        <div className="floating-toast" role="status">
+          <span>{rewardToast}</span>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Dismiss"
+            onClick={() => setRewardToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {mode === 'today' && (
         <>

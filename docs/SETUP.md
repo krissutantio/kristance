@@ -4,6 +4,29 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 6: Daily Vlog Playback & Final Version 1 Check (No SQL needed!)
+
+### 1. Push Step 6 to GitHub
+```bash
+git push
+```
+*(No new SQL migration and no new environment variables are required for Step 6!)*
+
+### 2. Final Version 1 iPhone Checklist (Definition of Done)
+1. Force-close and reopen **Kristance** after Cloudflare redeploys (~1 min).
+2. **Play Day Vlog:** On the **Today** tab, tap **▶ Play Day Vlog** — confirm clips play in chronological order (morning → night) with the Stories-style progress bar, captions, Prev/Pause/Sound/Next controls, and **"That's the day!"** replay screen.
+3. **First-clip reward toast:** Post one new clip and confirm the floating green reward banner appears cleanly right below the top bar (and unlocks your first outfit in **Pets → Wardrobe**!).
+4. **Offline check:** Briefly toggle Airplane Mode — confirm the subtle amber **Offline** bar appears and cached clips still play.
+5. **Definition of Done review:**
+   - Two iPhones paired and see each other's clips within a minute.
+   - Prompts arrive only during each person's chosen hours.
+   - Pet room and visit countdown stay synced on both phones.
+   - Nobody outside your pair can access any content.
+
+For ongoing care (waking Supabase after 7 quiet days, checking free-tier limits, recovery codes), see [docs/UPKEEP.md](UPKEEP.md).
+
+---
+
 ## Step 5: Plushie Crew & Rewards Setup (1 minute)
 
 No new environment variables are needed!

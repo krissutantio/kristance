@@ -69,7 +69,18 @@ test('computePetMood handles happy, gentle naps, and progressive suitcase packin
   assert.equal(stage3.packingStage, 3);
 });
 
-test('computeClipReward awards snacks, every-3rd-clip outfit, and one-time both-posted bonus', () => {
+test('computeClipReward unlocks welcome outfit on clip #1, every 3rd clip, and one-time both-posted bonus', () => {
+  const first = computeClipReward({
+    foodCount: 3,
+    clipRewardCount: 0,
+    unlockedOutfits: ['none'],
+    bothPostedToday: false,
+    lastBonusDate: null,
+    localDate: '2026-12-24',
+  });
+  assert.equal(first.foodEarned, 2);
+  assert.equal(first.unlockedOutfitIds.length, 1);
+
   const r1 = computeClipReward({
     foodCount: 3,
     clipRewardCount: 2,

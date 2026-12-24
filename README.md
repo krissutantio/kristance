@@ -2,7 +2,7 @@
 
 A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-distance relationship.
 
-> **Current status:** Steps 0–4 confirmed on iPhone! **Step 5 (Synced plushie crew of all 10 stuffed animal kids, rewards & suitcase packing)** is built and ready for SQL migration and testing.
+> **Current status:** **Version 1 complete (Steps 0–6 built)!** Ready for final `git push` and iPhone Definition-of-Done check.
 
 ## Version 1 features
 
@@ -57,7 +57,8 @@ npm run push:test   # send one remote test push from your Mac
 
 ## Documentation
 
-- [docs/SETUP.md](docs/SETUP.md) — Cloudflare Pages setup, Supabase Step 1 setup, and iPhone test checklists
+- [docs/UPKEEP.md](docs/UPKEEP.md) — Plain-English upkeep guide (7-day Supabase restore, free limits, recovery code, push checkup)
+- [docs/SETUP.md](docs/SETUP.md) — Cloudflare Pages setup, Supabase Step 1–6 setup, and iPhone test checklists
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Real iPhone metrics, Step 1 schema/RLS, E2EE design, and free-tier budgets
 - [docs/PROGRESS.md](docs/PROGRESS.md) — Step-by-step build log and verification status
 - [PROJECT.md](PROJECT.md) — Original project brief

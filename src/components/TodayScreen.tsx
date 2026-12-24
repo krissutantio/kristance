@@ -9,10 +9,12 @@ import {
   formatHourSlot,
   getLocalDateString,
   shiftLocalDate,
+  sortClipsChronologically,
 } from '../lib/timeline';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
+import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
 
 interface TodayScreenProps {
   profile: Profile;
@@ -48,6 +50,7 @@ export function TodayScreen({
 
   const [recordHour, setRecordHour] = useState<number | null>(null);
   const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
+  const [playingDay, setPlayingDay] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   // Refresh current hour every minute while app stays open
@@ -264,6 +267,8 @@ export function TodayScreen({
     });
   }, [clips, selectedDate, todayDate, currentHour, profile.wake_hour, profile.sleep_hour]);
 
+  const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
+
   const promptsPaused = isCurrentlyPaused({
     prompts_paused: profile.prompts_paused ?? false,
     prompts_paused_until: profile.prompts_paused_until ?? null,
@@ -436,7 +441,32 @@ export function TodayScreen({
       </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
-      {rewardToast && <div className="notice notice-sage">{rewardToast}</div>}
+      {rewardToast && (
+        <div className="floating-toast" role="status">
+          <span>{rewardToast}</span>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Dismiss"
+            onClick={() => setRewardToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {chronologicalClips.length > 0 && (
+        <button
+          type="button"
+          className="play-day-btn"
+          onClick={() => setPlayingDay(true)}
+        >
+          <span>▶ Play Day Vlog</span>
+          <span className="play-day-count">
+            {chronologicalClips.length} {chronologicalClips.length === 1 ? 'clip' : 'clips'}
+          </span>
+        </button>
+      )}
 
       {promptsPaused && (
         <div className="pause-banner">
@@ -535,6 +565,18 @@ export function TodayScreen({
             setViewingClip(null);
           }}
           onClose={() => setViewingClip(null)}
+        />
+      )}
+
+      {playingDay && (
+        <DailyVlogPlayerModal
+          dateLabel={formatDateHeader(selectedDate, todayDate)}
+          clips={chronologicalClips}
+          captions={captions}
+          myProfile={profile}
+          partnerProfile={partner}
+          aesKey={aesKey}
+          onClose={() => setPlayingDay(false)}
         />
       )}
     </>

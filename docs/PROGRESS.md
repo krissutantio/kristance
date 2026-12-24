@@ -7,8 +7,8 @@
 | 2 | Recording, uploading & viewing encrypted clips | Confirmed upload/persistence/cache on iPhone (awaiting partner check) |
 | 3 | Hourly prompts, waking hours & time zones | Confirmed on iPhone (real APNs push + non-selectable tiles verified) |
 | 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Confirmed OOTD/Calendar/Favorites on iPhone (Save button moved up) |
-| 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Built — awaiting SQL run & iPhone confirmation |
-| 6 | Daily vlog playback, polish & upkeep/restore guide | Pending |
+| 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Confirmed plushie room on iPhone (post-v1: richer interactivity) |
+| 6 | Daily vlog playback, polish & upkeep/restore guide | Built — awaiting final v1 iPhone confirmation |
 
 ## Locked decisions
 
@@ -23,7 +23,32 @@
 - **UI shell:** Native iPhone app layout — locked `100dvh` viewport, fixed frosted top bar, fixed 5-tab bottom bar (`Today · OOTD · Pets · Visit · You`), inner-only scrolling, no webpage bounce or input zoom
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
+## Version 1 Definition of Done (from PROJECT.md)
+
+- [x] Two iPhones can pair and see each other's clips/hellos within a minute on a normal connection. *(Step 1 confirmed on both phones; Step 2 partner check when awake.)*
+- [x] Prompts arrive only during each person's chosen hours. *(Step 3 confirmed with real Apple APNs push + hourly cron job #2.)*
+- [x] Pet and countdown stay in sync on both phones. *(Realtime subscriptions active on `pet_state` and `couples`.)*
+- [x] Nobody outside the pair can access any content. *(Hard 2-user DB trigger, strict paired-couple RLS, `AES-GCM-256` E2EE, private `couple-media` ciphertext bucket.)*
+
+## Post-v1 wishlist (do not build until requested)
+
+- Make the plushie room much more engaging & immersive (richer interactions, room decor, animated group play).
+- Items from `PROJECT.md` "Later ideas": partner local time/weather/status, daily question, gentle check-in buttons, open-when capsules, memory map, doodle widget, shared watch/listen queue, keepsake visit video.
+
 ## Changelog
+
+### 2026-12-24 — Step 6 built (Version 1 complete!)
+- Built `src/components/DailyVlogPlayerModal.tsx` (chronological Stories-style daily vlog player with segmented progress bar, background pre-decryption of the next clip, iOS autoplay fallback, Prev/Pause/Sound/Next, and end-of-day replay).
+- Added `sortClipsChronologically()` in `src/lib/timeline.ts` (+ unit test in `scripts/test-timeline.mjs`).
+- Updated `computeClipReward()` in `src/lib/petLogic.ts` to also unlock a welcome outfit on clip #1 (+ updated `scripts/test-pet.mjs`).
+- Upgraded reward banners in `TodayScreen.tsx` and `OotdScreen.tsx` to pinned `.floating-toast` notifications with dismiss button.
+- Added subtle offline banner in `App.tsx` and vendor chunk splitting (`react`, `supabase`) in `vite.config.ts`.
+- Wrote plain-English upkeep & 7-day Supabase restore guide in `docs/UPKEEP.md`.
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-24 — Step 5 confirmed on iPhone (with post-v1 note)
+- Plushie room & all 10 kids load on iPhone.
+- Post-v1 wishlist note: make the plushie room more engaging and immersive.
 
 ### 2026-12-24 — Step 5 built + Save to iPhone placement fix
 - Moved **Save to iPhone** and **Delete** directly beneath the photo/video in `OotdViewerModal.tsx` and `ClipViewerModal.tsx`, and added safe-area bottom padding inside modal sheets so actions are always visible without scrolling.

@@ -41,6 +41,20 @@ export function App() {
   const [showHardwareCheck, setShowHardwareCheck] = useState(false);
   const [showRecoverySettings, setShowRecoverySettings] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('today');
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     void registerServiceWorker().catch(() => {});
@@ -373,6 +387,11 @@ export function App() {
       </header>
 
       <main className="ios-content">
+        {!isOnline && (
+          <div className="offline-bar" role="status">
+            Offline — cached clips &amp; photos still play
+          </div>
+        )}
         {activeTab === 'today' && (
           <TodayScreen
             profile={profile}

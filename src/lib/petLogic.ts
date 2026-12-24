@@ -168,7 +168,8 @@ export function computeClipReward(params: {
   const nextUnlockedOutfits = [...new Set(['none', ...params.unlockedOutfits])];
   const unlockedOutfitIds: string[] = [];
 
-  if (nextClipRewardCount % 3 === 0) {
+  // Unlock a welcome outfit on the very first clip AND every 3rd clip thereafter
+  if (nextClipRewardCount === 1 || nextClipRewardCount % 3 === 0) {
     const nextOutfit = pickNextLockedOutfit(nextUnlockedOutfits);
     if (nextOutfit) {
       nextUnlockedOutfits.push(nextOutfit);

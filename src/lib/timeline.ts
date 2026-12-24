@@ -99,3 +99,16 @@ export function daysUntilExpiry(expiresAtIso: string, nowMs: number = Date.now()
   const diffMs = new Date(expiresAtIso).getTime() - nowMs;
   return Math.max(0, Math.ceil(diffMs / 86_400_000));
 }
+
+/**
+ * Sorts a day's clips morning → night for sequential daily vlog playback,
+ * breaking same-hour ties by recorded_at ascending.
+ */
+export function sortClipsChronologically<T extends { hour_slot: number; recorded_at: string }>(
+  clips: T[],
+): T[] {
+  return [...clips].sort((a, b) => {
+    if (a.hour_slot !== b.hour_slot) return a.hour_slot - b.hour_slot;
+    return new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime();
+  });
+}
