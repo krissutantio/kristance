@@ -37,6 +37,10 @@
 
 ## Changelog
 
+### 2026-12-24 — Live auto-sync fix on iPhone resume & Daily Question waiting state
+- Added debounced `visibilitychange` / `focus` / `online` re-fetch in `TodayScreen.tsx` (clips, check-ins, Daily Question answers) and `App.tsx` (`profiles`) so waking Kristance after a notification or lock screen immediately picks up partner updates missed while iOS paused the WebSocket.
+- Updated `DailyQuestionSheetModal.tsx` to fetch fresh answers on open, gently poll every 6s while waiting on the sealed screen (`state === 'mine_only'`), and key decrypted text by `${row.id}:${row.answer_iv}` so edited answers re-decrypt cleanly.
+
 ### 2026-12-24 — V2 Step 2: Daily Question (Blind Reveal & Encrypted Journal)
 - Added `supabase/migrations/010_v2_daily_question.sql` (`daily_question_answers` with explicit `authenticated` + `service_role` grants, owner-scoped write RLS, paired-couple read RLS, and Realtime sync).
 - Built `src/lib/dailyQuestion.ts` (60 curated prompts across 5 categories, deterministic FNV-1a daily picker, strict blind-reveal state check, anti-cheat claim key), `scripts/test-daily-question.mjs`, and `src/lib/dailyQuestionApi.ts`.

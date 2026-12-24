@@ -19,6 +19,7 @@ interface DailyQuestionSheetModalProps {
   partnerProfile: Profile | null;
   aesKey: CryptoKey;
   answers: DailyQuestionAnswerRow[];
+  onRefresh: () => void;
   onAnswerSaved: (row: DailyQuestionAnswerRow) => void;
   onRewardToast: (message: string) => void;
   onClose: () => void;
@@ -31,6 +32,7 @@ export function DailyQuestionSheetModal({
   partnerProfile,
   aesKey,
   answers,
+  onRefresh,
   onAnswerSaved,
   onRewardToast,
   onClose,
@@ -41,7 +43,9 @@ export function DailyQuestionSheetModal({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [decryptedById, setDecryptedById] = useState<Record<string, string>>({});
+  const [decryptedByKey, setDecryptedByKey] = useState<Record<string, string>>({});
+
+  const cacheKeyFor = (row: DailyQuestionAnswerRow) => `${row.id}:${row.answer_iv}`;
 
   const partnerName = partnerProfile?.display_name ?? 'Partner';
 
@@ -65,14 +69,15 @@ export function DailyQuestionSheetModal({
   );
 
   // Strict blind-reveal decryption: decrypt partner rows ONLY on dates where I also answered
+  // Keyed by `${id}:${answer_iv}` so edited replies always re-decrypt immediately
   useEffect(() => {
     let active = true;
     const toDecrypt: DailyQuestionAnswerRow[] = [];
     for (const pair of byDate.values()) {
-      if (pair.mine && !decryptedById[pair.mine.id]) {
+      if (pair.mine && !decryptedByKey[cacheKeyFor(pair.mine)]) {
         toDecrypt.push(pair.mine);
       }
-      if (pair.mine && pair.partner && !decryptedById[pair.partner.id]) {
+      if (pair.mine && pair.partner && !decryptedByKey[cacheKeyFor(pair.partner)]) {
         toDecrypt.push(pair.partner);
       }
     }
@@ -80,22 +85,23 @@ export function DailyQuestionSheetModal({
 
     void Promise.all(
       toDecrypt.map(async (row) => {
+        const key = cacheKeyFor(row);
         try {
           const text = await decryptText(aesKey, {
             ciphertext: row.answer_ciphertext,
             iv: row.answer_iv,
           });
-          return [row.id, text] as const;
+          return [key, text] as const;
         } catch {
-          return [row.id, 'Locked'] as const;
+          return [key, 'Locked'] as const;
         }
       }),
     ).then((entries) => {
       if (!active) return;
-      setDecryptedById((prev) => {
+      setDecryptedByKey((prev) => {
         const next = { ...prev };
-        for (const [id, text] of entries) {
-          next[id] = text;
+        for (const [key, text] of entries) {
+          next[key] = text;
         }
         return next;
       });
@@ -104,7 +110,7 @@ export function DailyQuestionSheetModal({
     return () => {
       active = false;
     };
-  }, [byDate, aesKey, decryptedById]);
+  }, [byDate, aesKey, decryptedByKey]);
 
   const activePrompt = useMemo(
     () => pickDailyQuestion(activeDate, coupleId),
@@ -116,9 +122,26 @@ export function DailyQuestionSheetModal({
     partnerAnswer: Boolean(activePair.partner),
   });
 
-  const myText = activePair.mine ? decryptedById[activePair.mine.id] : undefined;
+  // Fresh fetch on open + lightweight poll while waiting for partner's answer
+  useEffect(() => {
+    onRefresh();
+  }, [onRefresh]);
+
+  useEffect(() => {
+    if (tab !== 'active' || state !== 'mine_only') return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        onRefresh();
+      }
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [tab, state, onRefresh]);
+
+  const myText = activePair.mine ? decryptedByKey[cacheKeyFor(activePair.mine)] : undefined;
   const partnerText =
-    canRevealPartner && activePair.partner ? decryptedById[activePair.partner.id] : undefined;
+    canRevealPartner && activePair.partner
+      ? decryptedByKey[cacheKeyFor(activePair.partner)]
+      : undefined;
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -135,7 +158,7 @@ export function DailyQuestionSheetModal({
         answerText: draft,
         aesKey,
       });
-      setDecryptedById((prev) => ({ ...prev, [saved.id]: draft.trim() }));
+      setDecryptedByKey((prev) => ({ ...prev, [cacheKeyFor(saved)]: draft.trim() }));
       onAnswerSaved(saved);
       setEditing(false);
 
@@ -322,8 +345,9 @@ export function DailyQuestionSheetModal({
                 myAnswer: Boolean(pair.mine),
                 partnerAnswer: Boolean(pair.partner),
               });
-              const mineVal = pair.mine ? decryptedById[pair.mine.id] : undefined;
-              const partVal = dReveal && pair.partner ? decryptedById[pair.partner.id] : undefined;
+              const mineVal = pair.mine ? decryptedByKey[cacheKeyFor(pair.mine)] : undefined;
+              const partVal =
+                dReveal && pair.partner ? decryptedByKey[cacheKeyFor(pair.partner)] : undefined;
 
               return (
                 <article key={dateStr} className="card" style={{ gap: 10 }}>

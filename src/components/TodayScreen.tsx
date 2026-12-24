@@ -161,15 +161,14 @@ export function TodayScreen({
   }, [partner?.status_ciphertext, partner?.status_iv, partner?.status_updated_at, aesKey]);
 
   // Load, cache & live-sync gentle check-ins from partner
-  useEffect(() => {
-    if (!supabase || !partner) return;
-    let active = true;
-    const cacheKey = `checkins:${couple.id}`;
-
-    const applyCheckinRows = async (rows: PartnerCheckinRow[]) => {
-      const latestIncoming = rows.find((r) => r.sender_id === partner.id && isCheckinFresh(r.created_at));
+  const applyCheckinRows = useCallback(
+    async (rows: PartnerCheckinRow[]) => {
+      if (!partner) return;
+      const latestIncoming = rows.find(
+        (r) => r.sender_id === partner.id && isCheckinFresh(r.created_at),
+      );
       if (!latestIncoming) {
-        if (active) setFreshPartnerCheckin(null);
+        setFreshPartnerCheckin(null);
         return;
       }
       try {
@@ -178,30 +177,37 @@ export function TodayScreen({
           iv: latestIncoming.payload_iv,
         });
         const decoded = decodeCheckinPayload(raw);
-        if (active) {
-          setFreshPartnerCheckin({
-            kind: decoded.kind,
-            note: decoded.note,
-            createdAt: latestIncoming.created_at,
-          });
-        }
+        setFreshPartnerCheckin({
+          kind: decoded.kind,
+          note: decoded.note,
+          createdAt: latestIncoming.created_at,
+        });
       } catch {
-        if (active) setFreshPartnerCheckin(null);
+        setFreshPartnerCheckin(null);
       }
-    };
+    },
+    [partner, aesKey],
+  );
 
+  const refreshCheckins = useCallback(async () => {
+    if (!supabase || !partner) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const cacheKey = `checkins:${couple.id}`;
+    try {
+      const rows = await fetchRecentCheckins(couple.id);
+      writeOfflineCache(cacheKey, rows);
+      await applyCheckinRows(rows);
+    } catch {
+      // Keep cached state on transient failure
+    }
+  }, [couple.id, partner, applyCheckinRows]);
+
+  useEffect(() => {
+    if (!supabase || !partner) return;
+    const cacheKey = `checkins:${couple.id}`;
     const cached = readOfflineCache<PartnerCheckinRow[]>(cacheKey);
     if (cached) void applyCheckinRows(cached);
-
-    if (typeof navigator === 'undefined' || navigator.onLine) {
-      void fetchRecentCheckins(couple.id)
-        .then((rows) => {
-          if (!active) return;
-          writeOfflineCache(cacheKey, rows);
-          void applyCheckinRows(rows);
-        })
-        .catch(() => {});
-    }
+    void refreshCheckins();
 
     const channel = supabase
       .channel(`checkins-${couple.id}`)
@@ -221,28 +227,30 @@ export function TodayScreen({
       .subscribe();
 
     return () => {
-      active = false;
       void supabase?.removeChannel(channel);
     };
-  }, [couple.id, partner, aesKey]);
+  }, [couple.id, partner, applyCheckinRows, refreshCheckins]);
 
   // Load, cache & live-sync Daily Question answers
+  const refreshDailyQuestions = useCallback(async () => {
+    if (!supabase) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const cacheKey = `daily_questions:${couple.id}`;
+    try {
+      const rows = await fetchDailyQuestionAnswers(couple.id);
+      setDailyQAnswers(rows);
+      writeOfflineCache(cacheKey, rows);
+    } catch {
+      // Keep cached state on transient failure
+    }
+  }, [couple.id]);
+
   useEffect(() => {
     if (!supabase) return;
-    let active = true;
     const cacheKey = `daily_questions:${couple.id}`;
     const cached = readOfflineCache<DailyQuestionAnswerRow[]>(cacheKey);
     if (cached) setDailyQAnswers(cached);
-
-    if (typeof navigator === 'undefined' || navigator.onLine) {
-      void fetchDailyQuestionAnswers(couple.id)
-        .then((rows) => {
-          if (!active) return;
-          setDailyQAnswers(rows);
-          writeOfflineCache(cacheKey, rows);
-        })
-        .catch(() => {});
-    }
+    void refreshDailyQuestions();
 
     const upsertRow = (incoming: DailyQuestionAnswerRow) => {
       setDailyQAnswers((prev) => {
@@ -274,10 +282,9 @@ export function TodayScreen({
       .subscribe();
 
     return () => {
-      active = false;
       void supabase?.removeChannel(channel);
     };
-  }, [couple.id]);
+  }, [couple.id, refreshDailyQuestions]);
 
   const decryptCaption = useCallback(
     async (clip: ClipRow): Promise<string | null> => {
@@ -406,6 +413,30 @@ export function TodayScreen({
     const rawRows = Object.values(reactions).flat().map((item) => item.row);
     writeOfflineCache(`clips:${couple.id}:${selectedDate}`, { clips, reactions: rawRows });
   }, [couple.id, selectedDate, clips, reactions]);
+
+  // Re-fetch when returning to the app on iPhone (WebSockets pause while backgrounded)
+  useEffect(() => {
+    let lastResumeMs = 0;
+    const handleResume = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastResumeMs < 3000) return;
+      lastResumeMs = now;
+      void fetchDay(selectedDate);
+      void refreshCheckins();
+      void refreshDailyQuestions();
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('online', handleResume);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('online', handleResume);
+    };
+  }, [selectedDate, fetchDay, refreshCheckins, refreshDailyQuestions]);
 
   // Realtime sync for partner clips & reactions
   useEffect(() => {
@@ -679,7 +710,10 @@ export function TodayScreen({
       <DailyQuestionStrip
         prompt={todayPrompt}
         state={todayDailyQState}
-        onOpen={() => setDailyQOpen(true)}
+        onOpen={() => {
+          void refreshDailyQuestions();
+          setDailyQOpen(true);
+        }}
       />
 
       <div className="date-strip">
@@ -883,6 +917,7 @@ export function TodayScreen({
           partnerProfile={partner}
           aesKey={aesKey}
           answers={dailyQAnswers}
+          onRefresh={() => void refreshDailyQuestions()}
           onAnswerSaved={(saved) => {
             setDailyQAnswers((prev) => {
               const next = [

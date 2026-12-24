@@ -210,18 +210,48 @@ export function App() {
   // Live sync for couple & profile updates (visit date, cozy status, weather city)
   useEffect(() => {
     if (!supabase || !couple?.id || couple.status !== 'paired') return;
+    const coupleId = couple.id;
+    let lastResumeMs = 0;
+
+    const refreshProfilesOnResume = async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      const now = Date.now();
+      if (now - lastResumeMs < 3000) return;
+      lastResumeMs = now;
+      try {
+        const { data } = await supabase!
+          .from('profiles')
+          .select('*')
+          .eq('couple_id', coupleId);
+        if (!data) return;
+        for (const row of data as Profile[]) {
+          setProfile((curr) => (curr && curr.id === row.id ? row : curr));
+          setPartner((curr) => (curr && curr.id === row.id ? row : curr));
+        }
+      } catch {
+        // Best-effort resume sync
+      }
+    };
+
+    const onResume = () => {
+      void refreshProfilesOnResume();
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('online', onResume);
+
     const channel = supabase
-      .channel(`couple-sync-${couple.id}`)
+      .channel(`couple-sync-${coupleId}`)
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${couple.id}` },
+        { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${coupleId}` },
         (payload) => {
           setCouple(payload.new as Couple);
         },
       )
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `couple_id=eq.${couple.id}` },
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `couple_id=eq.${coupleId}` },
         (payload) => {
           const updated = payload.new as Profile;
           setProfile((curr) => (curr && curr.id === updated.id ? updated : curr));
@@ -230,6 +260,8 @@ export function App() {
       )
       .subscribe();
     return () => {
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('online', onResume);
       void supabase?.removeChannel(channel);
     };
   }, [couple?.id, couple?.status]);
