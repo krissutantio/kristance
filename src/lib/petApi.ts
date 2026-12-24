@@ -6,11 +6,17 @@ import {
   buildOotdClaimKey,
   checkMilestoneUnlocks,
   computeClipReward,
+  computeDecorPurchase,
   computeOotdReward,
   computeShopPurchase,
+  computeThemePurchase,
   getOutfitInfo,
+  toggleActiveDecor,
   type PetOutfit,
   type PlushieId,
+  type RoomDecorItem,
+  type RoomTheme,
+  type RoomThemeId,
 } from './petLogic';
 import { supabase, type PetStateRow } from './supabase';
 
@@ -403,6 +409,127 @@ export async function updatePetLook(
     .select('*')
     .single();
 
+  if (error) throw error;
+  return data as PetStateRow;
+}
+
+export async function buyRoomTheme(
+  coupleId: string,
+  themeId: string,
+  current: PetStateRow,
+): Promise<{ state: PetStateRow; theme: RoomTheme }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const purchase = computeThemePurchase({
+    foodCount: current.food_count,
+    unlockedThemes: current.unlocked_themes ?? ['linen_loft'],
+    themeId,
+  });
+
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      food_count: purchase.nextFoodCount,
+      unlocked_themes: purchase.nextUnlockedThemes,
+      room_theme: purchase.theme.id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return { state: data as PetStateRow, theme: purchase.theme };
+}
+
+export async function selectRoomTheme(
+  coupleId: string,
+  themeId: RoomThemeId,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      room_theme: themeId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as PetStateRow;
+}
+
+export async function buyRoomDecor(
+  coupleId: string,
+  decorId: string,
+  current: PetStateRow,
+): Promise<{ state: PetStateRow; decor: RoomDecorItem }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const purchase = computeDecorPurchase({
+    foodCount: current.food_count,
+    unlockedDecor: current.unlocked_decor ?? ['fairy_lights', 'cozy_rug'],
+    decorId,
+  });
+  const nextActive = [
+    ...new Set([...(current.room_decor ?? ['fairy_lights', 'cozy_rug']), purchase.decor.id]),
+  ];
+
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      food_count: purchase.nextFoodCount,
+      unlocked_decor: purchase.nextUnlockedDecor,
+      room_decor: nextActive,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return { state: data as PetStateRow, decor: purchase.decor };
+}
+
+export async function toggleRoomDecorItem(
+  coupleId: string,
+  decorId: string,
+  current: PetStateRow,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const nextDecor = toggleActiveDecor(
+    current.room_decor ?? ['fairy_lights', 'cozy_rug'],
+    current.unlocked_decor ?? ['fairy_lights', 'cozy_rug'],
+    decorId,
+  );
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      room_decor: nextDecor,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as PetStateRow;
+}
+
+export async function recordPlushiePets(
+  coupleId: string,
+  petDelta: number,
+  current: PetStateRow,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const safeDelta = Math.max(1, Math.floor(petDelta));
+  const nowIso = new Date().toISOString();
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      total_pets: (current.total_pets ?? 0) + safeDelta,
+      last_activity_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
   if (error) throw error;
   return data as PetStateRow;
 }

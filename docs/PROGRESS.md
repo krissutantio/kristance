@@ -37,6 +37,14 @@
 
 ## Changelog
 
+### 2026-12-24 — V2 Step 3: Immersive Plushie Room (All 10 Kids, Themes & Decor)
+- Added `supabase/migrations/011_v2_plushie_room.sql` (`room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, `total_pets` on `pet_state` with explicit `authenticated` + `service_role` grants).
+- Extended `src/lib/petLogic.ts` & `scripts/test-pet.mjs` with 4 cozy room themes, 6 toggleable/purchasable decor props, 30 personality quips (3 per kid), time-of-day window sky mapping, and purchase/toggle helpers.
+- Built `src/lib/petApi.ts` helpers (`buyRoomTheme`, `selectRoomTheme`, `buyRoomDecor`, `toggleRoomDecorItem`, debounced `recordPlushiePets`).
+- Built `src/components/PlushieRoomScene.tsx` showing all 10 stuffed animal kids together (bench + woven rug) with live time-of-day sky, tap-to-pet bounce/hearts/speech bubble, staggered feed celebration, dim nap state, and `All 10` / `Close-Up` mode.
+- Upgraded `src/components/PetsScreen.tsx` with a clean `Wardrobe | Room Decor | Streak` segmented switcher and full Light/Dark Mode room styling in `src/styles/app.css`.
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
 ### 2026-12-24 — Live auto-sync fix on iPhone resume & Daily Question waiting state
 - Added debounced `visibilitychange` / `focus` / `online` re-fetch in `TodayScreen.tsx` (clips, check-ins, Daily Question answers) and `App.tsx` (`profiles`) so waking Kristance after a notification or lock screen immediately picks up partner updates missed while iOS paused the WebSocket.
 - Updated `DailyQuestionSheetModal.tsx` to fetch fresh answers on open, gently poll every 6s while waiting on the sealed screen (`state === 'mine_only'`), and key decrypted text by `${row.id}:${row.answer_iv}` so edited answers re-decrypt cleanly.

@@ -483,3 +483,220 @@ export function computeOotdReward(params: {
     foodEarned: 2,
   };
 }
+
+// ---------------------------------------------------------------------------
+// V2 Step 3: Immersive Plushie Room — Themes, Decor, Time-of-Day & Quips
+// ---------------------------------------------------------------------------
+
+export type RoomThemeId =
+  | 'linen_loft'
+  | 'starlight_attic'
+  | 'sunlit_greenhouse'
+  | 'sakura_tatami';
+
+export interface RoomTheme {
+  id: RoomThemeId;
+  label: string;
+  subtitle: string;
+  cost: number;
+  palette: {
+    wallTop: string;
+    wallBot: string;
+    floorTop: string;
+    floorBot: string;
+    bench: string;
+    benchEdge: string;
+    rug: string;
+    rugRim: string;
+    border: string;
+  };
+}
+
+export const ROOM_THEMES: RoomTheme[] = [
+  {
+    id: 'linen_loft',
+    label: 'Linen Loft',
+    subtitle: 'Warm cream walls & oak floor',
+    cost: 0,
+    palette: {
+      wallTop: '#fff6ec',
+      wallBot: '#f5e6d8',
+      floorTop: '#ead5c3',
+      floorBot: '#e1c5ae',
+      bench: '#d7c2b0',
+      benchEdge: '#bea38d',
+      rug: '#f7ece2',
+      rugRim: '#e0cbb8',
+      border: '#e8d6c6',
+    },
+  },
+  {
+    id: 'starlight_attic',
+    label: 'Starlight Attic',
+    subtitle: 'Cozy dusk blue & warm timber',
+    cost: 8,
+    palette: {
+      wallTop: '#2a3048',
+      wallBot: '#39405b',
+      floorTop: '#514138',
+      floorBot: '#41332c',
+      bench: '#5f5368',
+      benchEdge: '#473c4f',
+      rug: '#49425a',
+      rugRim: '#71658a',
+      border: '#3e4461',
+    },
+  },
+  {
+    id: 'sunlit_greenhouse',
+    label: 'Sunlit Conservatory',
+    subtitle: 'Soft sage walls & sunlit tile',
+    cost: 10,
+    palette: {
+      wallTop: '#eef6ee',
+      wallBot: '#dbeadd',
+      floorTop: '#e3dbc8',
+      floorBot: '#d3c9b2',
+      bench: '#c8d6c0',
+      benchEdge: '#a2b798',
+      rug: '#f4efe2',
+      rugRim: '#c9be9e',
+      border: '#cde0d0',
+    },
+  },
+  {
+    id: 'sakura_tatami',
+    label: 'Blossom Tea Room',
+    subtitle: 'Petal blush walls & tatami mat',
+    cost: 12,
+    palette: {
+      wallTop: '#fdf0f1',
+      wallBot: '#f4dfe2',
+      floorTop: '#e7dec2',
+      floorBot: '#d9cea9',
+      bench: '#e8ced3',
+      benchEdge: '#cfa8af',
+      rug: '#fff5f6',
+      rugRim: '#e8b8c0',
+      border: '#ebd2d6',
+    },
+  },
+];
+
+export type RoomDecorId =
+  | 'fairy_lights'
+  | 'cozy_rug'
+  | 'potted_plant'
+  | 'tea_table'
+  | 'bookshelf'
+  | 'record_player';
+
+export interface RoomDecorItem {
+  id: RoomDecorId;
+  label: string;
+  subtitle: string;
+  cost: number;
+}
+
+export const ROOM_DECOR_ITEMS: RoomDecorItem[] = [
+  { id: 'fairy_lights', label: 'Fairy Lights', subtitle: 'Warm amber string lights', cost: 0 },
+  { id: 'cozy_rug', label: 'Woven Rug', subtitle: 'Soft oval rug for lounging', cost: 0 },
+  { id: 'potted_plant', label: 'Monstera Plant', subtitle: 'Leafy green corner buddy', cost: 4 },
+  { id: 'tea_table', label: 'Tea Table', subtitle: 'Low table with two warm mugs', cost: 5 },
+  { id: 'bookshelf', label: 'Polaroid Shelf', subtitle: 'Tiny wall shelf & snapshots', cost: 6 },
+  { id: 'record_player', label: 'Record Player', subtitle: 'Turntable playing gentle tunes', cost: 7 },
+];
+
+export const PLUSHIE_QUIPS: Record<PlushieId, string[]> = {
+  rogers: ['Saving snacks for later!', 'Bandit patrol: all cozy.', 'Did someone say treats?'],
+  ellie: ['Snuggle pile right here!', 'Flat pig = happiest pig.', 'Sending big pink hugs!'],
+  chubs: ['Tail wagging so fast!', 'Ready for walkies together.', 'Best boy reporting in!'],
+  snowy: ['Guarding our cozy room!', 'Tiny dragon zoomies!', 'Warm wings ready for hugs.'],
+  miffy: ['Counting down the days!', 'Keeping everyone calm.', 'Softest ears on watch.'],
+  ella: ['Never forgets your smile.', 'Cozy trunk boop!', 'Big ears, bigger love.'],
+  charles: ['Purring softly...', 'Watching the window sky.', 'Claimed the warmest spot!'],
+  pammy: ['Chubby cheeks mode: ON.', 'Want a tiny bamboo snack?', 'Rolling over for pets!'],
+  lanabelle: ['Floppy ears wiggle!', 'Hopping into your pocket.', 'Sweetest tiny cuddle.'],
+  bows: ['Slow & cozy wins!', 'Shell polished & ready.', 'Sunny turtle vibes only!'],
+};
+
+export function pickPlushieQuip(id: PlushieId, seedIndex = 0): string {
+  const lines = PLUSHIE_QUIPS[id] ?? PLUSHIE_QUIPS.rogers;
+  const idx = Math.abs(Math.floor(seedIndex)) % lines.length;
+  return lines[idx];
+}
+
+export type TimeOfDayBucket = 'morning' | 'afternoon' | 'evening' | 'night';
+
+export function getTimeOfDayBucket(hour: number): TimeOfDayBucket {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 6 && h <= 11) return 'morning';
+  if (h >= 12 && h <= 16) return 'afternoon';
+  if (h >= 17 && h <= 20) return 'evening';
+  return 'night';
+}
+
+export function getRoomThemeInfo(id: string | undefined | null): RoomTheme {
+  return ROOM_THEMES.find((t) => t.id === id) ?? ROOM_THEMES[0];
+}
+
+export function computeThemePurchase(params: {
+  foodCount: number;
+  unlockedThemes: string[];
+  themeId: string;
+}): {
+  nextFoodCount: number;
+  nextUnlockedThemes: string[];
+  theme: RoomTheme;
+} {
+  const theme = ROOM_THEMES.find((t) => t.id === params.themeId);
+  if (!theme) throw new Error('Room theme not found.');
+  const set = new Set(['linen_loft', ...params.unlockedThemes]);
+  if (set.has(theme.id)) throw new Error(`${theme.label} is already unlocked.`);
+  if (params.foodCount < theme.cost) {
+    throw new Error(`Need ${theme.cost} snacks for ${theme.label} (${params.foodCount} available).`);
+  }
+  set.add(theme.id);
+  return {
+    nextFoodCount: params.foodCount - theme.cost,
+    nextUnlockedThemes: [...set],
+    theme,
+  };
+}
+
+export function computeDecorPurchase(params: {
+  foodCount: number;
+  unlockedDecor: string[];
+  decorId: string;
+}): {
+  nextFoodCount: number;
+  nextUnlockedDecor: string[];
+  decor: RoomDecorItem;
+} {
+  const decor = ROOM_DECOR_ITEMS.find((d) => d.id === params.decorId);
+  if (!decor) throw new Error('Room decor item not found.');
+  const set = new Set(['fairy_lights', 'cozy_rug', ...params.unlockedDecor]);
+  if (set.has(decor.id)) throw new Error(`${decor.label} is already unlocked.`);
+  if (params.foodCount < decor.cost) {
+    throw new Error(`Need ${decor.cost} snacks for ${decor.label} (${params.foodCount} available).`);
+  }
+  set.add(decor.id);
+  return {
+    nextFoodCount: params.foodCount - decor.cost,
+    nextUnlockedDecor: [...set],
+    decor,
+  };
+}
+
+export function toggleActiveDecor(
+  activeDecor: string[],
+  unlockedDecor: string[],
+  decorId: string,
+): string[] {
+  const unlocked = new Set(['fairy_lights', 'cozy_rug', ...unlockedDecor]);
+  if (!unlocked.has(decorId)) return activeDecor;
+  const active = new Set(activeDecor);
+  if (active.has(decorId)) active.delete(decorId);
+  else active.add(decorId);
+  return [...active];
+}

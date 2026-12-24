@@ -171,6 +171,11 @@ export interface PetStateRow {
   unlocked_outfits: string[];
   food_count: number;
   total_fed: number;
+  total_pets?: number;
+  room_theme?: string;
+  unlocked_themes?: string[];
+  room_decor?: string[];
+  unlocked_decor?: string[];
   clip_reward_count: number;
   daily_tasks?: DailyTaskMap | null;
   streak_days?: number;

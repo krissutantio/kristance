@@ -1,21 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  PLUSHIE_QUIPS,
   PLUSHIE_ROSTER,
+  ROOM_DECOR_ITEMS,
+  ROOM_THEMES,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
   buildOotdClaimKey,
   checkMilestoneUnlocks,
   computeClipReward,
+  computeDecorPurchase,
   computeOotdReward,
   computePetMood,
   computeShopPurchase,
+  computeThemePurchase,
   getActiveStreakDays,
   getNextStreakOutfit,
   getPartnerDailyProgress,
   getPlushieOutfit,
+  getRoomThemeInfo,
+  getTimeOfDayBucket,
+  pickPlushieQuip,
   previousDateString,
+  toggleActiveDecor,
 } from '../src/lib/petLogic.ts';
 
 test('PLUSHIE_ROSTER contains all 10 named stuffed animal kids including Bows', () => {
@@ -295,5 +304,60 @@ test('activity milestones unlock party_hat at 1 clip and chef_hat at 10 feeds', 
   assert.deepEqual(
     checkMilestoneUnlocks({ clipRewardCount: 1, totalFed: 10, unlockedOutfits: ['none', 'party_hat'] }),
     ['chef_hat'],
+  );
+});
+
+test('all 10 plushies have 3+ personality quips and time-of-day buckets map accurately', () => {
+  for (const kid of PLUSHIE_ROSTER) {
+    assert.ok(PLUSHIE_QUIPS[kid.id].length >= 3, `Need 3+ quips for ${kid.name}`);
+    assert.ok(pickPlushieQuip(kid.id, 1).length > 0);
+  }
+  assert.equal(getTimeOfDayBucket(7), 'morning');
+  assert.equal(getTimeOfDayBucket(14), 'afternoon');
+  assert.equal(getTimeOfDayBucket(19), 'evening');
+  assert.equal(getTimeOfDayBucket(23), 'night');
+  assert.equal(getTimeOfDayBucket(2), 'night');
+  assert.equal(getRoomThemeInfo('unknown').id, 'linen_loft');
+  assert.equal(ROOM_THEMES.length, 4);
+  assert.equal(ROOM_DECOR_ITEMS.length, 6);
+});
+
+test('room theme and decor purchases & toggles validate eligibility cleanly', () => {
+  const themeBuy = computeThemePurchase({
+    foodCount: 10,
+    unlockedThemes: ['linen_loft'],
+    themeId: 'starlight_attic',
+  });
+  assert.equal(themeBuy.nextFoodCount, 2);
+  assert.ok(themeBuy.nextUnlockedThemes.includes('starlight_attic'));
+  assert.throws(
+    () => computeThemePurchase({ foodCount: 3, unlockedThemes: ['linen_loft'], themeId: 'sakura_tatami' }),
+    /Need 12 snacks/,
+  );
+
+  const decorBuy = computeDecorPurchase({
+    foodCount: 6,
+    unlockedDecor: ['fairy_lights', 'cozy_rug'],
+    decorId: 'potted_plant',
+  });
+  assert.equal(decorBuy.nextFoodCount, 2);
+  assert.ok(decorBuy.nextUnlockedDecor.includes('potted_plant'));
+  assert.throws(
+    () => computeDecorPurchase({ foodCount: 2, unlockedDecor: ['fairy_lights'], decorId: 'record_player' }),
+    /Need 7 snacks/,
+  );
+
+  // Toggle only unlocked items
+  assert.deepEqual(
+    toggleActiveDecor(['fairy_lights'], ['fairy_lights', 'cozy_rug'], 'cozy_rug'),
+    ['fairy_lights', 'cozy_rug'],
+  );
+  assert.deepEqual(
+    toggleActiveDecor(['fairy_lights', 'cozy_rug'], ['fairy_lights', 'cozy_rug'], 'fairy_lights'),
+    ['cozy_rug'],
+  );
+  assert.deepEqual(
+    toggleActiveDecor(['fairy_lights'], ['fairy_lights'], 'record_player'),
+    ['fairy_lights'],
   );
 });

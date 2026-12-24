@@ -29,6 +29,14 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Step 3 architecture: Immersive Plushie Room
+
+- `supabase/migrations/011_v2_plushie_room.sql`: Adds `room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, and `total_pets` on `public.pet_state` with explicit least-privilege grants for `authenticated` and `service_role`.
+- `src/lib/petLogic.ts`: Adds 4 cozy room themes (`ROOM_THEMES`), 6 toggleable/purchasable props (`ROOM_DECOR_ITEMS`), 30 personality quips across all 10 kids (`PLUSHIE_QUIPS` + `pickPlushieQuip`), live `getTimeOfDayBucket()` window sky mapper, and pure purchase/toggle validators (`computeThemePurchase`, `computeDecorPurchase`, `toggleActiveDecor`).
+- `src/lib/petApi.ts`: Adds `buyRoomTheme`, `selectRoomTheme`, `buyRoomDecor`, `toggleRoomDecorItem`, and `recordPlushiePets` (debounced 1.4s in `PetsScreen` so rapid petting feels instant with minimal DB writes).
+- `src/components/PlushieRoomScene.tsx`: Layered SVG room backdrop (time-of-day window sky, fairy lights, Polaroid shelf, turntable, monstera plant, bench, woven rug, two-mug tea table), 2-row 10-plushie layout with individual outfits, tap-to-pet hops + hearts + speech bubble, staggered group feeding bounce, suitcase packing prop, peaceful dim nap state, and `All 10` / `Close-Up` view toggle.
+- `src/components/PetsScreen.tsx`: Pairs the live room card with a 3-tab panel switcher (`Wardrobe` · `Room Decor` · `Streak`).
+
 ## V2 Step 2 architecture: Daily Question (Blind Reveal & Journal)
 
 - `supabase/migrations/010_v2_daily_question.sql`: Creates `public.daily_question_answers` (`unique (couple_id, question_date, user_id)`) with explicit `authenticated` + `service_role` grants, strict paired-couple RLS, owner-only `INSERT`/`UPDATE`/`DELETE`, and Realtime publication.

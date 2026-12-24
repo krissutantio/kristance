@@ -4,6 +4,28 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 3: Immersive Plushie Room Setup (1 minute)
+
+No new environment variables or Edge Function redeploys needed!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the V2 Step 3 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/011_v2_plushie_room.sql](../supabase/migrations/011_v2_plushie_room.sql) and click **Run**.
+   *(Adds `room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, and `total_pets` on `pet_state`, with explicit `authenticated` + `service_role` grants.)*
+
+### 3. Test V2 Step 3 on both iPhones
+1. Open the **Pets** tab — see **all 10 kids** hanging out together on the bench and rug with the live time-of-day window!
+2. Tap several kids to watch them **hop, pop floating hearts, and speak their personality quips** (and watch the synced `Cuddles` counter rise).
+3. Tap **Feed All 10** to trigger the staggered group celebration bounce, and toggle **Close-Up / All 10** to inspect individual outfits.
+4. Open **Room Decor** to buy/switch between the 4 cozy room themes and toggle/buy props (*Fairy Lights, Woven Rug, Monstera Plant, Tea Table, Polaroid Shelf, Record Player*) — confirm both phones update live!
+
+---
+
 ## V2 Step 2: Daily Question (Blind Reveal & Journal) Setup (1 minute)
 
 No new environment variables or API keys needed!
