@@ -29,6 +29,18 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## Step 5 architecture: synced plushie crew & rewards
+
+### Database (`supabase/migrations/006_step5_pet.sql`)
+- `public.pet_state`: One row per paired couple (`couple_id`, `featured_plushie` across all 10 plushies, `equipped_outfit`, `unlocked_outfits[]`, `food_count`, `total_fed`, `clip_reward_count`, `last_fed_at`, `last_activity_at`, `last_bonus_date`).
+- Explicit least-privilege `GRANT`s for both `authenticated` and `service_role`, strict paired-couple RLS, and Realtime publication.
+
+### Pure logic & artwork
+- `src/lib/petLogic.ts` — roster of all 10 stuffed animal kids (`Rogers, Ellie, Chubs, Snowy, Miffy, Ella, Charles, Pammy, Lanabelle, Bows`), 12 cozy wardrobe items, gentle mood calculation (never sick/dead; naps after 24h quiet), progressive suitcase packing (`1` at 8–14d, `2` at 3–7d, `3` at 0–2d), clip rewards (`+2` snacks, outfit every 3rd clip, `+4` extra bonus & outfit when both post same day), and OOTD rewards (`+1` snack + outfit unlock).
+- `src/components/PlushieArt.tsx` — custom SVG artwork for every plushie (matched to uploaded photos), sleeping eyes, 11 wearable accessories, and 3-stage `SuitcaseArt`.
+- `src/components/PetsScreen.tsx` — live synced room, 5×2 crew picker, feed animation, and wardrobe.
+- `OotdViewerModal.tsx` & `ClipViewerModal.tsx` place **Save to iPhone** and **Delete** directly below the media frame (above reactions) so they are visible immediately without scrolling.
+
 ## Step 4 architecture: visit countdown, shared list & OOTD (Option B)
 
 ### Database (`supabase/migrations/005_step4_visit_ootd.sql`)

@@ -5,10 +5,10 @@ import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
 import { OotdScreen } from './components/OotdScreen';
 import { PairingScreen } from './components/PairingScreen';
+import { PetsScreen } from './components/PetsScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
-import { TabPlaceholder } from './components/TabPlaceholder';
 import { TodayScreen } from './components/TodayScreen';
 import { VisitScreen } from './components/VisitScreen';
 import { importAesKey } from './lib/crypto';
@@ -361,7 +361,6 @@ export function App() {
   };
 
   const currentTop = topBarMeta[activeTab];
-  const isCenteredTab = activeTab === 'pets';
 
   return (
     <div className="ios-app">
@@ -373,7 +372,7 @@ export function App() {
         {currentTop.pill && <span className="fingerprint-pill">{currentTop.pill}</span>}
       </header>
 
-      <main className={`ios-content ${isCenteredTab ? 'centered' : ''}`}>
+      <main className="ios-content">
         {activeTab === 'today' && (
           <TodayScreen
             profile={profile}
@@ -395,7 +394,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'pets' && <TabPlaceholder tab="pets" />}
+        {activeTab === 'pets' && <PetsScreen couple={couple} />}
 
         {activeTab === 'visit' && (
           <VisitScreen

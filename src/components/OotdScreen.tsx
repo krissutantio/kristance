@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { decryptText } from '../lib/crypto';
+import { awardOotdPosted } from '../lib/petApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
 import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
@@ -66,6 +67,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [viewingPost, setViewingPost] = useState<OotdPostRow | null>(null);
+  const [rewardToast, setRewardToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const decryptCaption = useCallback(
@@ -334,6 +336,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
+      {rewardToast && <div className="notice notice-sage">{rewardToast}</div>}
 
       {mode === 'today' && (
         <>
@@ -489,6 +492,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             void decryptCaption(newPost).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
             });
+            void awardOotdPosted(couple.id)
+              .then(({ message }) => {
+                setRewardToast(message);
+                setTimeout(() => setRewardToast(null), 5000);
+              })
+              .catch(() => {});
           }}
           onClose={() => setPendingFile(null)}
         />

@@ -4,6 +4,31 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 5: Plushie Crew & Rewards Setup (1 minute)
+
+No new environment variables are needed!
+
+### 1. Push Step 5 to GitHub
+```bash
+git push
+```
+
+### 2. Run the Step 5 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/006_step5_pet.sql](../supabase/migrations/006_step5_pet.sql) and click **Run**.
+   *(Creates `pet_state` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and live Realtime sync.)*
+
+### 3. Test Step 5 on both iPhones
+1. Reopen **Kristance** after Cloudflare redeploys (~1 min).
+2. Check **OOTD** & **Today** viewers: **Save to iPhone** and **Delete** now sit right below every photo and video (yours and hers!).
+3. Open the **Pets** tab:
+   - Tap through all 10 kids (**Rogers, Ellie, Chubs, Snowy, Miffy, Ella, Charles, Pammy, Lanabelle, Bows**) — both phones update live!
+   - Tap **Feed Snack** and watch the snack count & `Fed together` counter sync across both phones.
+   - Check the **Wardrobe**, then post a clip or OOTD to earn bonus snacks & unlock new outfits (bonus if both post the same day!).
+   - When your **Next Visit** date is within 14 days, watch the **suitcase** appear beside your plushie crew and progress as the visit gets closer!
+
+---
+
 ## Step 4: Visit Countdown & Outfit of the Day Setup (2 minutes)
 
 No new environment variables are needed!

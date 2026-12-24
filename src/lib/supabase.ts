@@ -127,6 +127,20 @@ export interface OotdReactionRow {
   created_at: string;
 }
 
+export interface PetStateRow {
+  couple_id: string;
+  featured_plushie: string;
+  equipped_outfit: string;
+  unlocked_outfits: string[];
+  food_count: number;
+  total_fed: number;
+  clip_reward_count: number;
+  last_fed_at: string | null;
+  last_activity_at: string;
+  last_bonus_date: string | null;
+  updated_at: string;
+}
+
 export const MEDIA_BUCKET = 'couple-media';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();

@@ -1608,3 +1608,163 @@ details.sub-panel summary {
 .cal-dot.fav {
   background: var(--amber);
 }
+
+/* Step 5 Additions: Cozy Plushie Room, 10-Kid Roster, Wardrobe & Safe Modal Padding */
+
+.sheet-shell .ios-content {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 28px);
+}
+
+.pet-stage-card {
+  gap: 12px;
+}
+
+.pet-room {
+  position: relative;
+  border-radius: 18px;
+  padding: 20px 16px 14px;
+  background: linear-gradient(180deg, #fff5eb 0%, #f5e6da 68%, #ecd7c6 68%, #e5ccb9 100%);
+  border: 1px solid #ead8ca;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  min-height: 184px;
+  overflow: hidden;
+}
+
+.pet-room.napping {
+  background: linear-gradient(180deg, #edf0f5 0%, #e1e5ed 68%, #d7d0ca 68%, #cbc2ba 100%);
+  border-color: #d6d9e0;
+}
+
+.pet-spotlight.alive {
+  animation: plushieBob 3.4s ease-in-out infinite;
+}
+
+.pet-spotlight.asleep {
+  animation: plushieBreathe 4.4s ease-in-out infinite;
+}
+
+.suitcase-wrap {
+  margin-bottom: 4px;
+  animation: plushieBob 4s ease-in-out infinite;
+}
+
+.zzz-float {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #7c8599;
+  animation: zzzFloat 2.8s ease-in-out infinite;
+}
+
+.heart-pop {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 28px;
+  animation: heartRise 0.85s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes plushieBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes plushieBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes zzzFloat {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50% { transform: translateY(-7px); opacity: 0.95; }
+}
+
+@keyframes heartRise {
+  0% { transform: translate(-50%, 10px) scale(0.7); opacity: 0; }
+  35% { transform: translate(-50%, -6px) scale(1.2); opacity: 1; }
+  100% { transform: translate(-50%, -26px) scale(1); opacity: 0; }
+}
+
+.pet-stats-row {
+  display: flex;
+  justify-content: space-around;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.plushie-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.plushie-tile {
+  appearance: none;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.plushie-tile.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.plushie-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wardrobe-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 10px;
+  min-height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.wardrobe-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.wardrobe-chip.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

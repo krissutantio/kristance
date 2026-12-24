@@ -347,6 +347,36 @@ export function ClipViewerModal({
             {videoUrl && <video src={videoUrl} controls playsInline autoPlay />}
           </div>
 
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!videoBlob}
+              onClick={() => void handleSave()}
+            >
+              Save to iPhone
+            </button>
+            {!confirmDelete ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ color: 'var(--danger)' }}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deleting}
+                onClick={() => void handleDeleteClip()}
+              >
+                {deleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            )}
+          </div>
+
           {captionText && (
             <div className="card" style={{ padding: '12px 14px' }}>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4 }}>{captionText}</p>
@@ -451,36 +481,6 @@ export function ClipViewerModal({
               </div>
             )}
           </section>
-
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!videoBlob}
-              onClick={() => void handleSave()}
-            >
-              Save to iPhone
-            </button>
-            {!confirmDelete ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ color: 'var(--danger)' }}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={deleting}
-                onClick={() => void handleDeleteClip()}
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            )}
-          </div>
         </div>
       </div>
     </div>

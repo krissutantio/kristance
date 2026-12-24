@@ -6,8 +6,8 @@
 | 1 | Sign-in, long-distance pairing & end-to-end encryption | Confirmed on both iPhones |
 | 2 | Recording, uploading & viewing encrypted clips | Confirmed upload/persistence/cache on iPhone (awaiting partner check) |
 | 3 | Hourly prompts, waking hours & time zones | Confirmed on iPhone (real APNs push + non-selectable tiles verified) |
-| 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Built — awaiting SQL run & iPhone confirmation |
-| 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Pending |
+| 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Confirmed OOTD/Calendar/Favorites on iPhone (Save button moved up) |
+| 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Built — awaiting SQL run & iPhone confirmation |
 | 6 | Daily vlog playback, polish & upkeep/restore guide | Pending |
 
 ## Locked decisions
@@ -24,6 +24,17 @@
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
+
+### 2026-12-24 — Step 5 built + Save to iPhone placement fix
+- Moved **Save to iPhone** and **Delete** directly beneath the photo/video in `OotdViewerModal.tsx` and `ClipViewerModal.tsx`, and added safe-area bottom padding inside modal sheets so actions are always visible without scrolling.
+- Added `supabase/migrations/006_step5_pet.sql` (`pet_state` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime publication).
+- Built `src/lib/petLogic.ts`, `src/lib/petApi.ts`, custom SVG artwork for all 10 stuffed animal kids + 11 outfits + 3-stage suitcase in `src/components/PlushieArt.tsx`, and `src/components/PetsScreen.tsx`.
+- Hooked best-effort reward triggers + toast messages into `TodayScreen.tsx` and `OotdScreen.tsx` (both-posted daily bonus included).
+- Added `scripts/test-pet.mjs` (`npm test` now covers all 5 test suites).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-24 — Step 4 OOTD confirmed on iPhone
+- Verified OOTD upload, side-by-side view, Calendar, and Favorites working on iPhone.
 
 ### 2026-12-24 — Step 4 built
 - Added `supabase/migrations/005_step4_visit_ootd.sql` (`next_visit_*` on `couples` + `set_next_visit()` RPC, `visit_todos`, `ootd_posts`, `ootd_reactions`, explicit `authenticated` + `service_role` grants, strict paired-couple RLS, and Realtime publication).

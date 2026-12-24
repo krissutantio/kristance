@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
+import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
 import {
@@ -47,6 +48,7 @@ export function TodayScreen({
 
   const [recordHour, setRecordHour] = useState<number | null>(null);
   const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
+  const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   // Refresh current hour every minute while app stays open
   useEffect(() => {
@@ -434,6 +436,7 @@ export function TodayScreen({
       </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
+      {rewardToast && <div className="notice notice-sage">{rewardToast}</div>}
 
       {promptsPaused && (
         <div className="pause-banner">
@@ -485,6 +488,12 @@ export function TodayScreen({
             void decryptCaption(newClip).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
             });
+            void awardClipPosted(couple.id, todayDate)
+              .then(({ message }) => {
+                setRewardToast(message);
+                setTimeout(() => setRewardToast(null), 5000);
+              })
+              .catch(() => {});
           }}
           onClose={() => setRecordHour(null)}
         />

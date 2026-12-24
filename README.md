@@ -2,7 +2,7 @@
 
 A free, private, Home-Screen iPhone web app (PWA) made for two people in a long-distance relationship.
 
-> **Current status:** Steps 0–3 confirmed on iPhone (including real Apple APNs push!). **Step 4 (Visit countdown, shared checklist & Outfit of the Day — Option B)** is built and ready for SQL migration and testing.
+> **Current status:** Steps 0–4 confirmed on iPhone! **Step 5 (Synced plushie crew of all 10 stuffed animal kids, rewards & suitcase packing)** is built and ready for SQL migration and testing.
 
 ## Version 1 features
 
@@ -48,7 +48,7 @@ npm install         # install dependencies
 npm run dev         # local dev server
 npm run build       # typecheck + production build into dist/
 npm run preview     # preview production build locally
-npm test            # run all automated tests (crypto, timeline, schedule, visit/OOTD)
+npm test            # run all automated tests (crypto, timeline, schedule, visit/OOTD, pet)
 npm run test:crypto # run automated E2EE, recovery code & pairing tests
 npm run icons       # regenerate Home Screen PNG icons
 npm run push:vapid  # generate local VAPID keys for optional APNs test

@@ -180,6 +180,36 @@ export function OotdViewerModal({
             {photoUrl && <img src={photoUrl} alt={`${posterName} outfit`} />}
           </div>
 
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!photoBlob}
+              onClick={() => void handleSave()}
+            >
+              Save to iPhone
+            </button>
+            {!confirmDelete ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ color: 'var(--danger)' }}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deleting}
+                onClick={() => void handleDelete()}
+              >
+                {deleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             className={`btn btn-full ${post.is_favorite ? 'fav-active-btn' : 'btn-secondary'}`}
@@ -293,36 +323,6 @@ export function OotdViewerModal({
               </div>
             )}
           </section>
-
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!photoBlob}
-              onClick={() => void handleSave()}
-            >
-              Save to iPhone
-            </button>
-            {!confirmDelete ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ color: 'var(--danger)' }}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={deleting}
-                onClick={() => void handleDelete()}
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            )}
-          </div>
         </div>
       </div>
     </div>
