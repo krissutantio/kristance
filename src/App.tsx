@@ -32,6 +32,7 @@ export function App() {
   const [storedKey, setStoredKey] = useState<StoredCoupleKey | null>(null);
   const [aesKey, setAesKey] = useState<CryptoKey | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const [incomingPairCode, setIncomingPairCode] = useState<string | null>(() => readIncomingPairHash());
   const [showHardwareCheck, setShowHardwareCheck] = useState(false);
@@ -63,29 +64,39 @@ export function App() {
     }
   }, []);
 
-  const loadAccountState = useCallback(async (userId: string) => {
+  const loadAccountState = useCallback(async (activeSession: Session) => {
     if (!supabase) return;
+    const userId = activeSession.user.id;
     setDataLoading(true);
+    setAccountError(null);
     try {
-      let { data: profData } = await supabase
+      let { data: profData, error: selectErr } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .maybeSingle();
+      if (selectErr) throw selectErr;
 
-      // Ensure profile exists even if sign-up upsert was interrupted
+      // Single source of truth for creating the profile row after sign-up
       if (!profData) {
-        const userMeta = (await supabase.auth.getUser()).data.user?.user_metadata;
+        const userMeta = activeSession.user.user_metadata;
         const fallbackName =
           typeof userMeta?.display_name === 'string' && userMeta.display_name.trim()
             ? userMeta.display_name.trim()
             : 'Partner';
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        const { data: created } = await supabase
+        const fallbackTz =
+          typeof userMeta?.timezone === 'string' && userMeta.timezone.trim()
+            ? userMeta.timezone.trim()
+            : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const { data: created, error: upsertErr } = await supabase
           .from('profiles')
-          .upsert({ id: userId, display_name: fallbackName, timezone: tz })
+          .upsert(
+            { id: userId, display_name: fallbackName, timezone: fallbackTz },
+            { onConflict: 'id' },
+          )
           .select()
           .single();
+        if (upsertErr) throw upsertErr;
         profData = created;
       }
 
@@ -100,11 +111,12 @@ export function App() {
         return;
       }
 
-      const { data: coupleData } = await supabase
+      const { data: coupleData, error: coupleErr } = await supabase
         .from('couples')
         .select('*')
         .eq('id', myProfile.couple_id)
         .maybeSingle();
+      if (coupleErr) throw coupleErr;
 
       const myCouple = coupleData as Couple | null;
       setCouple(myCouple);
@@ -143,6 +155,8 @@ export function App() {
         setStoredKey(null);
         setAesKey(null);
       }
+    } catch (err) {
+      setAccountError(err instanceof Error ? err.message : 'Could not load your profile.');
     } finally {
       setDataLoading(false);
     }
@@ -150,17 +164,18 @@ export function App() {
 
   useEffect(() => {
     if (session?.user?.id) {
-      void loadAccountState(session.user.id);
+      void loadAccountState(session);
     } else {
       setProfile(null);
       setPartner(null);
       setCouple(null);
       setStoredKey(null);
       setAesKey(null);
+      setAccountError(null);
       setShowRecoverySettings(false);
       setActiveTab('today');
     }
-  }, [session?.user?.id, loadAccountState]);
+  }, [session, loadAccountState]);
 
   const handleSignOut = async (clearLocalKey = false) => {
     if (clearLocalKey) {
@@ -207,12 +222,58 @@ export function App() {
   }
 
   if (!profile) {
+    if (dataLoading && !accountError) {
+      return (
+        <div className="ios-app">
+          <main className="ios-content centered">
+            <div className="loading-screen">
+              <span>Loading your profile...</span>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    const errorText = accountError ?? 'Your profile could not be loaded right now.';
+    const looksLikeMissingMigration = /profiles|schema cache|does not exist/i.test(errorText);
+
     return (
       <div className="ios-app">
-        <main className="ios-content centered">
-          <div className="loading-screen">
-            <span>Loading your profile...</span>
+        <header className="ios-topbar">
+          <div>
+            <h1 className="ios-topbar-title">Kristance</h1>
+            <p className="ios-topbar-sub">Account setup check</p>
           </div>
+          <button type="button" className="icon-btn" onClick={() => void handleSignOut(false)}>
+            Sign Out
+          </button>
+        </header>
+        <main className="ios-content centered">
+          <section className="card">
+            <h2 className="card-title">Couldn&apos;t load your profile</h2>
+            <div className="notice notice-danger">{errorText}</div>
+            {looksLikeMissingMigration && (
+              <p className="helper-text">
+                Make sure you ran <code>supabase/migrations/001_step1_auth_pairing.sql</code> in Supabase SQL Editor.
+              </p>
+            )}
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void loadAccountState(session)}
+              >
+                Try Again
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void handleSignOut(false)}
+              >
+                Sign Out
+              </button>
+            </div>
+          </section>
         </main>
       </div>
     );
@@ -225,7 +286,7 @@ export function App() {
         couple={couple}
         incomingPairCode={incomingPairCode}
         onClearIncomingPairCode={clearIncomingPairCode}
-        onPaired={() => void loadAccountState(session.user.id)}
+        onPaired={() => void loadAccountState(session)}
         onSignOut={() => void handleSignOut(false)}
       />
     );
@@ -244,7 +305,7 @@ export function App() {
           onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
           onUnpaired={() => {
             setShowRecoverySettings(false);
-            void loadAccountState(session.user.id);
+            void loadAccountState(session);
           }}
           onAccountDeleted={() => {
             setShowRecoverySettings(false);
@@ -258,7 +319,7 @@ export function App() {
       <RecoveryRestoreScreen
         profile={profile}
         couple={couple}
-        onRestored={() => void loadAccountState(session.user.id)}
+        onRestored={() => void loadAccountState(session)}
         onOpenSettings={() => setShowRecoverySettings(true)}
         onSignOut={() => void handleSignOut(false)}
       />
@@ -298,7 +359,7 @@ export function App() {
             couple={couple}
             storedKey={storedKey}
             aesKey={aesKey}
-            onRecoverySaved={() => void loadAccountState(session.user.id)}
+            onRecoverySaved={() => void loadAccountState(session)}
           />
         )}
 
@@ -316,7 +377,7 @@ export function App() {
             onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
             onUnpaired={() => {
               setActiveTab('today');
-              void loadAccountState(session.user.id);
+              void loadAccountState(session);
             }}
             onAccountDeleted={() => {
               setActiveTab('today');

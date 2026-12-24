@@ -99,11 +99,12 @@ export function AuthScreen({
         if (signInErr) throw signInErr;
         onAuthenticated();
       } else {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
           options: {
-            data: { display_name: trimmedName },
+            data: { display_name: trimmedName, timezone: tz },
           },
         });
         if (signUpErr) throw signUpErr;
@@ -114,14 +115,6 @@ export function AuthScreen({
           );
           return;
         }
-
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        const { error: profileErr } = await supabase.from('profiles').upsert({
-          id: data.user!.id,
-          display_name: trimmedName,
-          timezone: tz,
-        });
-        if (profileErr) throw profileErr;
 
         onAuthenticated();
       }
