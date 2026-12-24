@@ -7,7 +7,22 @@ import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { notifyPartnerActivity } from '../lib/pushApi';
-import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
+import {
+  decodeCheckinPayload,
+  isCheckinFresh,
+  isStatusFresh,
+  type CheckinKind,
+} from '../lib/pulse';
+import { fetchRecentCheckins } from '../lib/pulseApi';
+import {
+  formatError,
+  supabase,
+  type ClipReactionRow,
+  type ClipRow,
+  type Couple,
+  type PartnerCheckinRow,
+  type Profile,
+} from '../lib/supabase';
 import {
   buildDayHours,
   formatDateHeader,
@@ -20,7 +35,9 @@ import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
+import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
+import { PulseSheetModal } from './PulseSheetModal';
 
 interface TodayScreenProps {
   profile: Profile;
@@ -57,7 +74,17 @@ export function TodayScreen({
   const [recordHour, setRecordHour] = useState<number | null>(null);
   const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
   const [playingDay, setPlayingDay] = useState(false);
+  const [pulseOpen, setPulseOpen] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
+
+  const [myStatus, setMyStatus] = useState<string | null>(null);
+  const [partnerStatus, setPartnerStatus] = useState<string | null>(null);
+  const [freshPartnerCheckin, setFreshPartnerCheckin] = useState<{
+    kind: CheckinKind;
+    note?: string;
+    createdAt: string;
+  } | null>(null);
+
   const hydratedDateRef = useRef<string | null>(null);
   const partnerIds = useMemo(
     () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
@@ -85,6 +112,109 @@ export function TodayScreen({
       active = false;
     };
   }, [storedKey.keyBytes, storedKey.recoverySaved]);
+
+  // Decrypt my & partner cozy status (auto-fades after 12h)
+  useEffect(() => {
+    let active = true;
+    if (profile.status_ciphertext && profile.status_iv && isStatusFresh(profile.status_updated_at)) {
+      decryptText(aesKey, { ciphertext: profile.status_ciphertext, iv: profile.status_iv })
+        .then((text) => {
+          if (active) setMyStatus(text);
+        })
+        .catch(() => {
+          if (active) setMyStatus(null);
+        });
+    } else {
+      setMyStatus(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [profile.status_ciphertext, profile.status_iv, profile.status_updated_at, aesKey]);
+
+  useEffect(() => {
+    let active = true;
+    if (partner?.status_ciphertext && partner.status_iv && isStatusFresh(partner.status_updated_at)) {
+      decryptText(aesKey, { ciphertext: partner.status_ciphertext, iv: partner.status_iv })
+        .then((text) => {
+          if (active) setPartnerStatus(text);
+        })
+        .catch(() => {
+          if (active) setPartnerStatus(null);
+        });
+    } else {
+      setPartnerStatus(null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [partner?.status_ciphertext, partner?.status_iv, partner?.status_updated_at, aesKey]);
+
+  // Load, cache & live-sync gentle check-ins from partner
+  useEffect(() => {
+    if (!supabase || !partner) return;
+    let active = true;
+    const cacheKey = `checkins:${couple.id}`;
+
+    const applyCheckinRows = async (rows: PartnerCheckinRow[]) => {
+      const latestIncoming = rows.find((r) => r.sender_id === partner.id && isCheckinFresh(r.created_at));
+      if (!latestIncoming) {
+        if (active) setFreshPartnerCheckin(null);
+        return;
+      }
+      try {
+        const raw = await decryptText(aesKey, {
+          ciphertext: latestIncoming.payload_ciphertext,
+          iv: latestIncoming.payload_iv,
+        });
+        const decoded = decodeCheckinPayload(raw);
+        if (active) {
+          setFreshPartnerCheckin({
+            kind: decoded.kind,
+            note: decoded.note,
+            createdAt: latestIncoming.created_at,
+          });
+        }
+      } catch {
+        if (active) setFreshPartnerCheckin(null);
+      }
+    };
+
+    const cached = readOfflineCache<PartnerCheckinRow[]>(cacheKey);
+    if (cached) void applyCheckinRows(cached);
+
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      void fetchRecentCheckins(couple.id)
+        .then((rows) => {
+          if (!active) return;
+          writeOfflineCache(cacheKey, rows);
+          void applyCheckinRows(rows);
+        })
+        .catch(() => {});
+    }
+
+    const channel = supabase
+      .channel(`checkins-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'partner_checkins', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const incoming = payload.new as PartnerCheckinRow;
+          const prev = readOfflineCache<PartnerCheckinRow[]>(cacheKey) ?? [];
+          const next = [incoming, ...prev.filter((r) => r.id !== incoming.id)].slice(0, 10);
+          writeOfflineCache(cacheKey, next);
+          if (incoming.sender_id === partner.id) {
+            void applyCheckinRows(next);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, partner, aesKey]);
 
   const decryptCaption = useCallback(
     async (clip: ClipRow): Promise<string | null> => {
@@ -466,6 +596,17 @@ export function TodayScreen({
         </section>
       )}
 
+      {partner && (
+        <PartnerPulseStrip
+          myProfile={profile}
+          partner={partner}
+          partnerStatus={partnerStatus}
+          myStatus={myStatus}
+          freshPartnerCheckin={freshPartnerCheckin}
+          onOpen={() => setPulseOpen(true)}
+        />
+      )}
+
       <div className="date-strip">
         <div className="date-nav">
           <button
@@ -636,6 +777,26 @@ export function TodayScreen({
           partnerProfile={partner}
           aesKey={aesKey}
           onClose={() => setPlayingDay(false)}
+        />
+      )}
+
+      {pulseOpen && partner && (
+        <PulseSheetModal
+          myProfile={profile}
+          partner={partner}
+          coupleId={couple.id}
+          aesKey={aesKey}
+          myStatus={myStatus}
+          partnerStatus={partnerStatus}
+          freshPartnerCheckin={freshPartnerCheckin}
+          onStatusUpdated={() => {
+            onProfileUpdated();
+          }}
+          onCheckinSent={(row) => {
+            const prev = readOfflineCache<PartnerCheckinRow[]>(`checkins:${couple.id}`) ?? [];
+            writeOfflineCache(`checkins:${couple.id}`, [row, ...prev].slice(0, 10));
+          }}
+          onClose={() => setPulseOpen(false)}
         />
       )}
     </>

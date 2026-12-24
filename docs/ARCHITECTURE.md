@@ -29,6 +29,15 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Step 1 architecture: Partner Pulse & Gentle Check-Ins
+
+- `supabase/migrations/009_v2_pulse_checkins.sql`: Extends `public.profiles` with coarse manual-city weather (`weather_city`, `weather_lat`, `weather_lon`, `temp_unit` defaulting to `'F'`), encrypted cozy status (`status_ciphertext`, `status_iv`, `status_updated_at`), and `last_checkin_push_at`. Creates `public.partner_checkins` (encrypted payload JSON, explicit `authenticated` + `service_role` grants, paired-couple RLS, Realtime publication).
+- `src/lib/weather.ts`: Free, zero-key, zero-GPS **Open-Meteo** geocoding + current weather client with 30-minute fresh / 3-hour offline stale caching via `offlineCache`.
+- `src/lib/pulse.ts` & `src/lib/pulseApi.ts`: Pure helpers (temperature formatting defaulting to **°F**, WMO day/night mapping, 12h status expiry, 4h check-in highlight, 30m push cooldown, partner local clock & quiet hours) and encrypted Supabase API calls.
+- `supabase/functions/kristance-scheduler/index.ts`: Added `'check_in'` to `notify_partner` (generic text only, server-side 30-minute cooldown using `last_checkin_push_at`, respects pause/waking hours) and 30-day pruning for `partner_checkins`.
+- UI: `PartnerPulseStrip.tsx` (compact strip atop **Today**), `PulseSheetModal.tsx` (swipe-down `<IosSheet>` with one-tap reply, 5 check-in pills, and cozy status editor), and `WeatherCityCard.tsx` (manual city picker + `°F / °C` toggle in **You**).
+- `App.tsx`: Subscribes to Realtime `UPDATE` events on `public.profiles` (`couple_id=eq.${couple.id}`) so status/city changes sync live on both phones.
+
 ## Step 6 architecture: daily vlog playback, polish & upkeep
 
 - `src/components/Portal.tsx` — mounts all full-screen modals (`DailyVlogPlayerModal`, `ClipViewerModal`, `ClipRecorderModal`, `OotdViewerModal`, `OotdComposerModal`, `QrScannerModal`) and `.floating-toast` banners directly into `document.body` so they escape `.ios-content`'s iOS WebKit scroll stacking context and sit cleanly above `.ios-topbar` & `.ios-tabbar`.

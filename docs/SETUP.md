@@ -4,6 +4,34 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 1: Partner Pulse & Gentle Check-Ins Setup (2 minutes)
+
+No new environment variables, no API keys, and **zero GPS/location tracking**! Default temperature unit is **Fahrenheit (°F)** (switchable to °C anytime in **You → Weather & City**).
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the V2 Step 1 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/009_v2_pulse_checkins.sql](../supabase/migrations/009_v2_pulse_checkins.sql) and click **Run**.
+   *(Adds coarse city/weather preference & encrypted status fields on `profiles`, creates `partner_checkins` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.)*
+
+### 3. Redeploy `kristance-scheduler` Edge Function
+1. Open **Supabase → Edge Functions → `kristance-scheduler` → Code**.
+2. Paste the updated [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts) and click **Deploy**.
+   *(Adds the `check_in` event to `notify_partner` with a 30-minute calm cooldown, generic wording only, and 30-day pruning for old check-ins.)*
+
+### 4. Test V2 Step 1 on both iPhones
+1. Go to **You → Weather & City** on each phone and pick your city (no GPS permission prompt!).
+2. On **Today**, check the **Partner Pulse** strip at the top showing your partner's live local time, weather in **°F** (or **Quiet hours** with a moon icon during sleep hours).
+3. Tap the strip to open **Pulse & Check-In**:
+   - Set a **Cozy Status** (preset or custom note) and verify it appears live on the other phone.
+   - Tap a gentle check-in (like **I miss you** or **Rough day — send hugs**) — confirm it arrives live with a one-tap reply button and sends a generic lock-screen notification (*"Tiff sent a gentle check-in"*, never revealing exact wording).
+
+---
+
 ## Partner Activity Push Notifications (Clips, OOTDs & Reactions — 1 minute)
 
 No new SQL migrations or environment variables are required!

@@ -174,4 +174,9 @@ test('buildPartnerActivityPayload generates generic content-free payloads for al
     body: 'kris reacted to an outfit',
     tag: 'kristance-partner-reaction',
   });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'check_in'), {
+    title: 'Kristance',
+    body: 'Tiff sent a gentle check-in',
+    tag: 'kristance-partner-checkin',
+  });
 });

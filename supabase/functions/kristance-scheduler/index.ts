@@ -241,6 +241,13 @@ async function cleanupExpiredMedia(
     if (!delErr) deletedOotds = ootdIds.length;
   }
 
+  // 3. Prune gentle check-ins older than 30 days
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await adminClient
+    .from('partner_checkins')
+    .delete()
+    .lte('created_at', thirtyDaysAgoIso);
+
   return { deletedClips, deletedOotds, deletedObjects };
 }
 
@@ -345,7 +352,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Invalid or expired session.' }, 401);
     }
 
-    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction']);
+    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction', 'check_in']);
     if (!validEvents.has(eventName)) {
       return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
     }
@@ -379,7 +386,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: partnerProfile, error: partnerErr } = await adminClient
       .from('profiles')
-      .select('id, timezone, wake_hour, sleep_hour, prompts_paused, prompts_paused_until')
+      .select('id, timezone, wake_hour, sleep_hour, prompts_paused, prompts_paused_until, last_checkin_push_at')
       .eq('id', partnerId)
       .maybeSingle();
 
@@ -403,6 +410,14 @@ Deno.serve(async (req: Request) => {
     const wakingHours = getActiveWakingHours(partnerProfile.wake_hour, partnerProfile.sleep_hour);
     if (!wakingHours.includes(localHour)) {
       return jsonResponse({ ok: true, skipped: 'quiet_hours', sent: 0 });
+    }
+
+    // Enforce 30-minute soft cooldown on gentle check-in pushes so lock screens stay calm
+    if (eventName === 'check_in' && partnerProfile.last_checkin_push_at) {
+      const lastPushMs = new Date(partnerProfile.last_checkin_push_at).getTime();
+      if (!Number.isNaN(lastPushMs) && nowMs - lastPushMs < 30 * 60 * 1000) {
+        return jsonResponse({ ok: true, skipped: 'cooldown', sent: 0 });
+      }
     }
 
     const { data: partnerSubs, error: subErr } = await adminClient
@@ -430,9 +445,17 @@ Deno.serve(async (req: Request) => {
           ? { title: 'Kristance', body: `${senderName} posted today's outfit`, tag: 'kristance-partner-ootd' }
           : eventName === 'clip_reaction'
             ? { title: 'Kristance', body: `${senderName} reacted to a clip`, tag: 'kristance-partner-reaction' }
-            : { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' };
+            : eventName === 'ootd_reaction'
+              ? { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' }
+              : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
 
     const stats = await sendToSubscriptions(adminClient, partnerSubs as PushSubRow[], payload);
+    if (eventName === 'check_in' && stats.sent > 0) {
+      await adminClient
+        .from('profiles')
+        .update({ last_checkin_push_at: now.toISOString() })
+        .eq('id', partnerId);
+    }
     return jsonResponse({ ok: true, ...stats });
   }
 

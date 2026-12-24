@@ -8,6 +8,7 @@ import { formatError, supabase, type Couple, type Profile } from '../lib/supabas
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 import { ModalHeader } from './ModalHeader';
 import { PromptSettingsCard } from './PromptSettingsCard';
+import { WeatherCityCard } from './WeatherCityCard';
 
 interface SettingsScreenProps {
   profile: Profile;
@@ -157,7 +158,10 @@ export function SettingsScreen({
       </section>
 
       {couple?.status === 'paired' && onProfileUpdated && (
-        <PromptSettingsCard profile={profile} onUpdated={onProfileUpdated} />
+        <>
+          <WeatherCityCard profile={profile} onUpdated={onProfileUpdated} />
+          <PromptSettingsCard profile={profile} onUpdated={onProfileUpdated} />
+        </>
       )}
 
       {storedKey && recoveryCode && (

@@ -26,6 +26,23 @@ export interface Profile {
   prompts_paused?: boolean;
   prompts_paused_until?: string | null;
   last_prompted_slot?: string | null;
+  weather_city?: string | null;
+  weather_lat?: number | null;
+  weather_lon?: number | null;
+  temp_unit?: 'F' | 'C';
+  status_ciphertext?: string | null;
+  status_iv?: string | null;
+  status_updated_at?: string | null;
+  last_checkin_push_at?: string | null;
+  created_at: string;
+}
+
+export interface PartnerCheckinRow {
+  id: string;
+  couple_id: string;
+  sender_id: string;
+  payload_ciphertext: string;
+  payload_iv: string;
   created_at: string;
 }
 

@@ -157,7 +157,12 @@ export function computeTomorrowWakeIso(wakeHour: number, now: Date = new Date())
   return next.toISOString();
 }
 
-export type PartnerNotifyEvent = 'new_clip' | 'new_ootd' | 'clip_reaction' | 'ootd_reaction';
+export type PartnerNotifyEvent =
+  | 'new_clip'
+  | 'new_ootd'
+  | 'clip_reaction'
+  | 'ootd_reaction'
+  | 'check_in';
 
 export function shouldNotifyPartnerActivity(params: {
   promptsPaused: boolean;
@@ -220,6 +225,12 @@ export function buildPartnerActivityPayload(
         title: 'Kristance',
         body: `${cleanName} reacted to an outfit`,
         tag: 'kristance-partner-reaction',
+      };
+    case 'check_in':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} sent a gentle check-in`,
+        tag: 'kristance-partner-checkin',
       };
   }
 }

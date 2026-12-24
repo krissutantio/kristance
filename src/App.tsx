@@ -207,7 +207,7 @@ export function App() {
     }
   }, [session, loadAccountState]);
 
-  // Live sync for couple updates (e.g. partner setting or changing the next visit date)
+  // Live sync for couple & profile updates (visit date, cozy status, weather city)
   useEffect(() => {
     if (!supabase || !couple?.id || couple.status !== 'paired') return;
     const channel = supabase
@@ -217,6 +217,15 @@ export function App() {
         { event: 'UPDATE', schema: 'public', table: 'couples', filter: `id=eq.${couple.id}` },
         (payload) => {
           setCouple(payload.new as Couple);
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const updated = payload.new as Profile;
+          setProfile((curr) => (curr && curr.id === updated.id ? updated : curr));
+          setPartner((curr) => (curr && curr.id === updated.id ? updated : curr));
         },
       )
       .subscribe();

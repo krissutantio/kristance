@@ -37,6 +37,13 @@
 
 ## Changelog
 
+### 2026-12-24 — V2 Step 1: Partner Pulse & Gentle Check-Ins (default °F)
+- Added `supabase/migrations/009_v2_pulse_checkins.sql` (coarse manual-city weather fields defaulting to **°F**, encrypted status fields on `profiles`, `last_checkin_push_at`, and `partner_checkins` with explicit `authenticated` + `service_role` grants, RLS, and Realtime sync).
+- Built `src/lib/pulse.ts` (+ `scripts/test-pulse.mjs`), `src/lib/weather.ts` (free Open-Meteo geocoding + weather with zero GPS and 30m/3h caching), and `src/lib/pulseApi.ts`.
+- Extended `kristance-scheduler/index.ts` and `src/lib/promptSchedule.ts` with `'check_in'` pushes (generic wording only, 30-min server-side cooldown, respects quiet hours/pause, 30-day pruning of old check-ins).
+- Built `PartnerPulseStrip.tsx`, `PulseSheetModal.tsx`, and `WeatherCityCard.tsx` (`°F`/`°C` toggle, default `°F`), wired into `TodayScreen.tsx`, `SettingsScreen.tsx`, and Realtime `profiles` sync in `App.tsx`.
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
 ### 2026-12-24 — Day Vlog fast preloading & auto-exit
 - Added a 16-item in-memory decrypted blob LRU cache (`loadDecryptedMediaBlob` + `clearMemoryMediaCache`) and parallel cache warming (`concurrency = 3`) in `src/lib/clipsApi.ts`.
 - Wired `warmMediaCache()` for every selected date on `TodayScreen.tsx` (including cached hydration) so clips start warm before tapping **Play Day Vlog**.
