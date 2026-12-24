@@ -89,7 +89,14 @@ export async function enablePromptsOnThisDevice(userId: string): Promise<string>
     throw new Error('Service worker is unavailable in this view.');
   }
 
-  const subJson = await subscribeToRemotePush(reg, vapidPublicKey);
+  const previousSub = await reg.pushManager.getSubscription().catch(() => null);
+  const previousEndpoint = previousSub?.endpoint ?? null;
+
+  const subJson = await subscribeToRemotePush(reg, vapidPublicKey, true);
+  if (previousEndpoint && previousEndpoint !== subJson.endpoint) {
+    await removePushSubscriptionFromServer(userId, previousEndpoint).catch(() => {});
+  }
+
   await savePushSubscriptionToServer(userId, subJson);
   return subJson.endpoint ?? '';
 }
@@ -100,13 +107,41 @@ export interface TestPushResult {
   pruned: number;
 }
 
-export async function sendRealTestPush(): Promise<TestPushResult> {
+export async function sendRealTestPush(userId?: string): Promise<TestPushResult> {
   if (!supabase) throw new Error('Supabase is not configured.');
+
+  if (userId) {
+    await syncCurrentPushSubscription(userId);
+  }
+
   const { data, error } = await supabase.functions.invoke('kristance-scheduler', {
     body: { action: 'test_me' },
   });
 
   if (error) {
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx && typeof ctx === 'object' && 'text' in ctx && typeof (ctx as Response).text === 'function') {
+      const res = ctx as Response;
+      try {
+        const raw = await res.clone().text();
+        let parsedMsg = raw.trim();
+        try {
+          const json = JSON.parse(raw) as { error?: unknown; message?: unknown };
+          if (typeof json.error === 'string' && json.error.trim()) {
+            parsedMsg = json.error.trim();
+          } else if (typeof json.message === 'string' && json.message.trim()) {
+            parsedMsg = json.message.trim();
+          }
+        } catch {
+          // Keep raw response body if not JSON
+        }
+        throw new Error(`HTTP ${res.status}: ${parsedMsg || error.message}`);
+      } catch (inner) {
+        if (inner instanceof Error && inner.message.startsWith('HTTP ')) {
+          throw inner;
+        }
+      }
+    }
     throw error;
   }
 

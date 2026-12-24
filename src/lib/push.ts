@@ -65,23 +65,47 @@ export async function sendLocalNotification(
   });
 }
 
+function byteArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.byteLength; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export async function subscribeToRemotePush(
   reg: ServiceWorkerRegistration,
   vapidPublicKey: string,
+  forceResubscribe = false,
 ): Promise<PushSubscriptionJSON> {
-  const existing = await reg.pushManager.getSubscription();
-  if (existing) {
-    return existing.toJSON();
-  }
-
   const cleanedKey = vapidPublicKey.trim();
   if (!cleanedKey) {
     throw new Error('Please paste a public VAPID key first.');
   }
 
+  const expectedKeyBytes = urlBase64ToUint8Array(cleanedKey);
+  const existing = await reg.pushManager.getSubscription();
+
+  if (existing) {
+    const currentKeyBuf = existing.options?.applicationServerKey;
+    const keysMatch = currentKeyBuf
+      ? byteArraysEqual(new Uint8Array(currentKeyBuf), expectedKeyBytes)
+      : false;
+
+    if (!forceResubscribe && keysMatch) {
+      return existing.toJSON();
+    }
+
+    try {
+      await existing.unsubscribe();
+    } catch {
+      // Proceed to subscribe cleanly even if old unsubscribe fails
+    }
+  }
+
   const subscription = await reg.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(cleanedKey),
+    applicationServerKey: expectedKeyBytes,
   });
   return subscription.toJSON();
 }

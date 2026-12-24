@@ -112,7 +112,7 @@ export function PromptSettingsCard({ profile, onUpdated }: PromptSettingsCardPro
     setMessage(null);
     setBusyTest(true);
     try {
-      const stats = await sendRealTestPush();
+      const stats = await sendRealTestPush(profile.id);
       if (stats.sent > 0) {
         setMessage('Test push sent through Apple! Check your banner or lock screen.');
       } else {

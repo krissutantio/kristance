@@ -25,6 +25,11 @@
 
 ## Changelog
 
+### 2026-12-24 — Step 3 fixes: iOS text selection, Edge Function error unwrap & clean push refresh
+- Moved `-webkit-user-select: none` / `-webkit-touch-callout: none` onto `*, *::before, *::after` (with opt-in for inputs, selects, textareas, `.mono-box`, and `.selectable`) so iOS Safari cannot highlight `"busy or asleep"` or tiles.
+- Updated `subscribeToRemotePush()` in `src/lib/push.ts` to unsubscribe and recreate the subscription when forced or when `applicationServerKey` differs from `VITE_VAPID_PUBLIC_KEY`.
+- Updated `sendRealTestPush()` in `src/lib/pushApi.ts` to sync the current subscription first and unwrap real `HTTP status: message` details from Supabase `FunctionsHttpError.context`.
+
 ### 2026-12-24 — Polish: Disable accidental text selection on tiles & chrome
 - Disabled `user-select` and iOS touch callouts globally in `src/styles/app.css` while keeping inputs, textareas, selects, and copyable `.mono-box` codes selectable.
 
