@@ -19,6 +19,15 @@ Tested on **iPhone (iOS 26.6.1)**, standalone Home Screen PWA:
 - **Push:** Permission granted & local notification confirmed.
 - **Saving video note:** iOS Safari/PWAs cannot write directly to the Photos Camera Roll without the iOS Share Sheet (Apple restriction for web apps). Users tap Share Sheet → **Save Video** (and can pin it via *Edit Actions*).
 
+## Native iPhone app shell (permanent UI standard)
+
+Kristance is designed to feel like an iPhone app rather than a scrolling webpage:
+- Viewport locked to `100dvh` (`overflow: hidden`, `overscroll-behavior: none`, `position: fixed; inset: 0`) so the outer shell never rubber-bands.
+- Fixed frosted-glass **top bar** (respects `env(safe-area-inset-top)`).
+- Fixed Instagram-style **5-tab bottom bar** (`Today` · `OOTD` · `Pets` · `Visit` · `You`, respects `env(safe-area-inset-bottom)`).
+- Scrolling happens **only inside `.ios-content`** between the top and bottom bars.
+- All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
+
 ## Step 1 architecture: auth, pairing & E2EE
 
 ### Database schema (`supabase/migrations/001_step1_auth_pairing.sql`)

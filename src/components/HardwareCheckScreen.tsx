@@ -35,11 +35,11 @@ export function HardwareCheckScreen({ onBack }: HardwareCheckScreenProps) {
   }, []);
 
   return (
-    <main className="app-shell">
-      <header className="top-bar">
+    <div className="ios-app">
+      <header className="ios-topbar">
         <div>
-          <h1 className="top-bar-title">iPhone Check</h1>
-          <p className="top-bar-sub">Step 0 hardware &amp; push test</p>
+          <h1 className="ios-topbar-title">iPhone Check</h1>
+          <p className="ios-topbar-sub">Step 0 hardware &amp; push test</p>
         </div>
         {onBack && (
           <button type="button" className="icon-btn" onClick={onBack}>
@@ -47,6 +47,7 @@ export function HardwareCheckScreen({ onBack }: HardwareCheckScreenProps) {
           </button>
         )}
       </header>
+      <main className="ios-content">
 
       {!env.isStandalone && (
         <div className="banner">
@@ -74,6 +75,7 @@ export function HardwareCheckScreen({ onBack }: HardwareCheckScreenProps) {
       <footer className="app-footer">
         Everything in this hardware check stays on your iPhone — nothing is uploaded.
       </footer>
-    </main>
+      </main>
+    </div>
   );
 }

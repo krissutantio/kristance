@@ -254,16 +254,17 @@ export function PairingScreen({
     : '';
 
   return (
-    <main className="app-shell">
-      <header className="top-bar">
+    <div className="ios-app">
+      <header className="ios-topbar">
         <div>
-          <h1 className="top-bar-title">Pair Together</h1>
-          <p className="top-bar-sub">Signed in as {profile.display_name}</p>
+          <h1 className="ios-topbar-title">Pair Together</h1>
+          <p className="ios-topbar-sub">Signed in as {profile.display_name}</p>
         </div>
         <button type="button" className="icon-btn" onClick={onSignOut}>
           Sign Out
         </button>
       </header>
+      <main className="ios-content">
 
       <section className="card">
         <div className="segmented" role="tablist" aria-label="Pairing method">
@@ -432,6 +433,7 @@ export function PairingScreen({
       {scannerOpen && (
         <QrScannerModal onScan={handleQrScanned} onClose={() => setScannerOpen(false)} />
       )}
-    </main>
+      </main>
+    </div>
   );
 }

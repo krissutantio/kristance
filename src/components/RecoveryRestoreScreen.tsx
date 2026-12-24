@@ -44,11 +44,11 @@ export function RecoveryRestoreScreen({
   };
 
   return (
-    <main className="app-shell">
-      <header className="top-bar">
+    <div className="ios-app">
+      <header className="ios-topbar">
         <div>
-          <h1 className="top-bar-title">Unlock Kristance</h1>
-          <p className="top-bar-sub">Signed in as {profile.display_name}</p>
+          <h1 className="ios-topbar-title">Unlock Kristance</h1>
+          <p className="ios-topbar-sub">Signed in as {profile.display_name}</p>
         </div>
         <div className="top-bar-actions">
           <button type="button" className="icon-btn" onClick={onOpenSettings}>
@@ -59,6 +59,7 @@ export function RecoveryRestoreScreen({
           </button>
         </div>
       </header>
+      <main className="ios-content centered">
 
       <section className="card">
         <div className="card-header">
@@ -94,9 +95,10 @@ export function RecoveryRestoreScreen({
         </form>
 
         <p className="helper-text">
-          If your partner still has Kristance unlocked on their phone, they can open <strong>Settings → Recovery Code</strong> and share it privately with you.
+          If your partner still has Kristance unlocked on their phone, they can open <strong>You → Recovery Code</strong> and share it privately with you.
         </p>
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

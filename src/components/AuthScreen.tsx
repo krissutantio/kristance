@@ -134,11 +134,14 @@ export function AuthScreen({
   };
 
   return (
-    <main className="app-shell">
-      <header className="app-header">
-        <h1 className="app-title">Kristance</h1>
-        <p className="app-subtitle">A private corner for just the two of you</p>
+    <div className="ios-app">
+      <header className="ios-topbar">
+        <div>
+          <h1 className="ios-topbar-title">Kristance</h1>
+          <p className="ios-topbar-sub">A private corner for just the two of you</p>
+        </div>
       </header>
+      <main className="ios-content centered">
 
       {incomingPairCode && (
         <div className="banner">
@@ -251,6 +254,7 @@ export function AuthScreen({
           Open Step 0 iPhone Check
         </button>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

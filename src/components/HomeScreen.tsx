@@ -10,7 +10,6 @@ interface HomeScreenProps {
   storedKey: StoredCoupleKey;
   aesKey: CryptoKey;
   onRecoverySaved: () => void;
-  onOpenSettings: () => void;
 }
 
 interface DecryptedPing {
@@ -30,7 +29,6 @@ export function HomeScreen({
   storedKey,
   aesKey,
   onRecoverySaved,
-  onOpenSettings,
 }: HomeScreenProps) {
   const [recoveryCode, setRecoveryCode] = useState<string>('');
   const [copiedRecovery, setCopiedRecovery] = useState(false);
@@ -194,22 +192,8 @@ export function HomeScreen({
     }
   };
 
-  const coupleTitle = partner ? `${profile.display_name} & ${partner.display_name}` : profile.display_name;
-
   return (
-    <main className="app-shell">
-      <header className="top-bar">
-        <div>
-          <h1 className="top-bar-title">{coupleTitle}</h1>
-          <p className="top-bar-sub">
-            <span className="fingerprint-pill">End-to-End Encrypted · {storedKey.fingerprint}</span>
-          </p>
-        </div>
-        <button type="button" className="icon-btn" onClick={onOpenSettings}>
-          Settings
-        </button>
-      </header>
-
+    <>
       {!storedKey.recoverySaved && recoveryCode && (
         <section className="card" style={{ borderColor: '#ecd9b2', background: '#fffaf0' }}>
           <div className="card-header">
@@ -315,33 +299,6 @@ export function HomeScreen({
           </div>
         )}
       </section>
-
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">Coming up next</h2>
-            <p className="card-desc">Once Step 1 is confirmed on both iPhones, we&apos;ll unlock these one step at a time:</p>
-          </div>
-        </div>
-        <div className="upcoming-grid">
-          <div className="upcoming-tile">
-            <strong>Hourly Vlogs</strong>
-            Step 2–3
-          </div>
-          <div className="upcoming-tile">
-            <strong>Visit Countdown</strong>
-            Step 4
-          </div>
-          <div className="upcoming-tile">
-            <strong>Outfit of the Day</strong>
-            Step 4
-          </div>
-          <div className="upcoming-tile">
-            <strong>Plushie Crew</strong>
-            Step 5 (all 10 kids!)
-          </div>
-        </div>
-      </section>
-    </main>
+    </>
   );
 }

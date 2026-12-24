@@ -20,9 +20,15 @@
 - **Hosting:** Private GitHub repo (`krissutantio/kristance`) + Cloudflare Pages (free) + Supabase (free)
 - **OOTD retention:** Option B — regular outfits delete after 30 days; starred favorites stay encrypted on the server (~150 KB each)
 - **Sign-in:** Email + password via Supabase Auth (with Confirm email OFF + 2-user DB trigger lock)
+- **UI shell:** Native iPhone app layout — locked `100dvh` viewport, fixed frosted top bar, fixed 5-tab bottom bar (`Today · OOTD · Pets · Visit · You`), inner-only scrolling, no webpage bounce or input zoom
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
+
+### 2026-12-23 — Step 1 polish: Native iPhone app shell
+- Locked viewport to `100dvh` (`overflow: hidden`, `overscroll-behavior: none`), added `maximum-scale=1` and `16px` input font-size to prevent iOS focus zoom.
+- Added frosted-glass fixed top bar (`.ios-topbar`), inner-only scroll area (`.ios-content`), and Instagram-style 5-tab bottom bar (`BottomTabBar.tsx`: **Today · OOTD · Pets · Visit · You**).
+- Refactored `App.tsx`, `HomeScreen`, `SettingsScreen` (now the **You** tab when paired), `AuthScreen`, `PairingScreen`, `RecoveryRestoreScreen`, `SetupMissingCard`, and `HardwareCheckScreen` into the fixed app shell; added compact `TabPlaceholder` views for upcoming Steps 4–5 tabs.
 
 ### 2026-12-23 — Step 1 built
 - Added `@supabase/supabase-js`, `qrcode`, and `jsqr` (plus `@types/qrcode`).

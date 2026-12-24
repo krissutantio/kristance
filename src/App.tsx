@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen } from './components/AuthScreen';
+import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
+import { TabPlaceholder } from './components/TabPlaceholder';
 import { importAesKey } from './lib/crypto';
 import { registerServiceWorker } from './lib/pwa';
 import { isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
@@ -33,7 +35,8 @@ export function App() {
 
   const [incomingPairCode, setIncomingPairCode] = useState<string | null>(() => readIncomingPairHash());
   const [showHardwareCheck, setShowHardwareCheck] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showRecoverySettings, setShowRecoverySettings] = useState(false);
+  const [activeTab, setActiveTab] = useState<AppTab>('today');
 
   useEffect(() => {
     void registerServiceWorker().catch(() => {});
@@ -154,7 +157,8 @@ export function App() {
       setCouple(null);
       setStoredKey(null);
       setAesKey(null);
-      setShowSettings(false);
+      setShowRecoverySettings(false);
+      setActiveTab('today');
     }
   }, [session?.user?.id, loadAccountState]);
 
@@ -165,7 +169,8 @@ export function App() {
     if (supabase) {
       await supabase.auth.signOut();
     }
-    setShowSettings(false);
+    setShowRecoverySettings(false);
+    setActiveTab('today');
   };
 
   if (showHardwareCheck) {
@@ -178,12 +183,14 @@ export function App() {
 
   if (!authReady || (session && dataLoading && !profile)) {
     return (
-      <main className="app-shell">
-        <div className="loading-screen">
-          <h1 className="app-title" style={{ marginBottom: 4 }}>Kristance</h1>
-          <span>Opening your private space...</span>
-        </div>
-      </main>
+      <div className="ios-app">
+        <main className="ios-content centered">
+          <div className="loading-screen">
+            <h1 className="app-title" style={{ marginBottom: 4 }}>Kristance</h1>
+            <span>Opening your private space...</span>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -201,33 +208,13 @@ export function App() {
 
   if (!profile) {
     return (
-      <main className="app-shell">
-        <div className="loading-screen">
-          <span>Loading your profile...</span>
-        </div>
-      </main>
-    );
-  }
-
-  if (showSettings) {
-    return (
-      <SettingsScreen
-        profile={profile}
-        partner={partner}
-        couple={couple}
-        storedKey={storedKey}
-        onBack={() => setShowSettings(false)}
-        onOpenHardwareCheck={() => setShowHardwareCheck(true)}
-        onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
-        onUnpaired={() => {
-          setShowSettings(false);
-          void loadAccountState(session.user.id);
-        }}
-        onAccountDeleted={() => {
-          setShowSettings(false);
-          setSession(null);
-        }}
-      />
+      <div className="ios-app">
+        <main className="ios-content centered">
+          <div className="loading-screen">
+            <span>Loading your profile...</span>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -245,27 +232,102 @@ export function App() {
   }
 
   if (!storedKey || !aesKey) {
+    if (showRecoverySettings) {
+      return (
+        <SettingsScreen
+          profile={profile}
+          partner={partner}
+          couple={couple}
+          storedKey={null}
+          onBack={() => setShowRecoverySettings(false)}
+          onOpenHardwareCheck={() => setShowHardwareCheck(true)}
+          onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
+          onUnpaired={() => {
+            setShowRecoverySettings(false);
+            void loadAccountState(session.user.id);
+          }}
+          onAccountDeleted={() => {
+            setShowRecoverySettings(false);
+            setSession(null);
+          }}
+        />
+      );
+    }
+
     return (
       <RecoveryRestoreScreen
         profile={profile}
         couple={couple}
         onRestored={() => void loadAccountState(session.user.id)}
-        onOpenSettings={() => setShowSettings(true)}
+        onOpenSettings={() => setShowRecoverySettings(true)}
         onSignOut={() => void handleSignOut(false)}
       />
     );
   }
 
+  const coupleTitle = partner
+    ? `${profile.display_name} & ${partner.display_name}`
+    : profile.display_name;
+
+  const topBarMeta: Record<AppTab, { title: string; sub: string; pill?: string }> = {
+    today: { title: coupleTitle, sub: 'Today', pill: `E2EE · ${storedKey.fingerprint}` },
+    ootd: { title: 'Outfit of the Day', sub: 'Side-by-side daily fits' },
+    pets: { title: 'Plushie Crew', sub: 'All 10 kids together' },
+    visit: { title: 'Next Visit', sub: 'Countdown & shared list' },
+    you: { title: 'You & Privacy', sub: 'Keys, profile & account' },
+  };
+
+  const currentTop = topBarMeta[activeTab];
+  const isCenteredTab = activeTab === 'ootd' || activeTab === 'pets' || activeTab === 'visit';
+
   return (
-    <HomeScreen
-      profile={profile}
-      partner={partner}
-      couple={couple}
-      storedKey={storedKey}
-      aesKey={aesKey}
-      onRecoverySaved={() => void loadAccountState(session.user.id)}
-      onOpenSettings={() => setShowSettings(true)}
-    />
+    <div className="ios-app">
+      <header className="ios-topbar">
+        <div>
+          <h1 className="ios-topbar-title">{currentTop.title}</h1>
+          <p className="ios-topbar-sub">{currentTop.sub}</p>
+        </div>
+        {currentTop.pill && <span className="fingerprint-pill">{currentTop.pill}</span>}
+      </header>
+
+      <main className={`ios-content ${isCenteredTab ? 'centered' : ''}`}>
+        {activeTab === 'today' && (
+          <HomeScreen
+            profile={profile}
+            partner={partner}
+            couple={couple}
+            storedKey={storedKey}
+            aesKey={aesKey}
+            onRecoverySaved={() => void loadAccountState(session.user.id)}
+          />
+        )}
+
+        {(activeTab === 'ootd' || activeTab === 'pets' || activeTab === 'visit') && (
+          <TabPlaceholder tab={activeTab} />
+        )}
+
+        {activeTab === 'you' && (
+          <SettingsScreen
+            profile={profile}
+            partner={partner}
+            couple={couple}
+            storedKey={storedKey}
+            onOpenHardwareCheck={() => setShowHardwareCheck(true)}
+            onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
+            onUnpaired={() => {
+              setActiveTab('today');
+              void loadAccountState(session.user.id);
+            }}
+            onAccountDeleted={() => {
+              setActiveTab('today');
+              setSession(null);
+            }}
+          />
+        )}
+      </main>
+
+      <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
+    </div>
   );
 }
 

@@ -8,7 +8,7 @@ interface SettingsScreenProps {
   partner: Profile | null;
   couple: Couple | null;
   storedKey: StoredCoupleKey | null;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenHardwareCheck: () => void;
   onSignOut: (clearLocalKey: boolean) => void;
   onUnpaired: () => void;
@@ -96,18 +96,8 @@ export function SettingsScreen({
     }
   };
 
-  return (
-    <main className="app-shell">
-      <header className="top-bar">
-        <div>
-          <h1 className="top-bar-title">Settings</h1>
-          <p className="top-bar-sub">Privacy, keys &amp; account</p>
-        </div>
-        <button type="button" className="icon-btn" onClick={onBack}>
-          Back
-        </button>
-      </header>
-
+  const content = (
+    <>
       {error && <div className="notice notice-danger">{error}</div>}
 
       <section className="card">
@@ -279,6 +269,25 @@ export function SettingsScreen({
           </div>
         )}
       </section>
-    </main>
+    </>
   );
+
+  if (onBack) {
+    return (
+      <div className="ios-app">
+        <header className="ios-topbar">
+          <div>
+            <h1 className="ios-topbar-title">Settings</h1>
+            <p className="ios-topbar-sub">Privacy, keys &amp; account</p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onBack}>
+            Back
+          </button>
+        </header>
+        <main className="ios-content">{content}</main>
+      </div>
+    );
+  }
+
+  return content;
 }
