@@ -84,6 +84,7 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - Runs on Deno using `npm:@supabase/supabase-js@2` and `npm:web-push@3.6.7`.
 - Actions:
   - `test_me`: Authenticated user JWT sends one real APNs test push to the caller's saved device(s).
+  - `notify_partner`: Authenticated user JWT sends a **generic, content-free** instant push notification (`new_clip`, `new_ootd`, `clip_reaction`, `ootd_reaction`) strictly to the caller's paired partner, honoring the partner's `prompts_paused`, `prompts_paused_until`, and local waking hours (`wake_hour`–`sleep_hour`).
   - `hourly_tick` (protected by `x-cron-secret`): Evaluates each paired user's **local clock** in `profile.timezone`, waking window (including overnight wrap), low-key 4/day schedule, pause/snooze state, already-posted check, and `last_prompted_slot` dedup. Sends **generic, content-free** prompts only and prunes `404`/`410` stale push tokens.
   - `cleanup` (also runs automatically at 04:00 UTC during `hourly_tick`): Removes expired `clips` (`expires_at <= now()`) plus associated voice-reaction objects from `couple-media` storage and database rows.
 

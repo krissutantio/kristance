@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildPartnerActivityPayload,
   getActiveWakingHours,
   getLocalClockInTimezone,
   getLowKeyHours,
   isCurrentlyPaused,
   isHourInWakingWindow,
+  shouldNotifyPartnerActivity,
   shouldPromptAtHour,
 } from '../src/lib/promptSchedule.ts';
 
@@ -96,4 +98,80 @@ test('getLocalClockInTimezone handles different time zones accurately', () => {
   const tokyo = getLocalClockInTimezone(instant, 'Asia/Tokyo');
   assert.equal(tokyo.localDate, '2026-12-25');
   assert.equal(tokyo.localHour, 5);
+});
+
+test('shouldNotifyPartnerActivity respects pause, snooze, and partner quiet hours across time zones', () => {
+  // 2026-12-24 20:00 UTC -> 12:00 PM in LA, 5:00 AM Dec 25 in Tokyo
+  const nowDate = new Date('2026-12-24T20:00:00Z');
+
+  assert.deepEqual(
+    shouldNotifyPartnerActivity({
+      promptsPaused: false,
+      promptsPausedUntil: null,
+      timezone: 'America/Los_Angeles',
+      wakeHour: 8,
+      sleepHour: 22,
+      nowDate,
+    }),
+    { allowed: true },
+  );
+
+  assert.deepEqual(
+    shouldNotifyPartnerActivity({
+      promptsPaused: true,
+      promptsPausedUntil: null,
+      timezone: 'America/Los_Angeles',
+      wakeHour: 8,
+      sleepHour: 22,
+      nowDate,
+    }),
+    { allowed: false, reason: 'paused' },
+  );
+
+  assert.deepEqual(
+    shouldNotifyPartnerActivity({
+      promptsPaused: false,
+      promptsPausedUntil: '2026-12-25T10:00:00Z',
+      timezone: 'America/Los_Angeles',
+      wakeHour: 8,
+      sleepHour: 22,
+      nowDate,
+    }),
+    { allowed: false, reason: 'paused' },
+  );
+
+  assert.deepEqual(
+    shouldNotifyPartnerActivity({
+      promptsPaused: false,
+      promptsPausedUntil: null,
+      timezone: 'Asia/Tokyo',
+      wakeHour: 8,
+      sleepHour: 22,
+      nowDate,
+    }),
+    { allowed: false, reason: 'quiet_hours' },
+  );
+});
+
+test('buildPartnerActivityPayload generates generic content-free payloads for all 4 events', () => {
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'new_clip'), {
+    title: 'Kristance',
+    body: 'Tiff shared a new hourly clip',
+    tag: 'kristance-partner-clip',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'new_ootd'), {
+    title: 'Kristance',
+    body: "Tiff posted today's outfit",
+    tag: 'kristance-partner-ootd',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('  ', 'clip_reaction'), {
+    title: 'Kristance',
+    body: 'Your partner reacted to a clip',
+    tag: 'kristance-partner-reaction',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('kris', 'ootd_reaction'), {
+    title: 'Kristance',
+    body: 'kris reacted to an outfit',
+    tag: 'kristance-partner-reaction',
+  });
 });

@@ -272,10 +272,14 @@ Deno.serve(async (req: Request) => {
   }
 
   let action = 'hourly_tick';
+  let eventName = '';
   try {
-    const body = (await req.json()) as { action?: string };
+    const body = (await req.json()) as { action?: string; event?: string };
     if (body && typeof body.action === 'string') {
       action = body.action;
+    }
+    if (body && typeof body.event === 'string') {
+      eventName = body.event;
     }
   } catch {
     // Allow empty POST body to default to hourly_tick
@@ -321,6 +325,114 @@ Deno.serve(async (req: Request) => {
       tag: 'kristance-test',
     });
 
+    return jsonResponse({ ok: true, ...stats });
+  }
+
+  if (action === 'notify_partner') {
+    if (!vapidPublicKey || !vapidPrivateKey) {
+      return jsonResponse({ error: 'VAPID keys are not configured.' }, 500);
+    }
+    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!jwt) {
+      return jsonResponse({ error: 'Missing Authorization bearer token.' }, 401);
+    }
+
+    const { data: userData, error: userErr } = await adminClient.auth.getUser(jwt);
+    if (userErr || !userData.user) {
+      return jsonResponse({ error: 'Invalid or expired session.' }, 401);
+    }
+
+    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction']);
+    if (!validEvents.has(eventName)) {
+      return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
+    }
+
+    const callerId = userData.user.id;
+    const { data: callerProfile, error: callerErr } = await adminClient
+      .from('profiles')
+      .select('id, display_name, couple_id')
+      .eq('id', callerId)
+      .maybeSingle();
+
+    if (callerErr || !callerProfile || !callerProfile.couple_id) {
+      return jsonResponse({ ok: true, skipped: 'not_paired', sent: 0 });
+    }
+
+    const { data: coupleRow, error: coupleErr } = await adminClient
+      .from('couples')
+      .select('id, partner_a_id, partner_b_id, status')
+      .eq('id', callerProfile.couple_id)
+      .maybeSingle();
+
+    if (coupleErr || !coupleRow || coupleRow.status !== 'paired') {
+      return jsonResponse({ ok: true, skipped: 'not_paired', sent: 0 });
+    }
+
+    const partnerId =
+      coupleRow.partner_a_id === callerId ? coupleRow.partner_b_id : coupleRow.partner_a_id;
+    if (!partnerId) {
+      return jsonResponse({ ok: true, skipped: 'no_partner', sent: 0 });
+    }
+
+    const { data: partnerProfile, error: partnerErr } = await adminClient
+      .from('profiles')
+      .select('id, timezone, wake_hour, sleep_hour, prompts_paused, prompts_paused_until')
+      .eq('id', partnerId)
+      .maybeSingle();
+
+    if (partnerErr || !partnerProfile) {
+      return jsonResponse({ ok: true, skipped: 'no_partner', sent: 0 });
+    }
+
+    const now = new Date();
+    const nowMs = now.getTime();
+    if (partnerProfile.prompts_paused) {
+      return jsonResponse({ ok: true, skipped: 'paused', sent: 0 });
+    }
+    if (partnerProfile.prompts_paused_until) {
+      const untilMs = new Date(partnerProfile.prompts_paused_until).getTime();
+      if (!Number.isNaN(untilMs) && untilMs > nowMs) {
+        return jsonResponse({ ok: true, skipped: 'paused', sent: 0 });
+      }
+    }
+
+    const { localHour } = getLocalClockInTimezone(now, partnerProfile.timezone);
+    const wakingHours = getActiveWakingHours(partnerProfile.wake_hour, partnerProfile.sleep_hour);
+    if (!wakingHours.includes(localHour)) {
+      return jsonResponse({ ok: true, skipped: 'quiet_hours', sent: 0 });
+    }
+
+    const { data: partnerSubs, error: subErr } = await adminClient
+      .from('push_subscriptions')
+      .select('id, user_id, endpoint, p256dh, auth')
+      .eq('user_id', partnerId);
+
+    if (subErr) {
+      return jsonResponse({ error: subErr.message }, 500);
+    }
+
+    if (!partnerSubs || partnerSubs.length === 0) {
+      return jsonResponse({ ok: true, skipped: 'no_subscription', sent: 0 });
+    }
+
+    const senderName =
+      typeof callerProfile.display_name === 'string' && callerProfile.display_name.trim()
+        ? callerProfile.display_name.trim()
+        : 'Your partner';
+
+    const payload =
+      eventName === 'new_clip'
+        ? { title: 'Kristance', body: `${senderName} shared a new hourly clip`, tag: 'kristance-partner-clip' }
+        : eventName === 'new_ootd'
+          ? { title: 'Kristance', body: `${senderName} posted today's outfit`, tag: 'kristance-partner-ootd' }
+          : eventName === 'clip_reaction'
+            ? { title: 'Kristance', body: `${senderName} reacted to a clip`, tag: 'kristance-partner-reaction' }
+            : { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' };
+
+    const stats = await sendToSubscriptions(adminClient, partnerSubs as PushSubRow[], payload);
     return jsonResponse({ ok: true, ...stats });
   }
 

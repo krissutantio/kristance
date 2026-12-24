@@ -13,6 +13,7 @@ import {
   saveBlobToDevice,
 } from '../lib/media';
 import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
+import { notifyPartnerActivity } from '../lib/pushApi';
 import { daysUntilExpiry, formatHourSlot } from '../lib/timeline';
 import { Portal } from './Portal';
 
@@ -185,6 +186,7 @@ export function ClipViewerModal({
         emoji,
       });
       onReactionAdded(created);
+      void notifyPartnerActivity('clip_reaction');
     } catch (err) {
       setError(formatError(err, 'Could not send reaction.'));
     }
@@ -287,6 +289,7 @@ export function ClipViewerModal({
             const url = URL.createObjectURL(blob);
             setVoiceUrls((prev) => ({ ...prev, [row.id]: url }));
             onReactionAdded(row);
+            void notifyPartnerActivity('clip_reaction');
           })
           .catch((err) => {
             setError(formatError(err, 'Could not upload voice note.'));

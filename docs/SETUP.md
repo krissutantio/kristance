@@ -4,6 +4,28 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Partner Activity Push Notifications (Clips, OOTDs & Reactions — 1 minute)
+
+No new SQL migrations or environment variables are required!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Redeploy the `kristance-scheduler` Edge Function
+1. Open **Supabase → Edge Functions → `kristance-scheduler` → Code**.
+2. Paste the updated contents of [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts).
+3. Click **Deploy**.
+   *(Adds the JWT-authenticated `notify_partner` action for instant, generic alerts when your partner posts a clip, posts an OOTD, or reacts — never includes captions or message text, and respects pause mode and quiet hours.)*
+
+### 3. Quick test on two iPhones
+1. Make sure both phones have prompts enabled and are inside their waking hours (not paused).
+2. Post a clip, post an OOTD, or send an emoji/voice/note reaction from one phone.
+3. Confirm the partner's phone receives a generic notification like *"Tiff shared a new hourly clip"* or *"kris reacted to an outfit"*.
+
+---
+
 ## Step 6b: Modal Controls, OOTD Offline Cache, Both-Partner Streaks & Snack Shop (1 minute)
 
 ### 1. Push to GitHub

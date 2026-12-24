@@ -4,6 +4,7 @@ import { decryptText, encodeRecoveryCode } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
+import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
 import {
   buildDayHours,
@@ -565,6 +566,7 @@ export function TodayScreen({
                 setTimeout(() => setRewardToast(null), 5000);
               })
               .catch(() => {});
+            void notifyPartnerActivity('new_clip');
           }}
           onClose={() => setRecordHour(null)}
         />

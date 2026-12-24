@@ -37,6 +37,12 @@
 
 ## Changelog
 
+### 2026-12-24 — Instant partner activity push notifications (`notify_partner`)
+- Added pure helpers `shouldNotifyPartnerActivity()` and `buildPartnerActivityPayload()` in `src/lib/promptSchedule.ts` (+ unit tests in `scripts/test-schedule.mjs`).
+- Added JWT-authenticated `notify_partner` action in `supabase/functions/kristance-scheduler/index.ts` (zero new SQL or secrets) sending generic, content-free pushes to the paired partner while respecting pause/snooze and local waking hours.
+- Added best-effort `notifyPartnerActivity()` in `src/lib/pushApi.ts` and wired it into `TodayScreen.tsx` (`new_clip`), `OotdScreen.tsx` (`new_ootd`), `ClipViewerModal.tsx` (`clip_reaction` for emoji & voice notes), and `OotdViewerModal.tsx` (`ootd_reaction`).
+- Updated `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
 ### 2026-12-24 — Step 6b: Portal modals, OOTD offline cache, both-partner streaks & Snack Shop
 - **Escaped iOS stacking context (`src/components/Portal.tsx`):** Portaled all 6 full-screen modals and `.floating-toast` banners into `document.body` and switched `.sheet-shell`/`.vlog-sheet` from `100dvh` to `100%`, fixing both hidden Daily Vlog controls (covered by `.ios-tabbar`) and the obscured exit button on hourly clip rewatch (covered by `.ios-topbar`).
 - **Clear viewer navigation & vlog feedback:** Added explicit `‹ Back` pill buttons to `ClipViewerModal` and `OotdViewerModal`, plus crisp `⏮ Prev · ⏸ Pause · 🔊 Sound · ⏭ Next` controls and a translucent `Paused · Tap to resume` pill in `DailyVlogPlayerModal`.

@@ -1,6 +1,9 @@
+import { type PartnerNotifyEvent } from './promptSchedule';
 import { requestNotificationPermission, subscribeToRemotePush } from './push';
 import { registerServiceWorker } from './pwa';
 import { supabase } from './supabase';
+
+export type { PartnerNotifyEvent };
 
 export async function savePushSubscriptionToServer(
   userId: string,
@@ -155,4 +158,20 @@ export async function sendRealTestPush(userId?: string): Promise<TestPushResult>
     failed: result?.failed ?? 0,
     pruned: result?.pruned ?? 0,
   };
+}
+
+/**
+ * Best-effort silent notification ping to the paired partner for new clips, OOTDs, or reactions.
+ * Server enforces pairing, quiet hours, pause state, and strictly generic content-free wording.
+ */
+export async function notifyPartnerActivity(event: PartnerNotifyEvent): Promise<void> {
+  if (!supabase) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  try {
+    await supabase.functions.invoke('kristance-scheduler', {
+      body: { action: 'notify_partner', event },
+    });
+  } catch {
+    // Never block uploads or reactions if push delivery fails
+  }
 }

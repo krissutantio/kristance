@@ -3,6 +3,7 @@ import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { formatBytes, saveBlobToDevice } from '../lib/media';
 import { deleteOotdPost, deleteOotdReaction, sendOotdReaction, toggleOotdFavorite } from '../lib/ootdApi';
 import { formatError, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
+import { notifyPartnerActivity } from '../lib/pushApi';
 import { daysUntilExpiry } from '../lib/timeline';
 import { Portal } from './Portal';
 
@@ -120,6 +121,7 @@ export function OotdViewerModal({
       });
       if (kind === 'note') setNoteDraft('');
       onReactionAdded(created);
+      void notifyPartnerActivity('ootd_reaction');
     } catch (err) {
       setError(formatError(err, 'Could not send reaction.'));
     }

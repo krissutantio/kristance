@@ -3,6 +3,7 @@ import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
+import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
 import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
@@ -555,6 +556,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                 setTimeout(() => setRewardToast(null), 5000);
               })
               .catch(() => {});
+            void notifyPartnerActivity('new_ootd');
           }}
           onClose={() => setPendingFile(null)}
         />

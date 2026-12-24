@@ -156,3 +156,70 @@ export function computeTomorrowWakeIso(wakeHour: number, now: Date = new Date())
   next.setHours(Math.max(0, Math.min(23, wakeHour)), 0, 0, 0);
   return next.toISOString();
 }
+
+export type PartnerNotifyEvent = 'new_clip' | 'new_ootd' | 'clip_reaction' | 'ootd_reaction';
+
+export function shouldNotifyPartnerActivity(params: {
+  promptsPaused: boolean;
+  promptsPausedUntil: string | null;
+  timezone: string;
+  wakeHour: number;
+  sleepHour: number;
+  nowDate?: Date;
+}): { allowed: boolean; reason?: 'paused' | 'quiet_hours' } {
+  const nowDate = params.nowDate ?? new Date();
+  if (
+    isCurrentlyPaused(
+      {
+        prompts_paused: params.promptsPaused,
+        prompts_paused_until: params.promptsPausedUntil,
+      },
+      nowDate.getTime(),
+    )
+  ) {
+    return { allowed: false, reason: 'paused' };
+  }
+
+  const { localHour } = getLocalClockInTimezone(nowDate, params.timezone);
+  if (!isHourInWakingWindow(localHour, params.wakeHour, params.sleepHour)) {
+    return { allowed: false, reason: 'quiet_hours' };
+  }
+
+  return { allowed: true };
+}
+
+/**
+ * Builds a strictly generic, content-free push notification payload (never includes captions/notes/emojis).
+ */
+export function buildPartnerActivityPayload(
+  senderName: string,
+  event: PartnerNotifyEvent,
+): { title: string; body: string; tag: string } {
+  const cleanName = senderName.trim() || 'Your partner';
+  switch (event) {
+    case 'new_clip':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} shared a new hourly clip`,
+        tag: 'kristance-partner-clip',
+      };
+    case 'new_ootd':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} posted today's outfit`,
+        tag: 'kristance-partner-ootd',
+      };
+    case 'clip_reaction':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} reacted to a clip`,
+        tag: 'kristance-partner-reaction',
+      };
+    case 'ootd_reaction':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} reacted to an outfit`,
+        tag: 'kristance-partner-reaction',
+      };
+  }
+}
