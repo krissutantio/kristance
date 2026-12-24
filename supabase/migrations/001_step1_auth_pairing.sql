@@ -337,8 +337,14 @@ revoke all on function public.delete_my_account() from public;
 grant execute on function public.delete_my_account() to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. Row-Level Security (RLS)
+-- 4. Least-Privilege Grants & Row-Level Security (RLS)
 -- ---------------------------------------------------------------------------
+
+grant usage on schema public to anon, authenticated;
+grant execute on function public.my_couple_id() to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select on public.couples to authenticated;
+grant select, insert, delete on public.encrypted_pings to authenticated;
 
 alter table public.couples enable row level security;
 alter table public.profiles enable row level security;

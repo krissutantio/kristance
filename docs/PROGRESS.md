@@ -25,6 +25,9 @@
 
 ## Changelog
 
+### 2026-12-23 — Step 1 fix: Explicit Postgres table grants (42501)
+- Added least-privilege `GRANT` statements for `authenticated` on `profiles`, `couples`, `encrypted_pings`, and `my_couple_id()` in `supabase/migrations/001_step1_auth_pairing.sql` to fix `permission denied for table profiles (code: 42501)` on newer Supabase projects.
+
 ### 2026-12-23 — Step 1 fix: Unwrap Supabase error objects
 - Added `formatError()` in `src/lib/supabase.ts` so plain Supabase `PostgrestError` objects (`{ message, code }`) display their real message and code instead of generic fallback text.
 
