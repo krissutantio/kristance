@@ -1,0 +1,502 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { decryptText, encodeRecoveryCode } from '../lib/crypto';
+import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
+import {
+  buildDayHours,
+  formatDateHeader,
+  formatHourSlot,
+  getLocalDateString,
+  shiftLocalDate,
+} from '../lib/timeline';
+import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
+import { ClipRecorderModal } from './ClipRecorderModal';
+import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
+
+interface TodayScreenProps {
+  profile: Profile;
+  partner: Profile | null;
+  couple: Couple;
+  storedKey: StoredCoupleKey;
+  aesKey: CryptoKey;
+  onRecoverySaved: () => void;
+}
+
+export function TodayScreen({
+  profile,
+  partner,
+  couple,
+  storedKey,
+  aesKey,
+  onRecoverySaved,
+}: TodayScreenProps) {
+  const [todayDate] = useState(() => getLocalDateString());
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [copiedRecovery, setCopiedRecovery] = useState(false);
+
+  const [clips, setClips] = useState<ClipRow[]>([]);
+  const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [reactions, setReactions] = useState<Record<string, DecryptedReaction[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [recordHour, setRecordHour] = useState<number | null>(null);
+  const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
+
+  // Refresh current hour every minute while app stays open
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCurrentHour(new Date().getHours());
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!storedKey.recoverySaved) {
+      encodeRecoveryCode(storedKey.keyBytes)
+        .then((code) => {
+          if (active) setRecoveryCode(code);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [storedKey.keyBytes, storedKey.recoverySaved]);
+
+  const decryptCaption = useCallback(
+    async (clip: ClipRow): Promise<string | null> => {
+      if (!clip.caption_ciphertext || !clip.caption_iv) return null;
+      try {
+        return await decryptText(aesKey, {
+          ciphertext: clip.caption_ciphertext,
+          iv: clip.caption_iv,
+        });
+      } catch {
+        return 'Locked';
+      }
+    },
+    [aesKey],
+  );
+
+  const decryptReaction = useCallback(
+    async (row: ClipReactionRow): Promise<DecryptedReaction> => {
+      if (row.kind === 'emoji' && row.emoji_ciphertext && row.emoji_iv) {
+        try {
+          const emoji = await decryptText(aesKey, {
+            ciphertext: row.emoji_ciphertext,
+            iv: row.emoji_iv,
+          });
+          return { row, emoji };
+        } catch {
+          return { row, emoji: '🔒' };
+        }
+      }
+      return { row };
+    },
+    [aesKey],
+  );
+
+  const fetchDay = useCallback(
+    async (dateStr: string) => {
+      if (!supabase) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const { data: clipData, error: clipErr } = await supabase
+          .from('clips')
+          .select('*')
+          .eq('couple_id', couple.id)
+          .eq('local_date', dateStr)
+          .order('recorded_at', { ascending: false });
+        if (clipErr) throw clipErr;
+
+        const dayClips = (clipData ?? []) as ClipRow[];
+        setClips(dayClips);
+
+        const captionEntries = await Promise.all(
+          dayClips.map(async (c) => [c.id, await decryptCaption(c)] as const),
+        );
+        const nextCaptions: Record<string, string> = {};
+        for (const [id, text] of captionEntries) {
+          if (text) nextCaptions[id] = text;
+        }
+        setCaptions(nextCaptions);
+
+        if (dayClips.length > 0) {
+          const ids = dayClips.map((c) => c.id);
+          const { data: reactData, error: reactErr } = await supabase
+            .from('clip_reactions')
+            .select('*')
+            .in('clip_id', ids)
+            .order('created_at', { ascending: true });
+          if (reactErr) throw reactErr;
+
+          const decoded = await Promise.all(
+            ((reactData ?? []) as ClipReactionRow[]).map((r) => decryptReaction(r)),
+          );
+          const grouped: Record<string, DecryptedReaction[]> = {};
+          for (const item of decoded) {
+            if (!grouped[item.row.clip_id]) grouped[item.row.clip_id] = [];
+            grouped[item.row.clip_id].push(item);
+          }
+          setReactions(grouped);
+        } else {
+          setReactions({});
+        }
+      } catch (err) {
+        setError(formatError(err, 'Could not load clips for this day.'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [couple.id, decryptCaption, decryptReaction],
+  );
+
+  useEffect(() => {
+    void fetchDay(selectedDate);
+  }, [selectedDate, fetchDay]);
+
+  // Realtime sync for partner clips & reactions
+  useEffect(() => {
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel(`today-${couple.id}-${selectedDate}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'clips',
+          filter: `couple_id=eq.${couple.id}`,
+        },
+        async (payload) => {
+          const incoming = payload.new as ClipRow;
+          if (incoming.local_date !== selectedDate) return;
+          setClips((prev) => (prev.some((c) => c.id === incoming.id) ? prev : [incoming, ...prev]));
+          const text = await decryptCaption(incoming);
+          if (text) {
+            setCaptions((prev) => ({ ...prev, [incoming.id]: text }));
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'clips',
+          filter: `couple_id=eq.${couple.id}`,
+        },
+        (payload) => {
+          const deletedId = (payload.old as { id?: string }).id;
+          if (!deletedId) return;
+          setClips((prev) => prev.filter((c) => c.id !== deletedId));
+          setViewingClip((curr) => (curr?.id === deletedId ? null : curr));
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'clip_reactions',
+          filter: `couple_id=eq.${couple.id}`,
+        },
+        async (payload) => {
+          const incoming = payload.new as ClipReactionRow;
+          const decoded = await decryptReaction(incoming);
+          setReactions((prev) => {
+            const list = prev[incoming.clip_id] ?? [];
+            if (list.some((r) => r.row.id === incoming.id)) return prev;
+            return { ...prev, [incoming.clip_id]: [...list, decoded] };
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'clip_reactions',
+          filter: `couple_id=eq.${couple.id}`,
+        },
+        (payload) => {
+          const deletedId = (payload.old as { id?: string }).id;
+          if (!deletedId) return;
+          setReactions((prev) => {
+            const next: Record<string, DecryptedReaction[]> = {};
+            for (const [clipId, list] of Object.entries(prev)) {
+              next[clipId] = list.filter((item) => item.row.id !== deletedId);
+            }
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, selectedDate, decryptCaption, decryptReaction]);
+
+  const hours = useMemo(() => {
+    const postedHours = clips.map((c) => c.hour_slot);
+    return buildDayHours({
+      selectedDate,
+      todayDate,
+      currentHour,
+      postedHours,
+    });
+  }, [clips, selectedDate, todayDate, currentHour]);
+
+  const clipsByHour = useMemo(() => {
+    const map = new Map<number, { mine?: ClipRow; partner?: ClipRow }>();
+    for (const clip of clips) {
+      const entry = map.get(clip.hour_slot) ?? {};
+      if (clip.user_id === profile.id) {
+        entry.mine = clip;
+      } else {
+        entry.partner = clip;
+      }
+      map.set(clip.hour_slot, entry);
+    }
+    return map;
+  }, [clips, profile.id]);
+
+  const myCurrentClip = clipsByHour.get(currentHour)?.mine;
+  const isToday = selectedDate === todayDate;
+
+  const handleCopyRecovery = async () => {
+    if (!recoveryCode) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCode);
+      setCopiedRecovery(true);
+      setTimeout(() => setCopiedRecovery(false), 2000);
+    } catch {
+      window.prompt('Copy your recovery code:', recoveryCode);
+    }
+  };
+
+  const handleConfirmSaved = async () => {
+    await markRecoverySaved(couple.id);
+    onRecoverySaved();
+  };
+
+  const handleRecordNow = () => {
+    if (!isToday) {
+      setSelectedDate(todayDate);
+    }
+    if (myCurrentClip) {
+      setViewingClip(myCurrentClip);
+      return;
+    }
+    setRecordHour(currentHour);
+  };
+
+  const renderSlotCard = (clip: ClipRow | undefined, isMine: boolean, hour: number) => {
+    if (clip) {
+      const caption = captions[clip.id];
+      const clipReactions = reactions[clip.id] ?? [];
+      const emojiList = clipReactions
+        .filter((r) => r.row.kind === 'emoji' && r.emoji)
+        .slice(0, 3)
+        .map((r) => r.emoji)
+        .join('');
+      const voiceCount = clipReactions.filter((r) => r.row.kind === 'voice').length;
+      const dur = (clip.duration_ms / 1000).toFixed(1);
+      const timeLabel = new Date(clip.recorded_at).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+
+      return (
+        <button
+          type="button"
+          className={`clip-tile ${isMine ? 'mine' : 'partner'}`}
+          onClick={() => setViewingClip(clip)}
+        >
+          <div className="clip-tile-top">
+            <span className="clip-play-badge" aria-hidden="true">▶</span>
+            <span className="clip-dur">{dur}s</span>
+          </div>
+          <div className="clip-tile-body">
+            {caption ? (
+              <span className="clip-caption">{caption}</span>
+            ) : (
+              <span className="clip-caption muted">Tap to watch</span>
+            )}
+          </div>
+          <div className="clip-tile-foot">
+            <span>{timeLabel}</span>
+            <span>
+              {emojiList}
+              {voiceCount > 0 ? ` 🎙${voiceCount}` : ''}
+            </span>
+          </div>
+        </button>
+      );
+    }
+
+    if (isMine && isToday && hour === currentHour) {
+      return (
+        <button
+          type="button"
+          className="clip-tile record-cta"
+          onClick={() => setRecordHour(hour)}
+        >
+          <span className="record-cta-plus" aria-hidden="true">+</span>
+          <span className="record-cta-label">Record 2–4s</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="clip-tile empty-slot">
+        <span>busy or asleep</span>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {!storedKey.recoverySaved && recoveryCode && (
+        <section className="card" style={{ borderColor: '#ecd9b2', background: '#fffaf0' }}>
+          <div>
+            <h2 className="card-title" style={{ fontSize: 16 }}>Save your recovery code</h2>
+            <p className="card-desc">
+              Store this in Apple Passwords — if you ever switch phones or iOS clears data, this unlocks your encrypted clips.
+            </p>
+          </div>
+          <div className="mono-box">{recoveryCode}</div>
+          <div className="btn-row">
+            <button type="button" className="btn btn-secondary" onClick={() => void handleCopyRecovery()}>
+              {copiedRecovery ? 'Copied!' : 'Copy Code'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => void handleConfirmSaved()}>
+              I saved it
+            </button>
+          </div>
+        </section>
+      )}
+
+      <div className="date-strip">
+        <div className="date-nav">
+          <button
+            type="button"
+            className="date-arrow"
+            aria-label="Previous day"
+            onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
+          >
+            ‹
+          </button>
+          <span className="date-label">{formatDateHeader(selectedDate, todayDate)}</span>
+          <button
+            type="button"
+            className="date-arrow"
+            aria-label="Next day"
+            disabled={isToday}
+            onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
+          >
+            ›
+          </button>
+        </div>
+
+        <button type="button" className="record-pill-btn" onClick={handleRecordNow}>
+          {myCurrentClip ? 'View mine' : '+ Record'}
+        </button>
+      </div>
+
+      {error && <div className="notice notice-danger">{error}</div>}
+
+      <div className="timeline-header">
+        <span>{profile.display_name}</span>
+        <span>{partner?.display_name ?? 'Partner'}</span>
+      </div>
+
+      {loading ? (
+        <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px 16px' }}>
+          Loading moments...
+        </div>
+      ) : (
+        <div className="timeline-list">
+          {hours.map((hour) => {
+            const pair = clipsByHour.get(hour);
+            return (
+              <div key={hour} className="timeline-row">
+                <div className="hour-divider">
+                  <span className="hour-pill">{formatHourSlot(hour)}</span>
+                </div>
+                <div className="pair-grid">
+                  {renderSlotCard(pair?.mine, true, hour)}
+                  {renderSlotCard(pair?.partner, false, hour)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {recordHour !== null && (
+        <ClipRecorderModal
+          coupleId={couple.id}
+          userId={profile.id}
+          aesKey={aesKey}
+          localDate={todayDate}
+          hourSlot={recordHour}
+          onUploaded={(newClip) => {
+            setRecordHour(null);
+            setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [newClip, ...prev]));
+            void decryptCaption(newClip).then((text) => {
+              if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
+            });
+          }}
+          onClose={() => setRecordHour(null)}
+        />
+      )}
+
+      {viewingClip && (
+        <ClipViewerModal
+          clip={viewingClip}
+          captionText={captions[viewingClip.id] ?? null}
+          reactions={reactions[viewingClip.id] ?? []}
+          posterName={
+            viewingClip.user_id === profile.id
+              ? profile.display_name
+              : partner?.display_name ?? 'Partner'
+          }
+          myProfile={profile}
+          partnerProfile={partner}
+          coupleId={couple.id}
+          aesKey={aesKey}
+          onReactionAdded={async (row) => {
+            const decoded = await decryptReaction(row);
+            setReactions((prev) => {
+              const list = prev[row.clip_id] ?? [];
+              if (list.some((r) => r.row.id === row.id)) return prev;
+              return { ...prev, [row.clip_id]: [...list, decoded] };
+            });
+          }}
+          onReactionDeleted={(reactionId) => {
+            setReactions((prev) => {
+              const next: Record<string, DecryptedReaction[]> = {};
+              for (const [cid, list] of Object.entries(prev)) {
+                next[cid] = list.filter((item) => item.row.id !== reactionId);
+              }
+              return next;
+            });
+          }}
+          onClipDeleted={(clipId) => {
+            setClips((prev) => prev.filter((c) => c.id !== clipId));
+            setViewingClip(null);
+          }}
+          onClose={() => setViewingClip(null)}
+        />
+      )}
+    </>
+  );
+}

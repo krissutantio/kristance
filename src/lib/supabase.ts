@@ -35,6 +35,41 @@ export interface SignupStatus {
   is_paired: boolean;
 }
 
+export interface ClipRow {
+  id: string;
+  couple_id: string;
+  user_id: string;
+  local_date: string;
+  hour_slot: number;
+  storage_path: string;
+  media_iv: string;
+  mime_type: string;
+  duration_ms: number;
+  size_bytes: number;
+  caption_ciphertext: string | null;
+  caption_iv: string | null;
+  recorded_at: string;
+  expires_at: string;
+}
+
+export interface ClipReactionRow {
+  id: string;
+  clip_id: string;
+  couple_id: string;
+  user_id: string;
+  kind: 'emoji' | 'voice';
+  emoji_ciphertext: string | null;
+  emoji_iv: string | null;
+  voice_storage_path: string | null;
+  voice_iv: string | null;
+  voice_mime_type: string | null;
+  voice_duration_ms: number | null;
+  voice_size_bytes: number | null;
+  created_at: string;
+}
+
+export const MEDIA_BUCKET = 'couple-media';
+
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 

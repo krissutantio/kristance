@@ -1,0 +1,416 @@
+import { useEffect, useRef, useState } from 'react';
+import { uploadEncryptedClip } from '../lib/clipsApi';
+import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
+import { formatError, type ClipRow } from '../lib/supabase';
+import { formatHourSlot } from '../lib/timeline';
+
+interface ClipRecorderModalProps {
+  coupleId: string;
+  userId: string;
+  aesKey: CryptoKey;
+  localDate: string;
+  hourSlot: number;
+  onUploaded: (clip: ClipRow) => void;
+  onClose: () => void;
+}
+
+const MAX_DURATION_MS = 4000;
+const SOFT_MIN_SEC = 1.5;
+
+export function ClipRecorderModal({
+  coupleId,
+  userId,
+  aesKey,
+  localDate,
+  hourSlot,
+  onUploaded,
+  onClose,
+}: ClipRecorderModalProps) {
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [isRecording, setIsRecording] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [recordedMime, setRecordedMime] = useState('video/mp4');
+  const [recordedDurationMs, setRecordedDurationMs] = useState(0);
+
+  const [caption, setCaption] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const previewRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const autoStopRef = useRef<number | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const recordedUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    recordedUrlRef.current = recordedUrl;
+  }, [recordedUrl]);
+
+  const clearTimers = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (autoStopRef.current !== null) {
+      window.clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+  };
+
+  const stopTracks = () => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    if (previewRef.current) {
+      previewRef.current.srcObject = null;
+    }
+  };
+
+  const openCamera = async (nextFacing: 'user' | 'environment') => {
+    setError(null);
+    setCameraReady(false);
+    clearTimers();
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      recorderRef.current.stop();
+    }
+    stopTracks();
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Camera is unavailable in this view.');
+      return;
+    }
+
+    const preset = VIDEO_PRESETS.balanced;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: nextFacing,
+          width: { ideal: preset.width },
+          height: { ideal: preset.height },
+          frameRate: { ideal: preset.frameRate, max: preset.frameRate },
+        },
+        audio: true,
+      });
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      streamRef.current = stream;
+      setFacingMode(nextFacing);
+      setCameraReady(true);
+      requestAnimationFrame(() => {
+        const el = previewRef.current;
+        if (el) {
+          el.srcObject = stream;
+          el.muted = true; // Imperative mute for reliable iOS Safari live preview
+          void el.play().catch(() => {});
+        }
+      });
+    } catch (err) {
+      setError(formatError(err, 'Could not open camera or microphone.'));
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void openCamera('user');
+    return () => {
+      mountedRef.current = false;
+      clearTimers();
+      if (recorderRef.current && recorderRef.current.state === 'recording') {
+        recorderRef.current.stop();
+      }
+      stopTracks();
+      if (recordedUrlRef.current) {
+        URL.revokeObjectURL(recordedUrlRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const clearRecording = () => {
+    if (recordedUrl) {
+      URL.revokeObjectURL(recordedUrl);
+    }
+    setRecordedBlob(null);
+    setRecordedUrl(null);
+    setRecordedDurationMs(0);
+    setElapsedMs(0);
+  };
+
+  const stopRecording = () => {
+    clearTimers();
+    const rec = recorderRef.current;
+    if (rec && rec.state === 'recording') {
+      rec.stop();
+    }
+  };
+
+  const startRecording = () => {
+    setError(null);
+    if (!streamRef.current) {
+      setError('Camera is not ready yet.');
+      return;
+    }
+    if (typeof window.MediaRecorder === 'undefined') {
+      setError('Video recording is not supported on this device.');
+      return;
+    }
+
+    const preset = VIDEO_PRESETS.balanced;
+    const pickedMime = pickSupportedVideoMimeType();
+    const options: MediaRecorderOptions = {
+      videoBitsPerSecond: preset.videoBitsPerSecond,
+      audioBitsPerSecond: preset.audioBitsPerSecond,
+    };
+    if (pickedMime) {
+      options.mimeType = pickedMime;
+    }
+
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(streamRef.current, options);
+    } catch {
+      recorder = new MediaRecorder(streamRef.current);
+    }
+
+    chunksRef.current = [];
+    recorderRef.current = recorder;
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        chunksRef.current.push(event.data);
+      }
+    };
+
+    recorder.onerror = () => {
+      clearTimers();
+      setIsRecording(false);
+      setError('Recording hit a snag. Please try again.');
+    };
+
+    recorder.onstop = () => {
+      clearTimers();
+      setIsRecording(false);
+      const durationMs = Math.max(100, Date.now() - startTimeRef.current);
+      const finalMime = recorder.mimeType || pickedMime || 'video/mp4';
+      const blob = new Blob(chunksRef.current, { type: finalMime });
+      const url = URL.createObjectURL(blob);
+
+      stopTracks();
+      setCameraReady(false);
+
+      if (!mountedRef.current) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      setRecordedBlob(blob);
+      setRecordedUrl(url);
+      setRecordedMime(finalMime);
+      setRecordedDurationMs(durationMs);
+      setElapsedMs(durationMs);
+    };
+
+    startTimeRef.current = Date.now();
+    setElapsedMs(0);
+    setIsRecording(true);
+    // Call start() without timeslice so iOS writes a clean MP4 container on stop()
+    recorder.start();
+
+    timerRef.current = window.setInterval(() => {
+      setElapsedMs(Math.min(MAX_DURATION_MS, Date.now() - startTimeRef.current));
+    }, 50);
+
+    autoStopRef.current = window.setTimeout(() => {
+      stopRecording();
+    }, MAX_DURATION_MS);
+  };
+
+  const handleRetake = () => {
+    clearRecording();
+    void openCamera(facingMode);
+  };
+
+  const handleFlip = () => {
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    void openCamera(nextFacing);
+  };
+
+  const handleUpload = async () => {
+    if (!recordedBlob) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const clip = await uploadEncryptedClip({
+        coupleId,
+        userId,
+        aesKey,
+        blob: recordedBlob,
+        mimeType: recordedMime,
+        durationMs: recordedDurationMs,
+        localDate,
+        hourSlot,
+        caption,
+      });
+      onUploaded(clip);
+    } catch (err) {
+      setError(formatError(err, 'Could not upload encrypted clip.'));
+      setUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (uploading) return;
+    clearTimers();
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      recorderRef.current.stop();
+    }
+    stopTracks();
+    onClose();
+  };
+
+  const progressPct = Math.min(100, (elapsedMs / MAX_DURATION_MS) * 100);
+  const durationSec = recordedDurationMs / 1000;
+
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Record daily clip">
+      <div className="sheet-shell">
+        <header className="ios-topbar">
+          <div>
+            <h2 className="ios-topbar-title">{formatHourSlot(hourSlot)} Clip</h2>
+            <p className="ios-topbar-sub">2–4 seconds · Encrypted on phone</p>
+          </div>
+          <button type="button" className="icon-btn" disabled={uploading} onClick={handleClose}>
+            Cancel
+          </button>
+        </header>
+
+        <div className="ios-content">
+          {error && <div className="notice notice-danger">{error}</div>}
+
+          {!recordedUrl ? (
+            <>
+              <div className="video-frame">
+                <video
+                  ref={previewRef}
+                  playsInline
+                  muted
+                  autoPlay
+                  className={facingMode === 'user' ? 'mirrored' : undefined}
+                />
+                {isRecording && (
+                  <div className="video-overlay-pill">
+                    <span className="rec-dot" />
+                    <span>{(elapsedMs / 1000).toFixed(1)}s / 4.0s</span>
+                  </div>
+                )}
+              </div>
+
+              {isRecording && (
+                <div className="progress-wrap">
+                  <div className="progress-track">
+                    <div className="progress-target-band" aria-hidden="true" />
+                    <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+                  </div>
+                  <div className="progress-labels">
+                    <span>0s</span>
+                    <span>2s sweet spot</span>
+                    <span>4s auto-stop</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="btn-row">
+                {!isRecording ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={!cameraReady}
+                      onClick={startRecording}
+                    >
+                      Record Clip
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={!cameraReady}
+                      onClick={handleFlip}
+                    >
+                      Flip Camera
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-danger btn-full" onClick={stopRecording}>
+                    Stop ({(elapsedMs / 1000).toFixed(1)}s)
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="video-frame">
+                <video src={recordedUrl} controls playsInline autoPlay />
+                {recordedBlob && (
+                  <div className="video-overlay-pill">
+                    {formatBytes(recordedBlob.size)} · {durationSec.toFixed(1)}s
+                  </div>
+                )}
+              </div>
+
+              {durationSec < SOFT_MIN_SEC && (
+                <div className="notice notice-amber">
+                  That clip is pretty short ({durationSec.toFixed(1)}s) — totally fine, or retake for 2–4s.
+                </div>
+              )}
+
+              <label className="field-label">
+                Caption (optional, encrypted)
+                <input
+                  type="text"
+                  className="text-input-plain"
+                  placeholder="Coffee before my afternoon meeting..."
+                  maxLength={140}
+                  value={caption}
+                  disabled={uploading}
+                  onChange={(e) => setCaption(e.target.value)}
+                />
+              </label>
+
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={uploading}
+                  onClick={() => void handleUpload()}
+                >
+                  {uploading ? 'Encrypting & Uploading...' : 'Encrypt & Share'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={uploading}
+                  onClick={handleRetake}
+                >
+                  Retake
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

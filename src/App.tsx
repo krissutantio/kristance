@@ -3,12 +3,12 @@ import type { Session } from '@supabase/supabase-js';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
-import { HomeScreen } from './components/HomeScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
 import { TabPlaceholder } from './components/TabPlaceholder';
+import { TodayScreen } from './components/TodayScreen';
 import { importAesKey } from './lib/crypto';
 import { registerServiceWorker } from './lib/pwa';
 import { formatError, isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
@@ -353,7 +353,7 @@ export function App() {
 
       <main className={`ios-content ${isCenteredTab ? 'centered' : ''}`}>
         {activeTab === 'today' && (
-          <HomeScreen
+          <TodayScreen
             profile={profile}
             partner={partner}
             couple={couple}

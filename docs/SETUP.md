@@ -4,6 +4,32 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 2: Encrypted Clips & Storage Setup (2 minutes)
+
+No new environment variables are needed — your existing Cloudflare Pages + Supabase setup stays the same!
+
+### 1. Push Step 2 to GitHub
+From the `Kristance` folder in Terminal:
+```bash
+git push
+```
+
+### 2. Run the Step 2 database & storage script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Copy the entire contents of [supabase/migrations/002_step2_clips.sql](../supabase/migrations/002_step2_clips.sql) and paste it in.
+3. Click **Run**. You should see **Success. No rows returned**.
+   *(This creates the private `couple-media` encrypted storage bucket, `clips` and `clip_reactions` tables, least-privilege grants, strict Row-Level Security, and Realtime sync.)*
+
+### 3. Test Step 2 on both iPhones
+1. Wait ~1 minute for Cloudflare Pages to redeploy, then force-close and reopen **Kristance** on both iPhones.
+2. On your phone, tap **+ Record** (or the rose **Record 2–4s** tile for the current hour). Record a quick clip, add an optional caption, and tap **Encrypt & Share**.
+3. On your partner's phone, confirm your clip appears live on her **Today** timeline (within seconds!), tap it, watch & hear it, and check the `"cached"` label on replay.
+4. Send an **emoji reaction** and a **voice note reaction** back and forth.
+5. Try **Save to iPhone** (Share Sheet → *Save Video*) and **Delete** on a test clip to confirm deletion works cleanly from both storage and timeline.
+6. Check **You → Local Media Cache** to see encrypted clips cached locally (protecting Supabase's 5 GB/month free bandwidth limit).
+
+---
+
 ## Step 1: Supabase Free Plan Setup (Sign-in, Pairing & E2EE)
 
 ### 1. Push Step 1 to GitHub

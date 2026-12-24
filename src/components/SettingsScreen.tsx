@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { encodeRecoveryCode } from '../lib/crypto';
+import { formatBytes } from '../lib/media';
+import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 
@@ -37,6 +39,18 @@ export function SettingsScreen({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cacheStats, setCacheStats] = useState<MediaCacheStats>({ count: 0, totalBytes: 0 });
+  const [cacheClearedMsg, setCacheClearedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getMediaCacheStats().then((stats) => {
+      if (active) setCacheStats(stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -71,6 +85,7 @@ export function SettingsScreen({
       const { error: rpcErr } = await supabase.rpc('unpair_couple');
       if (rpcErr) throw rpcErr;
       await deleteCoupleKey(couple.id);
+      await clearMediaCache();
       onUnpaired();
     } catch (err) {
       setError(formatError(err, 'Could not unpair.'));
@@ -87,6 +102,7 @@ export function SettingsScreen({
       const { error: rpcErr } = await supabase.rpc('delete_my_account');
       if (rpcErr) throw rpcErr;
       await clearAllVaultKeys();
+      await clearMediaCache();
       await supabase.auth.signOut();
       onAccountDeleted();
     } catch (err) {
@@ -156,6 +172,33 @@ export function SettingsScreen({
           )}
         </section>
       )}
+
+      <section className="card">
+        <h2 className="card-title">Local Media Cache</h2>
+        <p className="card-desc">
+          Watched clips stay cached encrypted on this iPhone so replays don&apos;t use up Supabase&apos;s free monthly bandwidth.
+        </p>
+        <div className="diag-row" style={{ borderBottom: 'none', paddingTop: 0 }}>
+          <span className="diag-key">Cached items</span>
+          <span className="diag-val">
+            {cacheStats.count} ({formatBytes(cacheStats.totalBytes)})
+          </span>
+        </div>
+        {cacheClearedMsg && <div className="notice notice-sage">{cacheClearedMsg}</div>}
+        <button
+          type="button"
+          className="btn btn-secondary btn-full"
+          disabled={cacheStats.count === 0}
+          onClick={() => {
+            void clearMediaCache().then(() => {
+              setCacheStats({ count: 0, totalBytes: 0 });
+              setCacheClearedMsg('Cleared cached clips from this iPhone.');
+            });
+          }}
+        >
+          Clear Cached Clips
+        </button>
+      </section>
 
       <section className="card">
         <h2 className="card-title">iPhone Hardware Check</h2>

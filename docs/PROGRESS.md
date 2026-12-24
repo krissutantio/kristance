@@ -3,8 +3,8 @@
 | Step | Milestone | Status |
 | --- | --- | --- |
 | 0 | iPhone PWA Spike (camera, voice note, notifications) | Confirmed on iPhone (iOS 26.6.1) |
-| 1 | Sign-in, long-distance pairing & end-to-end encryption | Built — awaiting Supabase setup & two-iPhone confirmation |
-| 2 | Recording, uploading & viewing encrypted clips | Pending |
+| 1 | Sign-in, long-distance pairing & end-to-end encryption | Confirmed on both iPhones |
+| 2 | Recording, uploading & viewing encrypted clips | Built — awaiting SQL run & two-iPhone confirmation |
 | 3 | Hourly prompts, waking hours & time zones | Pending |
 | 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Pending |
 | 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Pending |
@@ -24,6 +24,16 @@
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
+
+### 2026-12-24 — Step 2 built
+- Added `supabase/migrations/002_step2_clips.sql`: private `couple-media` encrypted Storage bucket (`application/octet-stream`), `clips` and `clip_reactions` tables, explicit `authenticated` grants, paired-couple RLS, and Realtime publication.
+- Built `src/lib/mediaCache.ts` (80 MB LRU encrypted IndexedDB cache), `src/lib/timeline.ts` (date/hour helpers), and `src/lib/clipsApi.ts` (encrypt, upload, cached download/decrypt, reactions, delete with storage cleanup).
+- Built `TodayScreen.tsx` (side-by-side hourly timeline, neutral `"busy or asleep"` cards, date nav, live Realtime), `ClipRecorderModal.tsx` (verified 480p 2–4s MP4 capture + optional encrypted caption), and `ClipViewerModal.tsx` (playback, emoji + voice-note reactions, save to iPhone, delete).
+- Wired `TodayScreen` into `App.tsx`, added Local Media Cache controls to `SettingsScreen.tsx` (**You** tab), and added `scripts/test-timeline.mjs` (`npm test`).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-24 — Step 1 confirmed on both iPhones
+- Both phones signed in, paired long-distance, and exchanged real-time end-to-end encrypted hellos.
 
 ### 2026-12-23 — Step 1 fix: Explicit Postgres table grants (42501)
 - Added least-privilege `GRANT` statements for `authenticated` on `profiles`, `couples`, `encrypted_pings`, and `my_couple_id()` in `supabase/migrations/001_step1_auth_pairing.sql` to fix `permission denied for table profiles (code: 42501)` on newer Supabase projects.

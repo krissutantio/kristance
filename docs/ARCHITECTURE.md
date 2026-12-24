@@ -28,6 +28,23 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - Scrolling happens **only inside `.ios-content`** between the top and bottom bars.
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 
+## Step 2 architecture: encrypted clips, reactions & local caching
+
+### Storage & database (`supabase/migrations/002_step2_clips.sql`)
+- **Private Storage bucket `couple-media`:** Accepts encrypted `application/octet-stream` payloads only (5 MB ceiling per object). Paths follow `{couple_id}/clips/{clip_id}.enc` and `{couple_id}/voices/{reaction_id}.enc`. Storage RLS restricts `SELECT`, `INSERT`, and `DELETE` strictly to paired members of `couple_id`.
+- **`public.clips`:** One clip per user per `(local_date, hour_slot)`. Stores ciphertext path, `media_iv`, `mime_type`, `duration_ms`, encrypted `size_bytes`, optional `caption_ciphertext` / `caption_iv`, `recorded_at`, and `expires_at` (`now() + 30 days`).
+- **`public.clip_reactions`:** Emoji (`emoji_ciphertext`, `emoji_iv`) and voice-note (`voice_storage_path`, `voice_iv`, `voice_mime_type`, `voice_duration_ms`, `voice_size_bytes`) reactions cascading on clip delete.
+- Explicit `GRANT` statements for `authenticated` + strict paired-couple RLS + Realtime publication.
+
+### Client-side encrypted media cache (`src/lib/mediaCache.ts`)
+- Dedicated IndexedDB database (`kristance-media-cache`) stores **encrypted** ciphertext bytes (`80 MB` LRU cap), keeping cached clips unreadable at rest while avoiding repeat Supabase Storage downloads (protecting the 5 GB/month free bandwidth cap).
+- Decrypts on demand in memory via Web Crypto (`AES-GCM-256`). Uploaders cache their own ciphertext immediately after upload.
+
+### Step 2 UI components
+- `TodayScreen.tsx` — date navigation strip, side-by-side 2-column hourly timeline (newest hour first), neutral `"busy or asleep"` cards for missed/quiet hours, live Realtime updates for clips & reactions.
+- `ClipRecorderModal.tsx` — full-height iOS modal sheet using verified `Balanced (480p)` preset (~532 KB / 4s MP4), front/back flip, 4s auto-stop, optional encrypted caption.
+- `ClipViewerModal.tsx` — full-height iOS viewer sheet with cached decrypt playback, 6 quick emoji reactions, encrypted voice-note recorder/player (up to 15s), **Save to iPhone**, and 2-tap **Delete**.
+
 ## Step 1 architecture: auth, pairing & E2EE
 
 ### Database schema (`supabase/migrations/001_step1_auth_pairing.sql`)

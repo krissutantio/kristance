@@ -1,0 +1,270 @@
+import { decryptBytes, encryptBytes, encryptText } from './crypto';
+import { deleteCachedMedia, getCachedMedia, putCachedMedia } from './mediaCache';
+import { MEDIA_BUCKET, supabase, type ClipReactionRow, type ClipRow } from './supabase';
+import { buildClipStoragePath, buildVoiceStoragePath } from './timeline';
+
+function toBlobBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
+export interface UploadEncryptedClipParams {
+  coupleId: string;
+  userId: string;
+  aesKey: CryptoKey;
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+  localDate: string;
+  hourSlot: number;
+  caption?: string;
+}
+
+export async function uploadEncryptedClip({
+  coupleId,
+  userId,
+  aesKey,
+  blob,
+  mimeType,
+  durationMs,
+  localDate,
+  hourSlot,
+  caption,
+}: UploadEncryptedClipParams): Promise<ClipRow> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const clipId = crypto.randomUUID();
+  const storagePath = buildClipStoragePath(coupleId, clipId);
+
+  const rawBytes = new Uint8Array(await blob.arrayBuffer());
+  const encryptedMedia = await encryptBytes(aesKey, rawBytes);
+
+  let captionCiphertext: string | null = null;
+  let captionIv: string | null = null;
+  const trimmedCaption = caption?.trim() ?? '';
+  if (trimmedCaption) {
+    const encryptedCaption = await encryptText(aesKey, trimmedCaption);
+    captionCiphertext = encryptedCaption.ciphertext;
+    captionIv = encryptedCaption.iv;
+  }
+
+  const encryptedBlob = new Blob([toBlobBuffer(encryptedMedia.ciphertext)], {
+    type: 'application/octet-stream',
+  });
+
+  const { error: uploadErr } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, encryptedBlob, {
+      contentType: 'application/octet-stream',
+      upsert: false,
+    });
+  if (uploadErr) throw uploadErr;
+
+  const { data, error: insertErr } = await supabase
+    .from('clips')
+    .insert({
+      id: clipId,
+      couple_id: coupleId,
+      user_id: userId,
+      local_date: localDate,
+      hour_slot: hourSlot,
+      storage_path: storagePath,
+      media_iv: encryptedMedia.iv,
+      mime_type: mimeType || 'video/mp4',
+      duration_ms: Math.max(100, Math.round(durationMs)),
+      size_bytes: encryptedMedia.ciphertext.byteLength,
+      caption_ciphertext: captionCiphertext,
+      caption_iv: captionIv,
+    })
+    .select('*')
+    .single();
+
+  if (insertErr) {
+    // Clean up orphaned ciphertext object if DB row insert fails
+    void supabase.storage.from(MEDIA_BUCKET).remove([storagePath]).catch(() => {});
+    throw insertErr;
+  }
+
+  // Cache encrypted bytes locally so the uploader never re-downloads their own clip
+  await putCachedMedia(storagePath, encryptedMedia.ciphertext);
+
+  return data as ClipRow;
+}
+
+export interface LoadDecryptedMediaParams {
+  storagePath: string;
+  iv: string;
+  mimeType: string;
+  aesKey: CryptoKey;
+}
+
+export async function loadDecryptedMediaBlob({
+  storagePath,
+  iv,
+  mimeType,
+  aesKey,
+}: LoadDecryptedMediaParams): Promise<{ blob: Blob; fromCache: boolean }> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  let ciphertext = await getCachedMedia(storagePath);
+  let fromCache = true;
+
+  if (!ciphertext) {
+    fromCache = false;
+    const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(storagePath);
+    if (error) throw error;
+    ciphertext = new Uint8Array(await data.arrayBuffer());
+    await putCachedMedia(storagePath, ciphertext);
+  }
+
+  const plainBytes = await decryptBytes(aesKey, { ciphertext, iv });
+  return {
+    blob: new Blob([toBlobBuffer(plainBytes)], { type: mimeType }),
+    fromCache,
+  };
+}
+
+export async function deleteClipAndMedia(
+  clip: ClipRow,
+  reactions: ClipReactionRow[],
+): Promise<void> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const paths = [clip.storage_path];
+  for (const r of reactions) {
+    if (r.voice_storage_path) {
+      paths.push(r.voice_storage_path);
+    }
+  }
+
+  const { error: removeErr } = await supabase.storage.from(MEDIA_BUCKET).remove(paths);
+  if (removeErr) throw removeErr;
+
+  await Promise.all(paths.map((p) => deleteCachedMedia(p)));
+
+  const { error: delErr } = await supabase.from('clips').delete().eq('id', clip.id);
+  if (delErr) throw delErr;
+}
+
+export interface SendEmojiReactionParams {
+  clipId: string;
+  coupleId: string;
+  userId: string;
+  aesKey: CryptoKey;
+  emoji: string;
+}
+
+export async function sendEmojiReaction({
+  clipId,
+  coupleId,
+  userId,
+  aesKey,
+  emoji,
+}: SendEmojiReactionParams): Promise<ClipReactionRow> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const encrypted = await encryptText(aesKey, emoji);
+  const { data, error } = await supabase
+    .from('clip_reactions')
+    .insert({
+      clip_id: clipId,
+      couple_id: coupleId,
+      user_id: userId,
+      kind: 'emoji',
+      emoji_ciphertext: encrypted.ciphertext,
+      emoji_iv: encrypted.iv,
+    })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as ClipReactionRow;
+}
+
+export interface SendVoiceReactionParams {
+  clipId: string;
+  coupleId: string;
+  userId: string;
+  aesKey: CryptoKey;
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+}
+
+export async function sendVoiceReaction({
+  clipId,
+  coupleId,
+  userId,
+  aesKey,
+  blob,
+  mimeType,
+  durationMs,
+}: SendVoiceReactionParams): Promise<ClipReactionRow> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const reactionId = crypto.randomUUID();
+  const storagePath = buildVoiceStoragePath(coupleId, reactionId);
+  const rawBytes = new Uint8Array(await blob.arrayBuffer());
+  const encrypted = await encryptBytes(aesKey, rawBytes);
+
+  const encryptedBlob = new Blob([toBlobBuffer(encrypted.ciphertext)], {
+    type: 'application/octet-stream',
+  });
+
+  const { error: uploadErr } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, encryptedBlob, {
+      contentType: 'application/octet-stream',
+      upsert: false,
+    });
+  if (uploadErr) throw uploadErr;
+
+  const { data, error: insertErr } = await supabase
+    .from('clip_reactions')
+    .insert({
+      id: reactionId,
+      clip_id: clipId,
+      couple_id: coupleId,
+      user_id: userId,
+      kind: 'voice',
+      voice_storage_path: storagePath,
+      voice_iv: encrypted.iv,
+      voice_mime_type: mimeType || 'audio/mp4',
+      voice_duration_ms: Math.max(100, Math.round(durationMs)),
+      voice_size_bytes: encrypted.ciphertext.byteLength,
+    })
+    .select('*')
+    .single();
+
+  if (insertErr) {
+    void supabase.storage.from(MEDIA_BUCKET).remove([storagePath]).catch(() => {});
+    throw insertErr;
+  }
+
+  await putCachedMedia(storagePath, encrypted.ciphertext);
+  return data as ClipReactionRow;
+}
+
+export async function deleteReaction(reaction: ClipReactionRow): Promise<void> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  if (reaction.voice_storage_path) {
+    await supabase.storage.from(MEDIA_BUCKET).remove([reaction.voice_storage_path]);
+    await deleteCachedMedia(reaction.voice_storage_path);
+  }
+
+  const { error } = await supabase.from('clip_reactions').delete().eq('id', reaction.id);
+  if (error) throw error;
+}
