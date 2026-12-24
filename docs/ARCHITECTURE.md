@@ -33,7 +33,8 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 ### Database (`supabase/migrations/003_step3_prompts.sql`)
 - Extended `public.profiles` with `wake_hour`, `sleep_hour`, `prompt_mode` (`hourly` | `low_key`), `prompts_paused`, `prompts_paused_until`, and `last_prompted_slot`.
-- Added `public.push_subscriptions` (`user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`) with explicit `authenticated` grants and user-scoped RLS (`user_id = auth.uid()`).
+- Added `public.push_subscriptions` (`user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`) with explicit `authenticated` and `service_role` grants and user-scoped RLS (`user_id = auth.uid()`).
+- **Supabase grant rule (Steps 1–6):** Newer Supabase projects do not auto-grant privileges on SQL-Editor-created tables; always include explicit least-privilege `GRANT`s for both `authenticated` and `service_role` (when accessed by Edge Functions).
 
 ### Edge Function (`supabase/functions/kristance-scheduler/index.ts`)
 - Runs on Deno using `npm:@supabase/supabase-js@2` and `npm:web-push@3.6.7`.

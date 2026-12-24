@@ -39,7 +39,12 @@ create index if not exists push_subscriptions_user_idx
 -- 3. Least-Privilege Grants & Strict Row-Level Security (RLS)
 -- ---------------------------------------------------------------------------
 
-grant select, insert, update, delete on public.push_subscriptions to authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.push_subscriptions to authenticated, service_role;
+grant select, update on public.profiles to service_role;
+grant select on public.couples to service_role;
+grant select, delete on public.clips to service_role;
+grant select, delete on public.clip_reactions to service_role;
 
 alter table public.push_subscriptions enable row level security;
 

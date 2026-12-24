@@ -25,6 +25,9 @@
 
 ## Changelog
 
+### 2026-12-24 — Step 3 fix: Explicit `service_role` grants for Edge Function
+- Added least-privilege `service_role` grants on `push_subscriptions`, `profiles`, `couples`, `clips`, and `clip_reactions` in `supabase/migrations/003_step3_prompts.sql` to resolve `HTTP 500: permission denied for table push_subscriptions`.
+
 ### 2026-12-24 — Step 3 fixes: iOS text selection, Edge Function error unwrap & clean push refresh
 - Moved `-webkit-user-select: none` / `-webkit-touch-callout: none` onto `*, *::before, *::after` (with opt-in for inputs, selects, textareas, `.mono-box`, and `.selectable`) so iOS Safari cannot highlight `"busy or asleep"` or tiles.
 - Updated `subscribeToRemotePush()` in `src/lib/push.ts` to unsubscribe and recreate the subscription when forced or when `applicationServerKey` differs from `VITE_VAPID_PUBLIC_KEY`.
