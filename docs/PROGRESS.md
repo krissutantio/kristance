@@ -25,6 +25,9 @@
 
 ## Changelog
 
+### 2026-12-24 — Polish: Disable accidental text selection on tiles & chrome
+- Disabled `user-select` and iOS touch callouts globally in `src/styles/app.css` while keeping inputs, textareas, selects, and copyable `.mono-box` codes selectable.
+
 ### 2026-12-24 — Step 3 built
 - Added `supabase/migrations/003_step3_prompts.sql` (prompt fields on `profiles`, `push_subscriptions` with explicit `authenticated` grants & strict RLS) and `supabase/migrations/004_step3_cron_schedule.sql` (secret-free `pg_cron` + `pg_net` template).
 - Built `supabase/functions/kristance-scheduler/index.ts` (Deno Edge Function supporting `test_me`, `hourly_tick`, and 30-day `cleanup` with generic content-free push text and stale `404`/`410` token pruning).

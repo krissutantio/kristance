@@ -27,6 +27,7 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - Fixed Instagram-style **5-tab bottom bar** (`Today` · `OOTD` · `Pets` · `Visit` · `You`, respects `env(safe-area-inset-bottom)`).
 - Scrolling happens **only inside `.ios-content`** between the top and bottom bars.
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
+- Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
 ## Step 3 architecture: hourly prompts, time zones & 30-day cleanup
 
