@@ -10,6 +10,7 @@ import { SetupMissingCard } from './components/SetupMissingCard';
 import { TabPlaceholder } from './components/TabPlaceholder';
 import { TodayScreen } from './components/TodayScreen';
 import { importAesKey } from './lib/crypto';
+import { syncCurrentPushSubscription } from './lib/pushApi';
 import { registerServiceWorker } from './lib/pwa';
 import { formatError, isSupabaseConfigured, supabase, type Couple, type Profile } from './lib/supabase';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
@@ -147,6 +148,7 @@ export function App() {
           const imported = await importAesKey(local.keyBytes);
           setStoredKey(local);
           setAesKey(imported);
+          void syncCurrentPushSubscription(userId);
         } else {
           setStoredKey(null);
           setAesKey(null);
@@ -360,6 +362,7 @@ export function App() {
             storedKey={storedKey}
             aesKey={aesKey}
             onRecoverySaved={() => void loadAccountState(session)}
+            onProfileUpdated={() => void loadAccountState(session)}
           />
         )}
 
@@ -373,6 +376,7 @@ export function App() {
             partner={partner}
             couple={couple}
             storedKey={storedKey}
+            onProfileUpdated={() => void loadAccountState(session)}
             onOpenHardwareCheck={() => setShowHardwareCheck(true)}
             onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
             onUnpaired={() => {

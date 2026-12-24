@@ -1,0 +1,413 @@
+// Kristance Step 3 Edge Function: Hourly Web Push Prompts & 30-Day Media Cleanup
+// Deploy with: supabase functions deploy kristance-scheduler --no-verify-jwt
+// (This function enforces its own auth: JWT for "test_me", CRON_SECRET for "hourly_tick" & "cleanup".)
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const MEDIA_BUCKET = 'couple-media';
+
+interface ProfileRow {
+  id: string;
+  couple_id: string | null;
+  timezone: string;
+  wake_hour: number;
+  sleep_hour: number;
+  prompt_mode: 'hourly' | 'low_key';
+  prompts_paused: boolean;
+  prompts_paused_until: string | null;
+  last_prompted_slot: string | null;
+}
+
+interface PushSubRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+interface ClipRefRow {
+  id: string;
+  user_id: string;
+  local_date: string;
+  hour_slot: number;
+}
+
+function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+  });
+}
+
+function getLocalClockInTimezone(date: Date, timeZone: string): { localDate: string; localHour: number } {
+  let safeTz = timeZone || 'UTC';
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: safeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    safeTz = 'UTC';
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: safeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+  }
+
+  const parts = formatter.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    map[part.type] = part.value;
+  }
+  const hourRaw = Number.parseInt(map.hour ?? '0', 10);
+  return {
+    localDate: `${map.year}-${map.month}-${map.day}`,
+    localHour: Number.isNaN(hourRaw) ? 0 : hourRaw % 24,
+  };
+}
+
+function getActiveWakingHours(wakeHour: number, sleepHour: number): number[] {
+  const start = Math.max(0, Math.min(23, wakeHour));
+  const end = Math.max(0, Math.min(23, sleepHour));
+  const hours: number[] = [];
+
+  if (start <= end) {
+    for (let h = start; h <= end; h += 1) hours.push(h);
+  } else {
+    for (let h = start; h <= 23; h += 1) hours.push(h);
+    for (let h = 0; h <= end; h += 1) hours.push(h);
+  }
+  return hours;
+}
+
+function getLowKeyHours(wakeHour: number, sleepHour: number): number[] {
+  const active = getActiveWakingHours(wakeHour, sleepHour);
+  if (active.length <= 4) return active;
+
+  const picks = new Set<number>();
+  for (let i = 0; i < 4; i += 1) {
+    const idx = Math.round((i * (active.length - 1)) / 3);
+    picks.add(active[idx]);
+  }
+  return active.filter((h) => picks.has(h));
+}
+
+function shouldPromptUser(
+  profile: ProfileRow,
+  localDate: string,
+  localHour: number,
+  alreadyPostedThisHour: boolean,
+  nowMs: number,
+): boolean {
+  if (profile.prompts_paused) return false;
+  if (profile.prompts_paused_until) {
+    const untilMs = new Date(profile.prompts_paused_until).getTime();
+    if (!Number.isNaN(untilMs) && untilMs > nowMs) return false;
+  }
+
+  const slotKey = `${localDate}-${localHour}`;
+  if (profile.last_prompted_slot === slotKey) return false;
+  if (alreadyPostedThisHour) return false;
+
+  const active = getActiveWakingHours(profile.wake_hour, profile.sleep_hour);
+  if (!active.includes(localHour)) return false;
+
+  if (profile.prompt_mode === 'low_key') {
+    const lowKey = getLowKeyHours(profile.wake_hour, profile.sleep_hour);
+    return lowKey.includes(localHour);
+  }
+
+  return true;
+}
+
+async function sendToSubscriptions(
+  adminClient: ReturnType<typeof createClient>,
+  subs: PushSubRow[],
+  payload: { title: string; body: string; tag: string },
+): Promise<{ sent: number; failed: number; pruned: number }> {
+  let sent = 0;
+  let failed = 0;
+  const staleIds: string[] = [];
+
+  for (const sub of subs) {
+    try {
+      await webpush.sendNotification(
+        {
+          endpoint: sub.endpoint,
+          keys: { p256dh: sub.p256dh, auth: sub.auth },
+        },
+        JSON.stringify(payload),
+      );
+      sent += 1;
+    } catch (err) {
+      const statusCode =
+        err && typeof err === 'object' && 'statusCode' in err
+          ? Number((err as { statusCode: unknown }).statusCode)
+          : 0;
+      if (statusCode === 404 || statusCode === 410) {
+        staleIds.push(sub.id);
+      } else {
+        failed += 1;
+      }
+    }
+  }
+
+  if (staleIds.length > 0) {
+    await adminClient.from('push_subscriptions').delete().in('id', staleIds);
+  }
+
+  return { sent, failed, pruned: staleIds.length };
+}
+
+async function cleanupExpiredMedia(
+  adminClient: ReturnType<typeof createClient>,
+): Promise<{ deletedClips: number; deletedObjects: number }> {
+  const nowIso = new Date().toISOString();
+  const { data: expiredClips, error: clipsErr } = await adminClient
+    .from('clips')
+    .select('id, storage_path')
+    .lte('expires_at', nowIso)
+    .limit(100);
+
+  if (clipsErr || !expiredClips || expiredClips.length === 0) {
+    return { deletedClips: 0, deletedObjects: 0 };
+  }
+
+  const clipIds = expiredClips.map((c: { id: string }) => c.id);
+  const paths: string[] = expiredClips
+    .map((c: { storage_path: string }) => c.storage_path)
+    .filter(Boolean);
+
+  const { data: voiceRows } = await adminClient
+    .from('clip_reactions')
+    .select('voice_storage_path')
+    .in('clip_id', clipIds)
+    .not('voice_storage_path', 'is', null);
+
+  if (voiceRows) {
+    for (const row of voiceRows as Array<{ voice_storage_path: string | null }>) {
+      if (row.voice_storage_path) paths.push(row.voice_storage_path);
+    }
+  }
+
+  let deletedObjects = 0;
+  if (paths.length > 0) {
+    const { error: rmErr } = await adminClient.storage.from(MEDIA_BUCKET).remove(paths);
+    if (!rmErr) deletedObjects = paths.length;
+  }
+
+  const { error: delErr } = await adminClient.from('clips').delete().in('id', clipIds);
+  if (delErr) {
+    return { deletedClips: 0, deletedObjects };
+  }
+
+  return { deletedClips: clipIds.length, deletedObjects };
+}
+
+const PROMPT_BODIES = [
+  'Time for a quick 2–4s clip?',
+  'Little moment check-in — whenever you are free.',
+  'Say hi to your partner with a quick clip.',
+  'Ready for a cozy snapshot of your hour?',
+];
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
+  const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
+  const vapidSubject = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:kristance@example.com';
+  const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return jsonResponse({ error: 'Server missing Supabase environment variables.' }, 500);
+  }
+
+  let action = 'hourly_tick';
+  try {
+    const body = (await req.json()) as { action?: string };
+    if (body && typeof body.action === 'string') {
+      action = body.action;
+    }
+  } catch {
+    // Allow empty POST body to default to hourly_tick
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  if (action === 'test_me') {
+    if (!vapidPublicKey || !vapidPrivateKey) {
+      return jsonResponse({ error: 'VAPID keys are not configured in Supabase secrets yet.' }, 500);
+    }
+    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!jwt) {
+      return jsonResponse({ error: 'Missing Authorization bearer token.' }, 401);
+    }
+
+    const { data: userData, error: userErr } = await adminClient.auth.getUser(jwt);
+    if (userErr || !userData.user) {
+      return jsonResponse({ error: 'Invalid or expired session.' }, 401);
+    }
+
+    const { data: subs, error: subsErr } = await adminClient
+      .from('push_subscriptions')
+      .select('id, user_id, endpoint, p256dh, auth')
+      .eq('user_id', userData.user.id);
+
+    if (subsErr) {
+      return jsonResponse({ error: subsErr.message }, 500);
+    }
+
+    if (!subs || subs.length === 0) {
+      return jsonResponse({ error: 'No push subscription saved for this iPhone yet. Tap Enable Prompts first.' }, 400);
+    }
+
+    const stats = await sendToSubscriptions(adminClient, subs as PushSubRow[], {
+      title: 'Kristance',
+      body: 'Hourly prompts are connected!',
+      tag: 'kristance-test',
+    });
+
+    return jsonResponse({ ok: true, ...stats });
+  }
+
+  // Scheduled actions require CRON_SECRET
+  const providedSecret = req.headers.get('x-cron-secret') ?? '';
+  if (!cronSecret || providedSecret !== cronSecret) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  if (action === 'cleanup') {
+    const result = await cleanupExpiredMedia(adminClient);
+    return jsonResponse({ ok: true, ...result });
+  }
+
+  if (action !== 'hourly_tick') {
+    return jsonResponse({ error: `Unknown action: ${action}` }, 400);
+  }
+
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    return jsonResponse({ error: 'VAPID keys are not configured.' }, 500);
+  }
+  webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const sinceIso = new Date(nowMs - 36 * 60 * 60 * 1000).toISOString();
+
+  const { data: couples } = await adminClient
+    .from('couples')
+    .select('id')
+    .eq('status', 'paired');
+
+  const coupleIds = (couples ?? []).map((c: { id: string }) => c.id);
+  if (coupleIds.length === 0) {
+    return jsonResponse({ ok: true, prompted: 0, sent: 0, failed: 0, pruned: 0 });
+  }
+
+  const { data: profiles } = await adminClient
+    .from('profiles')
+    .select(
+      'id, couple_id, timezone, wake_hour, sleep_hour, prompt_mode, prompts_paused, prompts_paused_until, last_prompted_slot',
+    )
+    .in('couple_id', coupleIds);
+
+  const { data: allSubs } = await adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth');
+  const { data: recentClips } = await adminClient
+    .from('clips')
+    .select('id, user_id, local_date, hour_slot')
+    .in('couple_id', coupleIds)
+    .gte('recorded_at', sinceIso);
+
+  const subsByUser = new Map<string, PushSubRow[]>();
+  for (const sub of (allSubs ?? []) as PushSubRow[]) {
+    const list = subsByUser.get(sub.user_id) ?? [];
+    list.push(sub);
+    subsByUser.set(sub.user_id, list);
+  }
+
+  const postedKeys = new Set<string>();
+  for (const clip of (recentClips ?? []) as ClipRefRow[]) {
+    postedKeys.add(`${clip.user_id}:${clip.local_date}-${clip.hour_slot}`);
+  }
+
+  let prompted = 0;
+  let totalSent = 0;
+  let totalFailed = 0;
+  let totalPruned = 0;
+
+  for (const profile of (profiles ?? []) as ProfileRow[]) {
+    const userSubs = subsByUser.get(profile.id) ?? [];
+    if (userSubs.length === 0) continue;
+
+    const { localDate, localHour } = getLocalClockInTimezone(now, profile.timezone);
+    const alreadyPosted = postedKeys.has(`${profile.id}:${localDate}-${localHour}`);
+
+    if (!shouldPromptUser(profile, localDate, localHour, alreadyPosted, nowMs)) {
+      continue;
+    }
+
+    const bodyText = PROMPT_BODIES[localHour % PROMPT_BODIES.length];
+    const stats = await sendToSubscriptions(adminClient, userSubs, {
+      title: 'Kristance',
+      body: bodyText,
+      tag: 'kristance-prompt',
+    });
+
+    totalSent += stats.sent;
+    totalFailed += stats.failed;
+    totalPruned += stats.pruned;
+
+    if (stats.sent > 0) {
+      prompted += 1;
+      await adminClient
+        .from('profiles')
+        .update({ last_prompted_slot: `${localDate}-${localHour}` })
+        .eq('id', profile.id);
+    }
+  }
+
+  let cleanup: { deletedClips: number; deletedObjects: number } | undefined;
+  if (now.getUTCHours() === 4) {
+    cleanup = await cleanupExpiredMedia(adminClient);
+  }
+
+  return jsonResponse({
+    ok: true,
+    prompted,
+    sent: totalSent,
+    failed: totalFailed,
+    pruned: totalPruned,
+    ...(cleanup ? { cleanup } : {}),
+  });
+});

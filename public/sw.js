@@ -11,6 +11,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   let title = 'Kristance';
   let body = 'Time for a quick moment';
+  let tag = 'kristance-prompt';
 
   if (event.data) {
     try {
@@ -20,6 +21,9 @@ self.addEventListener('push', (event) => {
       }
       if (payload && typeof payload.body === 'string' && payload.body.trim()) {
         body = payload.body.trim();
+      }
+      if (payload && typeof payload.tag === 'string' && payload.tag.trim()) {
+        tag = payload.tag.trim();
       }
     } catch {
       const text = event.data.text();
@@ -34,7 +38,8 @@ self.addEventListener('push', (event) => {
       body,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: 'kristance-push',
+      tag,
+      data: { url: '/' },
     }),
   );
 });

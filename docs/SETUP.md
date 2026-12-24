@@ -4,6 +4,62 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Step 3: Hourly Prompts, Waking Hours & 30-Day Cleanup Setup
+
+Everything stays 100% on the free plans. **Never** put `VAPID_PRIVATE_KEY`, `CRON_SECRET`, or `service_role` in Cloudflare Pages or Git.
+
+### 1. Push Step 3 to GitHub
+```bash
+git push
+```
+
+### 2. Generate your VAPID push keys (on your Mac)
+```bash
+npm run push:vapid
+```
+This saves both keys in local `.env.local` (ignored by Git) and prints **only the public key**.
+
+### 3. Add the PUBLIC key to Cloudflare Pages
+1. Open **Cloudflare Dashboard** → **Workers & Pages** → **kristance** → **Settings** → **Variables and Secrets**.
+2. Add:
+   - `VITE_VAPID_PUBLIC_KEY` = *(the public key printed above)*
+3. Trigger a redeploy (**Deployments** → `...` → **Retry deployment**).
+
+### 4. Run the Step 3 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/003_step3_prompts.sql](../supabase/migrations/003_step3_prompts.sql) and click **Run**.
+
+### 5. Deploy the `kristance-scheduler` Edge Function & set server secrets
+Using the Supabase CLI (or Supabase Dashboard → **Edge Functions** → **Deploy a new function** using `supabase/functions/kristance-scheduler/index.ts`):
+```bash
+supabase login
+supabase link --project-ref <YOUR_PROJECT_REF>
+supabase functions deploy kristance-scheduler --no-verify-jwt
+```
+*(Note: `--no-verify-jwt` is safe here because the function enforces its own auth: user JWT for `test_me`, and `CRON_SECRET` for `hourly_tick` & `cleanup`.)*
+
+Now generate a random secret string for `CRON_SECRET` (e.g. `openssl rand -hex 24`) and add these **Supabase Edge Function secrets** (Dashboard → **Project Settings / Edge Functions → Secrets**, or CLI `supabase secrets set`):
+- `VAPID_PUBLIC_KEY` = *(same public key)*
+- `VAPID_PRIVATE_KEY` = *(from your local `.env.local` — NEVER commit or share!)*
+- `VAPID_SUBJECT` = `mailto:you@example.com`
+- `CRON_SECRET` = *(your random secret string)*
+
+### 6. Turn on the free hourly cron job
+1. Open [supabase/migrations/004_step3_cron_schedule.sql](../supabase/migrations/004_step3_cron_schedule.sql).
+2. Copy its text into **Supabase → SQL Editor → New query** and replace `<YOUR_PROJECT_REF>` and `<YOUR_CRON_SECRET>` **right inside the editor** (do not save real secrets into the repo!).
+3. Click **Run**.
+
+### 7. Test Step 3 on both iPhones
+1. Force-close and reopen **Kristance** from your Home Screen icon.
+2. Go to the **You** tab → **Prompts & Waking Hours**:
+   - Check your **Wake up**, **Wind down**, and **Time zone**.
+   - Tap **Enable Prompts** → allow notifications.
+   - Tap **Send Real Test Push** and confirm `"Hourly prompts are connected!"` arrives from Apple's push servers!
+3. Test toggling **Low-key (4/day)** (confirm it previews 4 local hours) and **Pause Until Tomorrow** (confirm the **Today** tab shows the `Prompts are paused · Resume` pill).
+4. Set back to **Hourly** / unpaused and wait for the top of an waking hour to confirm an automatic generic prompt arrives (never containing captions or private data).
+
+---
+
 ## Step 2: Encrypted Clips & Storage Setup (2 minutes)
 
 No new environment variables are needed — your existing Cloudflare Pages + Supabase setup stays the same!

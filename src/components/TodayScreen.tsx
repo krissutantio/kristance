@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
+import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { formatError, supabase, type ClipReactionRow, type ClipRow, type Couple, type Profile } from '../lib/supabase';
 import {
   buildDayHours,
@@ -19,6 +20,7 @@ interface TodayScreenProps {
   storedKey: StoredCoupleKey;
   aesKey: CryptoKey;
   onRecoverySaved: () => void;
+  onProfileUpdated: () => void;
 }
 
 export function TodayScreen({
@@ -28,6 +30,7 @@ export function TodayScreen({
   storedKey,
   aesKey,
   onRecoverySaved,
+  onProfileUpdated,
 }: TodayScreenProps) {
   const [todayDate] = useState(() => getLocalDateString());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
@@ -246,13 +249,32 @@ export function TodayScreen({
 
   const hours = useMemo(() => {
     const postedHours = clips.map((c) => c.hour_slot);
+    const wake = profile.wake_hour ?? 8;
+    const sleep = profile.sleep_hour ?? 22;
+    const normalRange = wake <= sleep;
     return buildDayHours({
       selectedDate,
       todayDate,
       currentHour,
       postedHours,
+      defaultStart: normalRange ? wake : 0,
+      defaultEnd: normalRange ? sleep : 23,
     });
-  }, [clips, selectedDate, todayDate, currentHour]);
+  }, [clips, selectedDate, todayDate, currentHour, profile.wake_hour, profile.sleep_hour]);
+
+  const promptsPaused = isCurrentlyPaused({
+    prompts_paused: profile.prompts_paused ?? false,
+    prompts_paused_until: profile.prompts_paused_until ?? null,
+  });
+
+  const handleResumePrompts = async () => {
+    if (!supabase) return;
+    const { error: updErr } = await supabase
+      .from('profiles')
+      .update({ prompts_paused: false, prompts_paused_until: null })
+      .eq('id', profile.id);
+    if (!updErr) onProfileUpdated();
+  };
 
   const clipsByHour = useMemo(() => {
     const map = new Map<number, { mine?: ClipRow; partner?: ClipRow }>();
@@ -412,6 +434,15 @@ export function TodayScreen({
       </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
+
+      {promptsPaused && (
+        <div className="pause-banner">
+          <span>Prompts are paused</span>
+          <button type="button" className="link-btn" onClick={() => void handleResumePrompts()}>
+            Resume
+          </button>
+        </div>
+      )}
 
       <div className="timeline-header">
         <span>{profile.display_name}</span>

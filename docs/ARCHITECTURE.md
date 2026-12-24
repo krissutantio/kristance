@@ -28,6 +28,28 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - Scrolling happens **only inside `.ios-content`** between the top and bottom bars.
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 
+## Step 3 architecture: hourly prompts, time zones & 30-day cleanup
+
+### Database (`supabase/migrations/003_step3_prompts.sql`)
+- Extended `public.profiles` with `wake_hour`, `sleep_hour`, `prompt_mode` (`hourly` | `low_key`), `prompts_paused`, `prompts_paused_until`, and `last_prompted_slot`.
+- Added `public.push_subscriptions` (`user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`) with explicit `authenticated` grants and user-scoped RLS (`user_id = auth.uid()`).
+
+### Edge Function (`supabase/functions/kristance-scheduler/index.ts`)
+- Runs on Deno using `npm:@supabase/supabase-js@2` and `npm:web-push@3.6.7`.
+- Actions:
+  - `test_me`: Authenticated user JWT sends one real APNs test push to the caller's saved device(s).
+  - `hourly_tick` (protected by `x-cron-secret`): Evaluates each paired user's **local clock** in `profile.timezone`, waking window (including overnight wrap), low-key 4/day schedule, pause/snooze state, already-posted check, and `last_prompted_slot` dedup. Sends **generic, content-free** prompts only and prunes `404`/`410` stale push tokens.
+  - `cleanup` (also runs automatically at 04:00 UTC during `hourly_tick`): Removes expired `clips` (`expires_at <= now()`) plus associated voice-reaction objects from `couple-media` storage and database rows.
+
+### Scheduler (`supabase/migrations/004_step3_cron_schedule.sql`)
+- Template enabling `pg_cron` + `pg_net` on Supabase Free to trigger `hourly_tick` every hour at `:00` using placeholders for `project_ref` and `CRON_SECRET`.
+
+### Client helpers & UI
+- `src/lib/promptSchedule.ts` — pure timezone, waking-window, low-key, pause/snooze helpers (tested via `scripts/test-schedule.mjs`).
+- `src/lib/pushApi.ts` — push subscription upsert/sync and `sendRealTestPush()`.
+- `PromptSettingsCard.tsx` — inside **You** tab; enables pushes, sends live test push, picks waking hours, timezone, Hourly vs Low-key, and pause/snooze controls.
+- `TodayScreen.tsx` — honors user's waking hours in timeline display and shows a compact one-tap **Prompts are paused · Resume** bar when paused.
+
 ## Step 2 architecture: encrypted clips, reactions & local caching
 
 ### Storage & database (`supabase/migrations/002_step2_clips.sql`)

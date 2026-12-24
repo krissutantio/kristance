@@ -17,7 +17,24 @@ export interface Profile {
   display_name: string;
   couple_id: string | null;
   timezone: string;
+  wake_hour?: number;
+  sleep_hour?: number;
+  prompt_mode?: 'hourly' | 'low_key';
+  prompts_paused?: boolean;
+  prompts_paused_until?: string | null;
+  last_prompted_slot?: string | null;
   created_at: string;
+}
+
+export interface PushSubscriptionRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  user_agent: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface EncryptedPing {

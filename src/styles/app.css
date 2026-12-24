@@ -1217,3 +1217,58 @@ details.sub-panel summary {
   flex-direction: column;
   gap: 8px;
 }
+
+/* Step 3 Additions: Prompt Schedule, Waking Hours & Pause Controls */
+
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.select-input {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.select-input:focus {
+  outline: 2px solid rgba(214, 110, 99, 0.35);
+  border-color: var(--primary);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toggle-checkbox {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.pause-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--amber-soft);
+  border: 1px solid #eed9b0;
+  color: #7c5412;
+  font-size: 13px;
+  font-weight: 600;
+}

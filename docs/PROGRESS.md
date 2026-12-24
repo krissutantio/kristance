@@ -4,8 +4,8 @@
 | --- | --- | --- |
 | 0 | iPhone PWA Spike (camera, voice note, notifications) | Confirmed on iPhone (iOS 26.6.1) |
 | 1 | Sign-in, long-distance pairing & end-to-end encryption | Confirmed on both iPhones |
-| 2 | Recording, uploading & viewing encrypted clips | Built — awaiting SQL run & two-iPhone confirmation |
-| 3 | Hourly prompts, waking hours & time zones | Pending |
+| 2 | Recording, uploading & viewing encrypted clips | Confirmed upload/persistence/cache on iPhone (awaiting partner check) |
+| 3 | Hourly prompts, waking hours & time zones | Built — awaiting Edge Function/cron setup & iPhone check |
 | 4 | Visit countdown, shared list & Outfit of the Day (Option B) | Pending |
 | 5 | Shared virtual pet crew (10 stuffed animals) & rewards | Pending |
 | 6 | Daily vlog playback, polish & upkeep/restore guide | Pending |
@@ -24,6 +24,17 @@
 - **Pet crew (10):** Rogers (raccoon), Ellie (pig), Chubs (dog), Snowy (dragon), Miffy (big bunny), Ella (elephant), Charles (cat), Pammy (panda), Lanabelle (small bunny), Bows (turtle)
 
 ## Changelog
+
+### 2026-12-24 — Step 3 built
+- Added `supabase/migrations/003_step3_prompts.sql` (prompt fields on `profiles`, `push_subscriptions` with explicit `authenticated` grants & strict RLS) and `supabase/migrations/004_step3_cron_schedule.sql` (secret-free `pg_cron` + `pg_net` template).
+- Built `supabase/functions/kristance-scheduler/index.ts` (Deno Edge Function supporting `test_me`, `hourly_tick`, and 30-day `cleanup` with generic content-free push text and stale `404`/`410` token pruning).
+- Built `src/lib/promptSchedule.ts` (pure scheduling/timezone helpers + overnight wrap + low-key 4/day), `src/lib/pushApi.ts`, and `PromptSettingsCard.tsx` inside **You** tab.
+- Wired waking hours, one-tap pause/resume bar in `TodayScreen.tsx`, and silent push-token sync in `App.tsx`; updated `public/sw.js` with `tag` support.
+- Added `scripts/test-schedule.mjs` (`npm test` now covers crypto, timeline, and schedule).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
+### 2026-12-24 — Step 2 iPhone upload verified
+- Confirmed encrypted 2–4s clip upload, hourly timeline persistence, and local encrypted caching (`1 cached item` in Local Media Cache). Partner verification pending when she wakes up.
 
 ### 2026-12-24 — Step 2 built
 - Added `supabase/migrations/002_step2_clips.sql`: private `couple-media` encrypted Storage bucket (`application/octet-stream`), `clips` and `clip_reactions` tables, explicit `authenticated` grants, paired-couple RLS, and Realtime publication.

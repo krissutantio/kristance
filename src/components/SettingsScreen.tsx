@@ -4,6 +4,7 @@ import { formatBytes } from '../lib/media';
 import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
+import { PromptSettingsCard } from './PromptSettingsCard';
 
 interface SettingsScreenProps {
   profile: Profile;
@@ -11,6 +12,7 @@ interface SettingsScreenProps {
   couple: Couple | null;
   storedKey: StoredCoupleKey | null;
   onBack?: () => void;
+  onProfileUpdated?: () => void;
   onOpenHardwareCheck: () => void;
   onSignOut: (clearLocalKey: boolean) => void;
   onUnpaired: () => void;
@@ -23,6 +25,7 @@ export function SettingsScreen({
   couple,
   storedKey,
   onBack,
+  onProfileUpdated,
   onOpenHardwareCheck,
   onSignOut,
   onUnpaired,
@@ -145,6 +148,10 @@ export function SettingsScreen({
           )}
         </ul>
       </section>
+
+      {couple?.status === 'paired' && onProfileUpdated && (
+        <PromptSettingsCard profile={profile} onUpdated={onProfileUpdated} />
+      )}
 
       {storedKey && recoveryCode && (
         <section className="card">

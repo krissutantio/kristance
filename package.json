@@ -1,7 +1,7 @@
 {
   "name": "kristance",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,7 @@
     "push:vapid": "node scripts/generate-vapid.mjs",
     "push:test": "node scripts/send-test-push.mjs",
     "test:crypto": "node scripts/test-crypto.mjs",
-    "test": "node scripts/test-crypto.mjs && node scripts/test-timeline.mjs"
+    "test": "node scripts/test-crypto.mjs && node scripts/test-timeline.mjs && node scripts/test-schedule.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",
