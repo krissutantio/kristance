@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
 import {
   Check,
   ChevronDown,
@@ -61,6 +61,9 @@ interface DecryptedQueueItem {
   payload: WatchQueuePayload;
 }
 
+const REEL_ROW_HEIGHT = 40;
+const REEL_LENGTH = 24;
+
 function MediaGlyph({ type, size = 15 }: { type: WatchMediaType; size?: number }) {
   const props = { size, strokeWidth: 2.1, 'aria-hidden': true as const };
   switch (type) {
@@ -103,19 +106,72 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
     return null;
   });
   const [isSpinning, setIsSpinning] = useState(false);
-  const [reelItem, setReelItem] = useState<DecryptedQueueItem | null>(null);
-  const spinTimersRef = useRef<number[]>([]);
+  const [reelStrip, setReelStrip] = useState<DecryptedQueueItem[]>([]);
+  const reelY = useMotionValue(0);
+  const spinControlsRef = useRef<ReturnType<typeof animate> | null>(null);
+  const spinUnsubRef = useRef<(() => void) | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const pendingChosenRef = useRef<string | null>(null);
 
-  const clearSpinTimers = () => {
-    for (const tid of spinTimersRef.current) {
-      window.clearTimeout(tid);
+  const stopSpin = useCallback(() => {
+    if (spinControlsRef.current) {
+      spinControlsRef.current.stop();
+      spinControlsRef.current = null;
     }
-    spinTimersRef.current = [];
-  };
+    if (spinUnsubRef.current) {
+      spinUnsubRef.current();
+      spinUnsubRef.current = null;
+    }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
-    return () => clearSpinTimers();
-  }, []);
+    return () => stopSpin();
+  }, [stopSpin]);
+
+  useEffect(() => {
+    if (!isSpinning || reelStrip.length < 3) return;
+
+    reelY.set(0);
+    const targetIdx = reelStrip.length - 2;
+    const targetY = -(targetIdx - 1) * REEL_ROW_HEIGHT;
+    let lastTickIdx = 1;
+
+    spinUnsubRef.current = reelY.on('change', (latest) => {
+      const centeredIdx = Math.round(-latest / REEL_ROW_HEIGHT) + 1;
+      if (centeredIdx > lastTickIdx) {
+        lastTickIdx = centeredIdx;
+        playCozyTick();
+      }
+    });
+
+    spinControlsRef.current = animate(reelY, targetY, {
+      duration: 2.15,
+      ease: [0.1, 0.88, 0.18, 1],
+      onComplete: () => {
+        spinUnsubRef.current?.();
+        spinUnsubRef.current = null;
+        spinControlsRef.current = null;
+        settleTimerRef.current = window.setTimeout(() => {
+          settleTimerRef.current = null;
+          const winnerId = pendingChosenRef.current;
+          pendingChosenRef.current = null;
+          setIsSpinning(false);
+          setReelStrip([]);
+          if (winnerId) {
+            setPickedId(winnerId);
+            playCozyChime();
+            fireCozyConfetti();
+          }
+        }, 300);
+      },
+    });
+
+    return () => stopSpin();
+  }, [isSpinning, reelStrip, reelY, stopSpin]);
 
   useEffect(() => {
     const key = `kristance_tonight_pick:${couple.id}`;
@@ -500,7 +556,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
     );
     if (!chosen) return;
 
-    clearSpinTimers();
+    stopSpin();
     setExpandedId(null);
 
     const reduced =
@@ -514,33 +570,37 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
       return;
     }
 
-    setIsSpinning(true);
+    const targetIdx = REEL_LENGTH - 2;
+    const strip: DecryptedQueueItem[] = [];
+    let prevId: string | undefined;
+
+    for (let i = 0; i < targetIdx; i++) {
+      let nextItem: DecryptedQueueItem;
+      if (i === targetIdx - 1) {
+        const candidates =
+          spinPool.length >= 3
+            ? spinPool.filter((item) => item.row.id !== prevId && item.row.id !== chosen.row.id)
+            : spinPool.filter((item) => item.row.id !== chosen.row.id);
+        nextItem = candidates[Math.floor(Math.random() * candidates.length)] ?? spinPool[0];
+      } else {
+        nextItem =
+          pickRandomQueueItem(spinPool, prevId, (item) => item.row.id) ??
+          spinPool[i % spinPool.length];
+      }
+      strip.push(nextItem);
+      prevId = nextItem.row.id;
+    }
+
+    strip.push(chosen);
+    const trailing =
+      pickRandomQueueItem(spinPool, chosen.row.id, (item) => item.row.id) ?? spinPool[0];
+    strip.push(trailing);
+
+    pendingChosenRef.current = chosen.row.id;
+    reelY.set(0);
     setPickedId(null);
-    const delays = [65, 80, 95, 115, 140, 175, 215, 265];
-    let lastId: string | undefined;
-    let elapsed = 0;
-
-    delays.forEach((stepDelay, idx) => {
-      const candidate =
-        pickRandomQueueItem(spinPool, lastId, (i) => i.row.id) ?? spinPool[idx % spinPool.length];
-      lastId = candidate.row.id;
-
-      const tid = window.setTimeout(() => {
-        setReelItem(candidate);
-        playCozyTick();
-      }, elapsed);
-      spinTimersRef.current.push(tid);
-      elapsed += stepDelay;
-    });
-
-    const finalTid = window.setTimeout(() => {
-      setIsSpinning(false);
-      setReelItem(null);
-      setPickedId(chosen.row.id);
-      playCozyChime();
-      fireCozyConfetti();
-    }, elapsed);
-    spinTimersRef.current.push(finalTid);
+    setReelStrip(strip);
+    setIsSpinning(true);
   };
 
   const renderQueueRow = (item: DecryptedQueueItem) => {
@@ -767,9 +827,10 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           onChange={(next) => {
             setTab(next);
             if (next === 'done') {
-              clearSpinTimers();
+              stopSpin();
+              pendingChosenRef.current = null;
               setIsSpinning(false);
-              setReelItem(null);
+              setReelStrip([]);
               setPickedId(null);
             }
           }}
@@ -819,7 +880,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
         )}
 
         <AnimatePresence mode="wait" initial={false}>
-          {isSpinning && reelItem && tab !== 'done' && (
+          {isSpinning && reelStrip.length >= 3 && tab !== 'done' && (
             <motion.div
               key="queue-reel"
               className="queue-reel-card"
@@ -834,19 +895,17 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                 <span>Spinning Tonight&apos;s Pick...</span>
               </span>
               <div className="queue-reel-window">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={reelItem.row.id}
-                    className="queue-reel-title"
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -14 }}
-                    transition={{ duration: 0.08 }}
-                  >
-                    <MediaGlyph type={reelItem.row.media_type} size={15} />
-                    <span>{reelItem.payload.title}</span>
+                <div className="queue-reel-focus" aria-hidden="true" />
+                <div className="queue-reel-viewport">
+                  <motion.div className="queue-reel-strip" style={{ y: reelY }}>
+                    {reelStrip.map((item, idx) => (
+                      <div key={`${item.row.id}-${idx}`} className="queue-reel-row">
+                        <MediaGlyph type={item.row.media_type} size={15} />
+                        <span>{item.payload.title}</span>
+                      </div>
+                    ))}
                   </motion.div>
-                </AnimatePresence>
+                </div>
               </div>
             </motion.div>
           )}
