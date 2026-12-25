@@ -11,6 +11,80 @@ import {
   type DoodleStroke,
 } from '../lib/doodle';
 
+export type DoodleToolMode = 'draw' | 'stamp' | 'pixel_erase' | 'object_erase';
+
+/**
+ * Renders the exact same vector shape used by drawStampOnCanvas so toolbar
+ * stamp buttons match what lands on the canvas 1-for-1.
+ */
+export function DoodleStampPreview({
+  kind,
+  color = '#D66E63',
+  size = 18,
+}: {
+  kind: DoodleStampKind;
+  color?: string;
+  size?: number;
+}) {
+  const r = 90;
+  return (
+    <svg viewBox="-100 -100 200 200" width={size} height={size} aria-hidden="true">
+      {kind === 'heart' && (
+        <path
+          d={`M 0 ${r * 0.72} C ${-r * 1.15} ${r * 0.05}, ${-r * 0.95} ${-r * 0.9}, 0 ${-r * 0.25} C ${r * 0.95} ${-r * 0.9}, ${r * 1.15} ${r * 0.05}, 0 ${r * 0.72} Z`}
+          fill={color}
+        />
+      )}
+      {kind === 'star' && (
+        <polygon
+          points={Array.from({ length: 10 }, (_, i) => {
+            const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+            const rad = i % 2 === 0 ? r * 0.95 : r * 0.42;
+            return `${(Math.cos(ang) * rad).toFixed(1)},${(Math.sin(ang) * rad).toFixed(1)}`;
+          }).join(' ')}
+          fill={color}
+        />
+      )}
+      {kind === 'sparkle' && (
+        <polygon
+          points={Array.from({ length: 8 }, (_, i) => {
+            const ang = (i * Math.PI) / 4;
+            const rad = i % 2 === 0 ? r * 0.95 : r * 0.24;
+            return `${(Math.cos(ang) * rad).toFixed(1)},${(Math.sin(ang) * rad).toFixed(1)}`;
+          }).join(' ')}
+          fill={color}
+        />
+      )}
+      {kind === 'flower' && (
+        <>
+          {Array.from({ length: 5 }, (_, i) => {
+            const ang = (i * Math.PI * 2) / 5 - Math.PI / 2;
+            return (
+              <circle
+                key={i}
+                cx={Math.cos(ang) * r * 0.44}
+                cy={Math.sin(ang) * r * 0.44}
+                r={r * 0.34}
+                fill={color}
+              />
+            );
+          })}
+          <circle cx={0} cy={0} r={r * 0.24} fill="#FFF7D6" />
+        </>
+      )}
+      {kind === 'paw' && (
+        <>
+          <ellipse cx={0} cy={r * 0.22} rx={r * 0.46} ry={r * 0.36} fill={color} />
+          <circle cx={-0.46 * r} cy={-0.26 * r} r={0.2 * r} fill={color} />
+          <circle cx={-0.17 * r} cy={-0.48 * r} r={0.2 * r} fill={color} />
+          <circle cx={0.17 * r} cy={-0.48 * r} r={0.2 * r} fill={color} />
+          <circle cx={0.46 * r} cy={-0.26 * r} r={0.2 * r} fill={color} />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function drawStampOnCanvas(
   ctx: CanvasRenderingContext2D,
   stamp: DoodleStamp,
@@ -86,6 +160,42 @@ function drawStampOnCanvas(
   ctx.restore();
 }
 
+function drawStrokeOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  stroke: DoodleStroke,
+  paperHex: string,
+  scaleX: number,
+  scaleY: number,
+  strokeScale: number,
+): void {
+  const pts = stroke.points;
+  if (pts.length === 0) return;
+
+  const paintColor = stroke.isEraser ? paperHex : stroke.color;
+  const lineW = Math.max(1, stroke.size * strokeScale);
+  ctx.strokeStyle = paintColor;
+  ctx.fillStyle = paintColor;
+  ctx.lineWidth = lineW;
+
+  if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(pts[0][0] * scaleX, pts[0][1] * scaleY, lineW / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0] * scaleX, pts[0][1] * scaleY);
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const midX = ((pts[i][0] + pts[i + 1][0]) / 2) * scaleX;
+    const midY = ((pts[i][1] + pts[i + 1][1]) / 2) * scaleY;
+    ctx.quadraticCurveTo(pts[i][0] * scaleX, pts[i][1] * scaleY, midX, midY);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0] * scaleX, last[1] * scaleY);
+  ctx.stroke();
+}
+
 export function drawDoodleOnCanvas(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -96,45 +206,39 @@ export function drawDoodleOnCanvas(
   const scaleX = width / 1000;
   const scaleY = height / 1000;
   const strokeScale = Math.min(scaleX, scaleY);
+  const paperHex = getPaperHex(payload.paper);
 
   ctx.save();
-  ctx.fillStyle = getPaperHex(payload.paper);
+  ctx.fillStyle = paperHex;
   ctx.fillRect(0, 0, width, height);
 
-  const strokes = liveStroke ? [...payload.strokes, liveStroke] : payload.strokes;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  for (const stroke of strokes) {
-    const pts = stroke.points;
-    if (pts.length === 0) continue;
+  // Interleave strokes and stamps by draw order so pixel erasers cleanly erase parts of stamps too
+  type DrawItem =
+    | { kind: 'stroke'; order: number; stroke: DoodleStroke }
+    | { kind: 'stamp'; order: number; stamp: DoodleStamp };
 
-    const lineW = Math.max(1, stroke.size * strokeScale);
-    ctx.strokeStyle = stroke.color;
-    ctx.fillStyle = stroke.color;
-    ctx.lineWidth = lineW;
+  const items: DrawItem[] = [];
+  payload.strokes.forEach((stroke, idx) => {
+    items.push({ kind: 'stroke', order: stroke.order ?? idx, stroke });
+  });
+  (payload.stamps ?? []).forEach((stamp, idx) => {
+    items.push({ kind: 'stamp', order: stamp.order ?? 1_000_000 + idx, stamp });
+  });
+  items.sort((a, b) => a.order - b.order);
 
-    if (pts.length === 1) {
-      ctx.beginPath();
-      ctx.arc(pts[0][0] * scaleX, pts[0][1] * scaleY, lineW / 2, 0, Math.PI * 2);
-      ctx.fill();
-      continue;
+  for (const item of items) {
+    if (item.kind === 'stroke') {
+      drawStrokeOnCanvas(ctx, item.stroke, paperHex, scaleX, scaleY, strokeScale);
+    } else {
+      drawStampOnCanvas(ctx, item.stamp, scaleX, scaleY);
     }
-
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0] * scaleX, pts[0][1] * scaleY);
-    for (let i = 1; i < pts.length - 1; i += 1) {
-      const midX = ((pts[i][0] + pts[i + 1][0]) / 2) * scaleX;
-      const midY = ((pts[i][1] + pts[i + 1][1]) / 2) * scaleY;
-      ctx.quadraticCurveTo(pts[i][0] * scaleX, pts[i][1] * scaleY, midX, midY);
-    }
-    const last = pts[pts.length - 1];
-    ctx.lineTo(last[0] * scaleX, last[1] * scaleY);
-    ctx.stroke();
   }
 
-  for (const stamp of payload.stamps ?? []) {
-    drawStampOnCanvas(ctx, stamp, scaleX, scaleY);
+  if (liveStroke) {
+    drawStrokeOnCanvas(ctx, liveStroke, paperHex, scaleX, scaleY, strokeScale);
   }
 
   ctx.restore();
@@ -168,7 +272,7 @@ export async function renderDoodleToPngBlob(
     ctx.stroke();
 
     ctx.fillStyle = paper.defaultInk;
-    ctx.font = '600 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.font = '600 34px "Caveat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(note.slice(0, 64), size / 2, size + extraHeight / 2);
@@ -185,28 +289,39 @@ export async function renderDoodleToPngBlob(
 interface DoodleCanvasProps {
   payload: DoodlePayload;
   interactive?: boolean;
+  toolMode?: DoodleToolMode;
   brushColor?: string;
   brushSize?: number;
   activeStamp?: DoodleStampKind | null;
   onStrokeComplete?: (stroke: DoodleStroke) => void;
   onStampPlace?: (stamp: DoodleStamp) => void;
+  onObjectEraseStart?: () => void;
+  onObjectEraseAt?: (nx: number, ny: number) => void;
   className?: string;
 }
 
 export function DoodleCanvas({
   payload,
   interactive = false,
+  toolMode = 'draw',
   brushColor = '#2D2420',
   brushSize = 8,
   activeStamp = null,
   onStrokeComplete,
   onStampPlace,
+  onObjectEraseStart,
+  onObjectEraseAt,
   className = '',
 }: DoodleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const livePointsRef = useRef<DoodlePoint[] | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const objectErasingRef = useRef(false);
   const sizeRef = useRef<{ w: number; h: number }>({ w: 300, h: 300 });
+
+  const isPixelErase = toolMode === 'pixel_erase';
+  const isObjectErase = toolMode === 'object_erase';
+  const isStampMode = toolMode === 'stamp' && Boolean(activeStamp);
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -225,10 +340,15 @@ export function DoodleCanvas({
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const liveStroke = livePointsRef.current
-      ? { color: brushColor, size: brushSize, points: livePointsRef.current }
+      ? {
+          color: brushColor,
+          size: brushSize,
+          points: livePointsRef.current,
+          isEraser: isPixelErase,
+        }
       : null;
     drawDoodleOnCanvas(ctx, w, h, payload, liveStroke);
-  }, [payload, brushColor, brushSize]);
+  }, [payload, brushColor, brushSize, isPixelErase]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -268,8 +388,18 @@ export function DoodleCanvas({
     e.preventDefault();
     e.stopPropagation();
 
-    if (activeStamp && onStampPlace) {
-      const [nx, ny] = toNormalized(e);
+    const [nx, ny] = toNormalized(e);
+
+    if (isObjectErase && onObjectEraseAt) {
+      activePointerIdRef.current = e.pointerId;
+      objectErasingRef.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      onObjectEraseStart?.();
+      onObjectEraseAt(nx, ny);
+      return;
+    }
+
+    if (isStampMode && activeStamp && onStampPlace) {
       onStampPlace({
         kind: activeStamp,
         x: Math.max(0, Math.min(1000, Math.round(nx))),
@@ -284,16 +414,21 @@ export function DoodleCanvas({
     e.currentTarget.setPointerCapture(e.pointerId);
 
     const used = countPayloadPoints(payload.strokes);
-    const [nx, ny] = toNormalized(e);
     livePointsRef.current = appendStrokePoint([], nx, ny, used);
     redraw();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!interactive || activePointerIdRef.current !== e.pointerId || !livePointsRef.current) {
+    if (!interactive || activePointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
+
+    if (objectErasingRef.current && onObjectEraseAt) {
+      const [nx, ny] = toNormalized(e);
+      onObjectEraseAt(nx, ny);
       return;
     }
-    e.preventDefault();
+
+    if (!livePointsRef.current) return;
     const used = countPayloadPoints(payload.strokes) + livePointsRef.current.length;
     const [nx, ny] = toNormalized(e);
     const nextPts = appendStrokePoint(livePointsRef.current, nx, ny, used);
@@ -311,6 +446,11 @@ export function DoodleCanvas({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
 
+    if (objectErasingRef.current) {
+      objectErasingRef.current = false;
+      return;
+    }
+
     const pts = livePointsRef.current;
     livePointsRef.current = null;
     if (pts && pts.length > 0 && onStrokeComplete) {
@@ -318,6 +458,7 @@ export function DoodleCanvas({
         color: brushColor,
         size: brushSize,
         points: pts,
+        ...(isPixelErase ? { isEraser: true } : {}),
       });
     } else {
       redraw();

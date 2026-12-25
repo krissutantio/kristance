@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnimatePresence,
+  animate,
   motion,
   useDragControls,
   useMotionValue,
@@ -45,7 +46,7 @@ import {
   type PlushieStickerReaction,
 } from '../lib/reactions';
 import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
-import { daysUntilExpiry, formatHourSlot } from '../lib/timeline';
+import { formatHourSlot, formatSpelledOutDate } from '../lib/timeline';
 import { PlushieArt } from './PlushieArt';
 import { Portal } from './Portal';
 
@@ -55,10 +56,17 @@ export interface DecryptedReaction {
 }
 
 interface ClipViewerModalProps {
-  clip: ClipRow;
-  captionText: string | null;
-  reactions: DecryptedReaction[];
-  posterName: string;
+  // Single-clip mode
+  clip?: ClipRow;
+  captionText?: string | null;
+  reactions?: DecryptedReaction[];
+  posterName?: string;
+  // Multi-clip Story playlist mode (Play All)
+  clips?: ClipRow[];
+  initialIndex?: number;
+  captionsMap?: Record<string, string>;
+  reactionsMap?: Record<string, DecryptedReaction[]>;
+  // Shared props
   myProfile: Profile;
   partnerProfile: Profile | null;
   coupleId: string;
@@ -72,6 +80,9 @@ interface ClipViewerModalProps {
 
 const QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥', '🫂', '✨'];
 const MAX_VOICE_MS = 15_000;
+const EDGE_START_PX = 36;
+const HOLD_DELAY_MS = 160;
+const MOVE_CANCEL_PX = 12;
 
 function formatShortTime(iso: string): string {
   try {
@@ -87,8 +98,12 @@ function formatShortTime(iso: string): string {
 export function ClipViewerModal({
   clip,
   captionText,
-  reactions,
+  reactions = [],
   posterName,
+  clips,
+  initialIndex = 0,
+  captionsMap,
+  reactionsMap,
   myProfile,
   partnerProfile,
   coupleId,
@@ -99,15 +114,44 @@ export function ClipViewerModal({
   onClipDeleted,
   onClose,
 }: ClipViewerModalProps) {
-  const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
+  const playlist = useMemo(
+    () => (clips && clips.length > 0 ? clips : clip ? [clip] : []),
+    [clips, clip],
+  );
+  const isPlaylist = playlist.length > 1;
+
+  const [index, setIndex] = useState(() =>
+    Math.max(0, Math.min(initialIndex, Math.max(0, playlist.length - 1))),
+  );
+  const safeIndex = Math.max(0, Math.min(index, Math.max(0, playlist.length - 1)));
+  const currentClip = playlist[safeIndex] ?? null;
+
+  const currentCaption = currentClip
+    ? captionsMap
+      ? captionsMap[currentClip.id] ?? null
+      : captionText ?? null
+    : null;
+  const currentReactions = currentClip
+    ? reactionsMap
+      ? reactionsMap[currentClip.id] ?? []
+      : reactions
+    : [];
+  const currentPosterName = currentClip
+    ? posterName && !clips
+      ? posterName
+      : currentClip.user_id === myProfile.id
+        ? myProfile.display_name
+        : partnerProfile?.display_name ?? 'Partner'
+    : '';
+
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [fromCache, setFromCache] = useState(false);
+  const [nextUrl, setNextUrl] = useState<string | null>(null);
   const [loadingVideo, setLoadingVideo] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [holdingPause, setHoldingPause] = useState(false);
   const [muted, setMuted] = useState(false);
   const [needsTapToPlay, setNeedsTapToPlay] = useState(false);
 
@@ -118,12 +162,12 @@ export function ClipViewerModal({
   const [activityOpen, setActivityOpen] = useState(initialPanel === 'reactions');
   const [reactTrayOpen, setReactTrayOpen] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [replyFocused, setReplyFocused] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
   const [reactFeedback, setReactFeedback] = useState<{
     id: number;
     emoji?: string;
     sticker?: PlushieStickerReaction;
-    label?: string;
   } | null>(null);
 
   const [voiceUrls, setVoiceUrls] = useState<Record<string, string>>({});
@@ -133,7 +177,14 @@ export function ClipViewerModal({
   const [sendingVoice, setSendingVoice] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const activeFillRef = useRef<HTMLDivElement | null>(null);
   const replyInputRef = useRef<HTMLInputElement | null>(null);
+
+  const urlMapRef = useRef<Map<string, string>>(new Map());
+  const blobMapRef = useRef<Map<string, Blob>>(new Map());
+  const inFlightRef = useRef<Map<string, Promise<string>>>(new Map());
+  const mountedRef = useRef(true);
+
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
@@ -144,17 +195,54 @@ export function ClipViewerModal({
   const voiceUrlsRef = useRef<Record<string, string>>({});
   const feedbackTimerRef = useRef<number | null>(null);
   const statusTimerRef = useRef<number | null>(null);
+
+  const holdTimerRef = useRef<number | null>(null);
+  const holdActiveRef = useRef(false);
+  const pointerDownRef = useRef<{ x: number; y: number; time: number; pointerId: number } | null>(null);
   const didDragRef = useRef(false);
+  const closingRef = useRef(false);
 
   const dragControls = useDragControls();
   const dragY = useMotionValue(0);
+  const edgeX = useMotionValue(0);
   const sheetScale = useTransform(dragY, [0, 260], [1, 0.9]);
   const sheetRadius = useTransform(dragY, [0, 140], [0, 24]);
-  const backdropOpacity = useTransform(dragY, [0, 260], [1, 0.35]);
+  const backdropOpacity = useTransform([dragY, edgeX], ([y, x]: number[]) => {
+    const fy = 1 - Math.min(1, Math.max(0, y) / 280) * 0.65;
+    const fx = 1 - Math.min(1, Math.max(0, x) / 320) * 0.72;
+    return Math.min(fy, fx);
+  });
+  const edgeSwipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    locked: boolean;
+    cancelled: boolean;
+  } | null>(null);
+
+  const overlayActive =
+    activityOpen || menuOpen || reactTrayOpen || recordingVoice || replyFocused;
+  const shouldPausePlayback = overlayActive || holdingPause;
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     voiceUrlsRef.current = voiceUrls;
   }, [voiceUrls]);
+
+  // Keep index clamped if playlist shrinks (e.g. clip deleted)
+  useEffect(() => {
+    if (playlist.length === 0) {
+      onClose();
+      return;
+    }
+    setIndex((curr) => Math.max(0, Math.min(curr, playlist.length - 1)));
+  }, [playlist.length, onClose]);
 
   const showStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -197,38 +285,123 @@ export function ClipViewerModal({
     }
   };
 
-  useEffect(() => {
-    let active = true;
-    let localUrl: string | null = null;
-    setLoadingVideo(true);
-    setError(null);
-    setProgress(0);
+  const getOrLoadClipUrl = useCallback(
+    async (targetClip: ClipRow): Promise<string> => {
+      const cached = urlMapRef.current.get(targetClip.id);
+      if (cached) return cached;
 
-    loadDecryptedMediaBlob({
-      storagePath: clip.storage_path,
-      iv: clip.media_iv,
-      mimeType: clip.mime_type,
-      aesKey,
-    })
-      .then(({ blob, fromCache: hit }) => {
-        if (!active) return;
-        localUrl = URL.createObjectURL(blob);
-        setVideoBlob(blob);
-        setVideoUrl(localUrl);
-        setFromCache(hit);
+      const inFlight = inFlightRef.current.get(targetClip.id);
+      if (inFlight) return inFlight;
+
+      const promise = loadDecryptedMediaBlob({
+        storagePath: targetClip.storage_path,
+        iv: targetClip.media_iv,
+        mimeType: targetClip.mime_type || 'video/mp4',
+        aesKey,
       })
-      .catch((err) => {
-        if (active) setError(formatError(err, 'Could not decrypt this video clip.'));
-      })
-      .finally(() => {
-        if (active) setLoadingVideo(false);
-      });
+        .then(({ blob }) => {
+          const url = URL.createObjectURL(blob);
+          if (!mountedRef.current) {
+            URL.revokeObjectURL(url);
+            return url;
+          }
+          blobMapRef.current.set(targetClip.id, blob);
+          urlMapRef.current.set(targetClip.id, url);
+          return url;
+        })
+        .finally(() => {
+          inFlightRef.current.delete(targetClip.id);
+        });
+
+      inFlightRef.current.set(targetClip.id, promise);
+      return promise;
+    },
+    [aesKey],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearHoldTimer();
+      clearVoiceTimers();
+      if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+      cancelVoiceRef.current = true;
+      if (recorderRef.current && recorderRef.current.state === 'recording') {
+        recorderRef.current.stop();
+      }
+      stopVoiceTracks();
+      for (const url of urlMapRef.current.values()) {
+        URL.revokeObjectURL(url);
+      }
+      urlMapRef.current.clear();
+      blobMapRef.current.clear();
+      inFlightRef.current.clear();
+      for (const url of Object.values(voiceUrlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, []);
+
+  // Load current clip & pre-decrypt next 3 clips in parallel
+  useEffect(() => {
+    if (!currentClip) return;
+    let active = true;
+    setError(null);
+    setConfirmDelete(false);
+    setNeedsTapToPlay(false);
+
+    if (activeFillRef.current) {
+      activeFillRef.current.style.transform = 'scaleX(0)';
+    }
+
+    const readyUrl = urlMapRef.current.get(currentClip.id);
+    if (readyUrl) {
+      setVideoUrl(readyUrl);
+      setLoadingVideo(false);
+    } else {
+      setVideoUrl(null);
+      setLoadingVideo(true);
+      getOrLoadClipUrl(currentClip)
+        .then((url) => {
+          if (!active) return;
+          setVideoUrl(url);
+          setLoadingVideo(false);
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(formatError(err, 'Could not decrypt this video clip.'));
+          setLoadingVideo(false);
+        });
+    }
+
+    const upcoming = playlist.slice(safeIndex + 1, safeIndex + 4);
+    const nextClip = upcoming[0];
+    if (nextClip) {
+      const readyNext = urlMapRef.current.get(nextClip.id);
+      if (readyNext) {
+        setNextUrl(readyNext);
+      } else {
+        setNextUrl(null);
+        void getOrLoadClipUrl(nextClip)
+          .then((url) => {
+            if (active) setNextUrl(url);
+          })
+          .catch(() => {});
+      }
+    } else {
+      setNextUrl(null);
+    }
+
+    for (const upcomingClip of upcoming.slice(1)) {
+      void getOrLoadClipUrl(upcomingClip).catch(() => {});
+    }
 
     return () => {
       active = false;
-      if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [clip.id, clip.storage_path, clip.media_iv, clip.mime_type, aesKey]);
+  }, [currentClip?.id, safeIndex, playlist, getOrLoadClipUrl]);
 
   useEffect(() => {
     if (initialPanel === 'reply') {
@@ -239,10 +412,16 @@ export function ClipViewerModal({
     }
   }, [initialPanel]);
 
+  // Synchronize video playback state with mute, holding pause, and open overlays
   useEffect(() => {
     const el = videoRef.current;
     if (!el || !videoUrl) return;
     el.muted = muted;
+    if (shouldPausePlayback) {
+      el.pause();
+      setPaused(true);
+      return;
+    }
     el.play()
       .then(() => {
         setNeedsTapToPlay(false);
@@ -252,23 +431,28 @@ export function ClipViewerModal({
         setNeedsTapToPlay(true);
         setPaused(true);
       });
-  }, [videoUrl, muted]);
+  }, [videoUrl, muted, shouldPausePlayback]);
 
+  // 60fps GPU-composited progress bar via requestAnimationFrame + transform: scaleX()
   useEffect(() => {
-    return () => {
-      clearVoiceTimers();
-      if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
-      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
-      cancelVoiceRef.current = true;
-      if (recorderRef.current && recorderRef.current.state === 'recording') {
-        recorderRef.current.stop();
+    if (loadingVideo || !videoUrl || paused) return;
+    let rafId = 0;
+
+    const tick = () => {
+      const el = videoRef.current;
+      const bar = activeFillRef.current;
+      if (el && bar && el.duration > 0 && Number.isFinite(el.duration)) {
+        const ratio = Math.max(0, Math.min(1, el.currentTime / el.duration));
+        bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
-      stopVoiceTracks();
-      for (const url of Object.values(voiceUrlsRef.current)) {
-        URL.revokeObjectURL(url);
-      }
+      rafId = window.requestAnimationFrame(tick);
     };
-  }, []);
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [loadingVideo, videoUrl, paused, safeIndex]);
 
   const { badgeReactions, textReplies, voiceReactions } = useMemo(() => {
     const badges: Array<{
@@ -280,7 +464,7 @@ export function ClipViewerModal({
     const replies: Array<{ row: ClipReactionRow; text: string }> = [];
     const voices: DecryptedReaction[] = [];
 
-    for (const item of reactions) {
+    for (const item of currentReactions) {
       if (item.row.kind === 'voice') {
         voices.push(item);
         continue;
@@ -296,29 +480,44 @@ export function ClipViewerModal({
     }
 
     return { badgeReactions: badges, textReplies: replies, voiceReactions: voices };
-  }, [reactions]);
+  }, [currentReactions]);
 
-  const handleTogglePlay = () => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (el.paused) {
-      void el.play().then(() => {
-        setPaused(false);
-        setNeedsTapToPlay(false);
-      });
-    } else {
-      el.pause();
-      setPaused(true);
+  const handleNext = () => {
+    if (safeIndex + 1 < playlist.length) {
+      setIndex(safeIndex + 1);
+    } else if (!closingRef.current) {
+      closingRef.current = true;
+      onClose();
     }
   };
 
+  const handlePrev = () => {
+    if (safeIndex > 0) {
+      setIndex(safeIndex - 1);
+    } else if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      if (activeFillRef.current) activeFillRef.current.style.transform = 'scaleX(0)';
+    }
+  };
+
+  const handleResumeAutoplay = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    void el.play().then(() => {
+      setPaused(false);
+      setNeedsTapToPlay(false);
+    });
+  };
+
   const handleSave = async () => {
-    if (!videoBlob) return;
+    if (!currentClip) return;
+    const blob = blobMapRef.current.get(currentClip.id);
+    if (!blob) return;
     setMenuOpen(false);
     setConfirmDelete(false);
-    const ext = fileExtensionForMime(clip.mime_type, 'mp4');
-    const filename = `kristance-${clip.local_date}-${clip.hour_slot}.${ext}`;
-    const outcome = await saveBlobToDevice(videoBlob, filename);
+    const ext = fileExtensionForMime(currentClip.mime_type, 'mp4');
+    const filename = `kristance-${currentClip.local_date}-${currentClip.hour_slot}.${ext}`;
+    const outcome = await saveBlobToDevice(blob, filename);
     if (outcome === 'shared') {
       showStatus('Opened Share Sheet — tap "Save Video" to save to Photos.');
     } else if (outcome === 'downloaded') {
@@ -327,14 +526,24 @@ export function ClipViewerModal({
   };
 
   const handleDeleteClip = async () => {
+    if (!currentClip) return;
     setError(null);
     setDeleting(true);
     try {
       await deleteClipAndMedia(
-        clip,
-        reactions.map((r) => r.row),
+        currentClip,
+        currentReactions.map((r) => r.row),
       );
-      onClipDeleted(clip.id);
+      const deletedId = currentClip.id;
+      const remaining = playlist.length - 1;
+      setMenuOpen(false);
+      setConfirmDelete(false);
+      setDeleting(false);
+      onClipDeleted(deletedId);
+      if (remaining <= 0 && !closingRef.current) {
+        closingRef.current = true;
+        onClose();
+      }
     } catch (err) {
       setError(formatError(err, 'Could not delete clip.'));
       setDeleting(false);
@@ -342,13 +551,14 @@ export function ClipViewerModal({
   };
 
   const handleSendReactionPayload = async (payload: string, closeTray = false) => {
+    if (!currentClip) return;
     setError(null);
     playCozyPop();
     triggerFeedback(payload);
     if (closeTray) setReactTrayOpen(false);
     try {
       const created = await sendEmojiReaction({
-        clipId: clip.id,
+        clipId: currentClip.id,
         coupleId,
         userId: myProfile.id,
         aesKey,
@@ -363,13 +573,14 @@ export function ClipViewerModal({
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentClip) return;
     const encoded = encodeClipReply(replyText);
     if (!encoded || sendingReply) return;
     setError(null);
     setSendingReply(true);
     try {
       const created = await sendEmojiReaction({
-        clipId: clip.id,
+        clipId: currentClip.id,
         coupleId,
         userId: myProfile.id,
         aesKey,
@@ -408,10 +619,6 @@ export function ClipViewerModal({
 
   const handlePlayVoice = async (row: ClipReactionRow) => {
     if (voiceUrls[row.id] || !row.voice_storage_path || !row.voice_iv) return;
-    if (videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
-      setPaused(true);
-    }
     setLoadingVoiceId(row.id);
     setError(null);
     try {
@@ -442,6 +649,7 @@ export function ClipViewerModal({
   };
 
   const startVoiceRecording = async () => {
+    if (!currentClip) return;
     setError(null);
     setReactTrayOpen(false);
     setMenuOpen(false);
@@ -453,10 +661,7 @@ export function ClipViewerModal({
       return;
     }
 
-    if (videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
-      setPaused(true);
-    }
+    const targetClipId = currentClip.id;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -497,7 +702,7 @@ export function ClipViewerModal({
 
         setSendingVoice(true);
         void sendVoiceReaction({
-          clipId: clip.id,
+          clipId: targetClipId,
           coupleId,
           userId: myProfile.id,
           aesKey,
@@ -535,24 +740,172 @@ export function ClipViewerModal({
     }
   };
 
-  const canPullDismiss = !activityOpen && !menuOpen && !reactTrayOpen && !recordingVoice;
-  const recordedTime = formatShortTime(clip.recorded_at);
-  const daysLeft = daysUntilExpiry(clip.expires_at);
-  const monogram = (posterName.trim().charAt(0) || '?').toUpperCase();
-  const isMyClip = clip.user_id === myProfile.id;
-  const replyPlaceholder = isMyClip
-    ? 'Add a note...'
-    : `Reply to ${partnerProfile?.display_name ?? posterName}...`;
-  const latestReply = textReplies.length > 0 ? textReplies[textReplies.length - 1] : null;
-  const hasTrimmedReply = replyText.trim().length > 0;
+  const canPullDismiss = !overlayActive;
 
   const startPullGesture = (e: React.PointerEvent<HTMLElement>) => {
     if (!canPullDismiss) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, input, textarea, a, audio, .story-overflow-menu')) return;
+    if (e.clientX <= EDGE_START_PX) return; // Leave left edge for horizontal swipe-back
     didDragRef.current = false;
     dragControls.start(e);
   };
+
+  const handleEdgeTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!canPullDismiss || closingRef.current || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    if (!touch || touch.clientX > EDGE_START_PX) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, textarea, audio')) return;
+
+    edgeSwipeRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      locked: false,
+      cancelled: false,
+    };
+  };
+
+  const handleEdgeTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const state = edgeSwipeRef.current;
+    if (!state || state.cancelled || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dx = touch.clientX - state.startX;
+    const dy = touch.clientY - state.startY;
+
+    if (!state.locked) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        state.cancelled = true;
+        return;
+      }
+      if (dx > 10 && dx > Math.abs(dy) * 1.25) {
+        state.locked = true;
+        clearHoldTimer();
+        if (holdActiveRef.current) {
+          holdActiveRef.current = false;
+          setHoldingPause(false);
+        }
+      } else {
+        return;
+      }
+    }
+
+    edgeX.set(Math.max(0, dx));
+  };
+
+  const finishEdgeSwipe = (cancelled = false) => {
+    const state = edgeSwipeRef.current;
+    edgeSwipeRef.current = null;
+    if (!state || !state.locked) return;
+
+    const currentX = edgeX.get();
+    const dt = Math.max(1, Date.now() - state.startTime);
+    const velocity = currentX / dt;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const shouldClose =
+      !cancelled && (currentX > Math.min(110, vw * 0.28) || velocity > 0.45);
+
+    if (shouldClose && !closingRef.current) {
+      closingRef.current = true;
+      void animate(edgeX, vw, {
+        duration: 0.16,
+        ease: [0.32, 0.72, 0, 1],
+      }).then(() => {
+        onClose();
+      });
+    } else {
+      void animate(edgeX, 0, {
+        type: 'spring',
+        stiffness: 420,
+        damping: 36,
+      });
+    }
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, audio, .story-activity-pill, .story-overflow-menu')) return;
+
+    startPullGesture(e);
+
+    if (overlayActive || loadingVideo || !videoUrl || e.clientX <= EDGE_START_PX) return;
+
+    clearHoldTimer();
+    holdActiveRef.current = false;
+    pointerDownRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      time: Date.now(),
+      pointerId: e.pointerId,
+    };
+
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
+      if (didDragRef.current || edgeSwipeRef.current?.locked) return;
+      holdActiveRef.current = true;
+      setHoldingPause(true);
+    }, HOLD_DELAY_MS);
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const down = pointerDownRef.current;
+    if (!down || down.pointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > MOVE_CANCEL_PX) {
+      clearHoldTimer();
+    }
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    clearHoldTimer();
+
+    if (holdActiveRef.current) {
+      holdActiveRef.current = false;
+      pointerDownRef.current = null;
+      setHoldingPause(false);
+      return;
+    }
+
+    const down = pointerDownRef.current;
+    pointerDownRef.current = null;
+    if (cancelled || !down || down.pointerId !== e.pointerId) return;
+    if (didDragRef.current || edgeSwipeRef.current?.locked) return;
+
+    const elapsed = Date.now() - down.time;
+    const dist = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    if (elapsed > 260 || dist > MOVE_CANCEL_PX) return;
+
+    if (menuOpen) {
+      setMenuOpen(false);
+      setConfirmDelete(false);
+      return;
+    }
+    if (reactTrayOpen) {
+      setReactTrayOpen(false);
+      return;
+    }
+
+    if (isPlaylist) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      if (relX < 0.3) handlePrev();
+      else handleNext();
+    }
+  };
+
+  if (!currentClip) return null;
+
+  const spelledDate = formatSpelledOutDate(currentClip.recorded_at);
+  const recordedTime = formatShortTime(currentClip.recorded_at);
+  const monogram = (currentPosterName.trim().charAt(0) || '?').toUpperCase();
+  const isMyClip = currentClip.user_id === myProfile.id;
+  const replyPlaceholder = isMyClip
+    ? 'Add a note...'
+    : `Reply to ${partnerProfile?.display_name ?? currentPosterName}...`;
+  const latestReply = textReplies.length > 0 ? textReplies[textReplies.length - 1] : null;
+  const hasTrimmedReply = replyText.trim().length > 0;
+  const currentBlobReady = blobMapRef.current.has(currentClip.id);
 
   return (
     <Portal>
@@ -560,15 +913,15 @@ export function ClipViewerModal({
         className="story-backdrop"
         role="dialog"
         aria-modal="true"
-        aria-label={`${posterName}'s clip`}
+        aria-label={`${currentPosterName}'s clip`}
         style={{ opacity: backdropOpacity }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.16 }}
       >
         <motion.div
-          className="story-sheet"
-          style={{ y: dragY, scale: sheetScale, borderRadius: sheetRadius }}
+          className={`story-sheet ${holdingPause ? 'is-holding' : ''}`}
+          style={{ x: edgeX, y: dragY, scale: sheetScale, borderRadius: sheetRadius }}
           initial={{ y: 28, opacity: 0.96 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
@@ -579,28 +932,54 @@ export function ClipViewerModal({
           dragElastic={{ top: 0, bottom: 0.45 }}
           onDragStart={() => {
             didDragRef.current = true;
+            clearHoldTimer();
+            if (holdActiveRef.current) {
+              holdActiveRef.current = false;
+              setHoldingPause(false);
+            }
           }}
           onDragEnd={(_, info) => {
             if (info.offset.y > 95 || info.velocity.y > 460) {
-              onClose();
+              if (!closingRef.current) {
+                closingRef.current = true;
+                onClose();
+              }
             } else {
               window.setTimeout(() => {
                 didDragRef.current = false;
               }, 80);
             }
           }}
+          onTouchStart={handleEdgeTouchStart}
+          onTouchMove={handleEdgeTouchMove}
+          onTouchEnd={() => finishEdgeSwipe(false)}
+          onTouchCancel={() => finishEdgeSwipe(true)}
         >
           <div className="story-top" onPointerDown={startPullGesture}>
-            <div className="story-progress-track" aria-hidden="true">
-              <div className="story-progress-fill" style={{ width: `${progress * 100}%` }} />
+            <div className="story-progress-row" aria-hidden="true">
+              {playlist.map((item, i) => (
+                <div key={item.id} className="story-progress-seg">
+                  <div
+                    ref={i === safeIndex ? activeFillRef : null}
+                    className="story-progress-fill"
+                    style={{
+                      transform:
+                        i < safeIndex ? 'scaleX(1)' : i === safeIndex ? 'scaleX(0)' : 'scaleX(0)',
+                    }}
+                  />
+                </div>
+              ))}
             </div>
 
             <div className="story-header">
               <div className="story-author">
                 <span className="story-avatar" aria-hidden="true">{monogram}</span>
                 <div className="story-author-meta">
-                  <strong>{posterName} · {formatHourSlot(clip.hour_slot)}</strong>
-                  <span>{recordedTime} · {daysLeft}d left{fromCache ? ' · cached' : ''}</span>
+                  <strong>{currentPosterName} · {formatHourSlot(currentClip.hour_slot)}</strong>
+                  <span>
+                    {spelledDate} · {recordedTime}
+                    {isPlaylist ? ` · ${safeIndex + 1}/${playlist.length}` : ''}
+                  </span>
                 </div>
               </div>
 
@@ -655,12 +1034,12 @@ export function ClipViewerModal({
                   <button
                     type="button"
                     className="story-menu-row"
-                    disabled={!videoBlob}
+                    disabled={!currentBlobReady}
                     onClick={() => void handleSave()}
                   >
                     <Download size={16} strokeWidth={2.1} aria-hidden="true" />
                     <span>Save to iPhone</span>
-                    <span className="story-menu-meta">{formatBytes(clip.size_bytes)}</span>
+                    <span className="story-menu-meta">{formatBytes(currentClip.size_bytes)}</span>
                   </button>
 
                   {!confirmDelete ? (
@@ -699,24 +1078,11 @@ export function ClipViewerModal({
 
           <div
             className="story-stage"
-            onPointerDown={startPullGesture}
-            onClick={(e) => {
-              const target = e.target as HTMLElement | null;
-              if (target?.closest('button, input, audio, .story-activity-pill')) return;
-              if (didDragRef.current) return;
-              if (menuOpen) {
-                setMenuOpen(false);
-                setConfirmDelete(false);
-                return;
-              }
-              if (reactTrayOpen) {
-                setReactTrayOpen(false);
-                return;
-              }
-              if (!loadingVideo && !error && videoUrl) {
-                handleTogglePlay();
-              }
-            }}
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={(e) => handleStagePointerUp(e, false)}
+            onPointerCancel={(e) => handleStagePointerUp(e, true)}
+            onContextMenu={(e) => e.preventDefault()}
           >
             {loadingVideo && <div className="vlog-status">Decrypting clip...</div>}
             {!loadingVideo && error && !videoUrl && <div className="vlog-status">{error}</div>}
@@ -726,30 +1092,36 @@ export function ClipViewerModal({
                 ref={videoRef}
                 className="story-video"
                 src={videoUrl}
+                preload="auto"
                 playsInline
-                autoPlay
-                loop
+                loop={!isPlaylist}
                 muted={muted}
-                onTimeUpdate={(e) => {
-                  const el = e.currentTarget;
-                  if (el.duration > 0) {
-                    setProgress(Math.min(1, el.currentTime / el.duration));
-                  }
+                onEnded={isPlaylist ? handleNext : undefined}
+              />
+            )}
+
+            {nextUrl && nextUrl !== videoUrl && (
+              <video
+                src={nextUrl}
+                preload="auto"
+                playsInline
+                muted
+                aria-hidden="true"
+                tabIndex={-1}
+                style={{
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  opacity: 0,
+                  pointerEvents: 'none',
                 }}
               />
             )}
 
             {needsTapToPlay && !loadingVideo && (
-              <button type="button" className="vlog-tap-play" onClick={handleTogglePlay}>
+              <button type="button" className="vlog-tap-play" onClick={handleResumeAutoplay}>
                 <Play size={18} fill="currentColor" aria-hidden="true" />
                 <span>Tap to Play</span>
-              </button>
-            )}
-
-            {paused && !needsTapToPlay && !loadingVideo && !recordingVoice && (
-              <button type="button" className="vlog-paused-pill" onClick={handleTogglePlay}>
-                <Play size={15} fill="currentColor" aria-hidden="true" />
-                <span>Paused · Tap to resume</span>
               </button>
             )}
 
@@ -776,7 +1148,7 @@ export function ClipViewerModal({
               )}
             </AnimatePresence>
 
-            {(error && videoUrl) && (
+            {error && videoUrl && (
               <div className="story-toast danger" role="alert">{error}</div>
             )}
             {statusMsg && (
@@ -784,9 +1156,9 @@ export function ClipViewerModal({
             )}
 
             <div className="story-stage-bottom">
-              {captionText && <div className="story-caption">{captionText}</div>}
+              {currentCaption && <div className="story-caption">{currentCaption}</div>}
 
-              {reactions.length > 0 && (
+              {currentReactions.length > 0 && (
                 <button
                   type="button"
                   className="story-activity-pill"
@@ -909,7 +1281,11 @@ export function ClipViewerModal({
                   maxLength={MAX_CLIP_REPLY_LENGTH}
                   placeholder={replyPlaceholder}
                   enterKeyHint="send"
-                  onFocus={() => setReactTrayOpen(false)}
+                  onFocus={() => {
+                    setReplyFocused(true);
+                    setReactTrayOpen(false);
+                  }}
+                  onBlur={() => setReplyFocused(false)}
                   onChange={(e) => setReplyText(e.target.value)}
                 />
 
@@ -993,7 +1369,7 @@ export function ClipViewerModal({
                   </div>
 
                   <div className="story-drawer-scroll">
-                    {reactions.length === 0 ? (
+                    {currentReactions.length === 0 ? (
                       <p className="story-drawer-empty">No reactions or replies yet.</p>
                     ) : (
                       <>

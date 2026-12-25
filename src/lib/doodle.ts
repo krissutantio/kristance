@@ -46,6 +46,7 @@ export interface DoodleStamp {
   y: number;
   color: string;
   size: number;
+  order?: number;
 }
 
 export const DOODLE_STAMP_KINDS: Array<{ id: DoodleStampKind; label: string }> = [
@@ -60,6 +61,8 @@ export interface DoodleStroke {
   color: string;
   size: number;
   points: DoodlePoint[];
+  order?: number;
+  isEraser?: boolean;
 }
 
 export interface DoodlePayload {
@@ -122,6 +125,7 @@ function sanitizeStamps(raw: unknown): DoodleStamp[] {
       y: clampCoord(typeof s.y === 'number' ? s.y : 500),
       color: typeof s.color === 'string' && s.color.trim() ? s.color : '#D66E63',
       size: Number.isFinite(s.size) ? Math.max(24, Math.min(140, Math.round(s.size as number))) : 64,
+      ...(typeof s.order === 'number' && Number.isFinite(s.order) ? { order: Math.round(s.order) } : {}),
     });
   }
   return clean;
@@ -150,6 +154,10 @@ export function encodeDoodlePayload(payload: DoodlePayload): string {
         color: typeof stroke.color === 'string' && stroke.color.trim() ? stroke.color : '#2D2420',
         size: Number.isFinite(stroke.size) ? Math.max(1, Math.min(40, Math.round(stroke.size))) : 8,
         points: pts,
+        ...(typeof stroke.order === 'number' && Number.isFinite(stroke.order)
+          ? { order: Math.round(stroke.order) }
+          : {}),
+        ...(stroke.isEraser ? { isEraser: true } : {}),
       });
     }
   }
@@ -190,6 +198,10 @@ export function decodeDoodlePayload(raw: string): DoodlePayload {
             color: typeof stroke.color === 'string' ? stroke.color : '#2D2420',
             size: Number.isFinite(stroke.size) ? Math.max(1, Math.min(40, stroke.size)) : 8,
             points: pts,
+            ...(typeof stroke.order === 'number' && Number.isFinite(stroke.order)
+              ? { order: Math.round(stroke.order) }
+              : {}),
+            ...(stroke.isEraser ? { isEraser: true } : {}),
           });
         }
       }
@@ -212,4 +224,80 @@ export function isDoodleFresh(createdAtIso: string, nowMs: number = Date.now()):
   const createdMs = Date.parse(createdAtIso);
   if (!Number.isFinite(createdMs)) return false;
   return nowMs - createdMs >= -60_000 && nowMs - createdMs < DOODLE_FRESH_MS;
+}
+
+function distPointToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 0.0001) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+export function findHitStampIndex(
+  stamps: DoodleStamp[],
+  nx: number,
+  ny: number,
+  extraPad = 14,
+): number {
+  for (let i = stamps.length - 1; i >= 0; i -= 1) {
+    const s = stamps[i];
+    const hitRadius = Math.max(18, s.size / 2 + extraPad);
+    if (Math.hypot(nx - s.x, ny - s.y) <= hitRadius) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+export function findHitStrokeIndex(
+  strokes: DoodleStroke[],
+  nx: number,
+  ny: number,
+  extraPad = 18,
+): number {
+  for (let i = strokes.length - 1; i >= 0; i -= 1) {
+    const stroke = strokes[i];
+    if (stroke.isEraser) continue;
+    const pts = stroke.points;
+    if (pts.length === 0) continue;
+    const hitRadius = Math.max(16, stroke.size / 2 + extraPad);
+    if (pts.length === 1) {
+      if (Math.hypot(nx - pts[0][0], ny - pts[0][1]) <= hitRadius) return i;
+      continue;
+    }
+    for (let j = 0; j < pts.length - 1; j += 1) {
+      if (distPointToSegment(nx, ny, pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1]) <= hitRadius) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
+export function findTopHitObject(
+  strokes: DoodleStroke[],
+  stamps: DoodleStamp[],
+  nx: number,
+  ny: number,
+): { kind: 'stroke' | 'stamp'; index: number } | null {
+  const strokeIdx = findHitStrokeIndex(strokes, nx, ny);
+  const stampIdx = findHitStampIndex(stamps, nx, ny);
+  if (strokeIdx === -1 && stampIdx === -1) return null;
+  if (strokeIdx === -1) return { kind: 'stamp', index: stampIdx };
+  if (stampIdx === -1) return { kind: 'stroke', index: strokeIdx };
+
+  const strokeOrder = strokes[strokeIdx].order ?? strokeIdx;
+  const stampOrder = stamps[stampIdx].order ?? 1_000_000 + stampIdx;
+  return stampOrder >= strokeOrder
+    ? { kind: 'stamp', index: stampIdx }
+    : { kind: 'stroke', index: strokeIdx };
 }

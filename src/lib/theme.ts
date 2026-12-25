@@ -193,16 +193,27 @@ export function syncStatusBarColor(id: AppThemeId): void {
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const activeColor = isDark ? meta.darkThemeColor : meta.lightThemeColor;
 
-  // Replace all existing theme-color meta tags (no media attr) so iOS WebKit repaints immediately
-  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
-  const nextMeta = document.createElement('meta');
-  nextMeta.setAttribute('name', 'theme-color');
-  nextMeta.setAttribute('content', activeColor);
-  document.head.appendChild(nextMeta);
+  let themeMeta =
+    (document.getElementById('kristance-theme-color') as HTMLMetaElement | null) ??
+    (document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null);
+  if (!themeMeta) {
+    themeMeta = document.createElement('meta');
+    themeMeta.id = 'kristance-theme-color';
+    themeMeta.setAttribute('name', 'theme-color');
+    document.head.appendChild(themeMeta);
+  }
+  themeMeta.setAttribute('content', activeColor);
 
   document.documentElement.style.backgroundColor = activeColor;
   if (document.body) {
     document.body.style.backgroundColor = activeColor;
+  }
+
+  // Schedule a single frame flush so iOS WebKit repaints the top bar immediately on theme toggle
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      themeMeta?.setAttribute('content', activeColor);
+    });
   }
 }
 

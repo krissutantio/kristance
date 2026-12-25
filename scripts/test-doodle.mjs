@@ -8,6 +8,9 @@ import {
   countPayloadPoints,
   decodeDoodlePayload,
   encodeDoodlePayload,
+  findHitStampIndex,
+  findHitStrokeIndex,
+  findTopHitObject,
   getPaperHex,
   isDoodleFresh,
 } from '../src/lib/doodle.ts';
@@ -80,4 +83,47 @@ test('isDoodleFresh distinguishes recent doodles from older ones', () => {
   assert.equal(isDoodleFresh('2026-12-24T06:00:00Z', nowMs), true);
   assert.equal(isDoodleFresh('2026-12-23T11:59:00Z', nowMs), false);
   assert.equal(isDoodleFresh('invalid', nowMs), false);
+});
+
+test('doodle order/isEraser round-trip and object-erase hit testing respect z-order', () => {
+  const encoded = encodeDoodlePayload({
+    v: 1,
+    paper: 'butter',
+    strokes: [
+      { color: '#D66E63', size: 10, order: 1, points: [[100, 100], [300, 100]] },
+      { color: '#FFF4C7', size: 20, order: 3, isEraser: true, points: [[150, 100]] },
+    ],
+    stamps: [{ kind: 'heart', x: 200, y: 100, color: '#4A89B8', size: 72, order: 2 }],
+  });
+  const decoded = decodeDoodlePayload(encoded);
+  assert.equal(decoded.strokes[0].order, 1);
+  assert.equal(decoded.strokes[1].isEraser, true);
+  assert.equal(decoded.strokes[1].order, 3);
+  assert.equal(decoded.stamps?.[0].order, 2);
+
+  assert.equal(findHitStampIndex(decoded.stamps ?? [], 205, 102), 0);
+  assert.equal(findHitStampIndex(decoded.stamps ?? [], 800, 800), -1);
+
+  // Eraser stroke at index 1 is ignored by hit testing
+  assert.equal(findHitStrokeIndex(decoded.strokes, 150, 100), 0);
+  assert.equal(findHitStrokeIndex(decoded.strokes, 600, 600), -1);
+
+  // Stamp (order 2) beats stroke (order 1) at overlap
+  assert.deepEqual(findTopHitObject(decoded.strokes, decoded.stamps ?? [], 200, 100), {
+    kind: 'stamp',
+    index: 0,
+  });
+
+  // Only stroke hits away from stamp
+  assert.deepEqual(findTopHitObject(decoded.strokes, decoded.stamps ?? [], 105, 100), {
+    kind: 'stroke',
+    index: 0,
+  });
+
+  // Higher-order stroke beats stamp
+  const topStroke = [{ color: '#2D2420', size: 10, order: 5, points: [[180, 100], [220, 100]] }];
+  assert.deepEqual(findTopHitObject(topStroke, decoded.stamps ?? [], 200, 100), {
+    kind: 'stroke',
+    index: 0,
+  });
 });

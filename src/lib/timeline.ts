@@ -34,6 +34,28 @@ export function formatDateHeader(dateStr: string, todayStr: string): string {
   return shortLabel;
 }
 
+export function formatSpelledOutDate(iso: string, timeZone?: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  if (timeZone) {
+    try {
+      return dt.toLocaleDateString('en-US', {
+        timeZone,
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    } catch {
+      // Fallback to device locale timezone if invalid
+    }
+  }
+  return dt.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 export function formatHourSlot(hour: number): string {
   const h = ((hour % 24) + 24) % 24;
   if (h === 0) return '12 AM';

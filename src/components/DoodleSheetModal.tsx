@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  animate,
+  motion,
+  useMotionValue,
+  useTransform,
+  type PanInfo,
+} from 'motion/react';
+import {
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eraser,
-  Flower2,
-  Heart,
-  PawPrint,
   PenTool,
+  Scissors,
   Send,
-  Sparkles,
   Star,
   Trash2,
   Undo2,
@@ -21,6 +27,7 @@ import {
   DOODLE_PAPERS,
   DOODLE_STAMP_KINDS,
   decodeDoodlePayload,
+  findTopHitObject,
   getPaperHex,
   getPaperInfo,
   isDoodleFresh,
@@ -37,26 +44,23 @@ import {
 } from '../lib/doodleApi';
 import { saveBlobToDevice } from '../lib/media';
 import { formatError, type DoodleRow, type Profile } from '../lib/supabase';
-import { DoodleCanvas, renderDoodleToPngBlob } from './DoodleCanvas';
+import {
+  DoodleCanvas,
+  DoodleStampPreview,
+  renderDoodleToPngBlob,
+  type DoodleToolMode,
+} from './DoodleCanvas';
 import { GlidingTabs } from './GlidingTabs';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
 
-function StampGlyph({ kind }: { kind: DoodleStampKind }) {
-  const props = { size: 15, strokeWidth: 2.1, 'aria-hidden': true as const };
-  switch (kind) {
-    case 'heart':
-      return <Heart {...props} fill="currentColor" />;
-    case 'star':
-      return <Star {...props} fill="currentColor" />;
-    case 'sparkle':
-      return <Sparkles {...props} />;
-    case 'flower':
-      return <Flower2 {...props} />;
-    case 'paw':
-      return <PawPrint {...props} />;
-  }
+interface DrawSnapshot {
+  strokes: DoodleStroke[];
+  stamps: DoodleStamp[];
 }
+
+const MAX_UNDO_SNAPSHOTS = 40;
+const EDGE_START_PX = 36;
 
 interface DoodleSheetModalProps {
   coupleId: string;
@@ -100,21 +104,38 @@ export function DoodleSheetModal({
   const [paper, setPaper] = useState<DoodlePaperId>('linen');
   const [brushColor, setBrushColor] = useState<string>(DOODLE_INKS[0]);
   const [brushSize, setBrushSize] = useState<number>(DOODLE_BRUSH_SIZES[1]);
-  const [erasing, setErasing] = useState(false);
+  const [toolMode, setToolMode] = useState<DoodleToolMode>('draw');
   const [strokes, setStrokes] = useState<DoodleStroke[]>([]);
   const [stamps, setStamps] = useState<DoodleStamp[]>([]);
   const [activeStamp, setActiveStamp] = useState<DoodleStampKind | null>(null);
-  const [history, setHistory] = useState<Array<'stroke' | 'stamp'>>([]);
+  const [undoStack, setUndoStack] = useState<DrawSnapshot[]>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  const nextOrderRef = useRef(1);
+  const eraseSnapshotPushedRef = useRef(false);
 
   // Board state
   const [filterFavs, setFilterFavs] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(doodles[0]?.id ?? null);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, DoodlePayload>>({});
   const [busyAction, setBusyAction] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  // Swipe-to-peek stack MotionValues
+  const dragX = useMotionValue(0);
+  const topRotate = useTransform(dragX, [-220, 0, 220], [-11, -1.1, 11]);
+  const topLiftY = useTransform(dragX, [-180, 0, 180], [-10, 0, -10]);
+  const topOpacity = useTransform(dragX, [-280, -140, 0, 140, 280], [0.25, 0.92, 1, 0.92, 0.25]);
+  const underScale = useTransform(dragX, [-200, 0, 200], [1, 0.94, 1]);
+  const underY = useTransform(dragX, [-200, 0, 200], [0, 8, 0]);
+  const underRotate = useTransform(dragX, [-200, 0, 200], [0, 2.2, 0]);
+  const underOpacity = useTransform(dragX, [-200, 0, 200], [1, 0.86, 1]);
+  const thirdScale = useTransform(dragX, [-200, 0, 200], [0.94, 0.89, 0.94]);
+  const thirdY = useTransform(dragX, [-200, 0, 200], [8, 15, 8]);
+  const stackAnimBusyRef = useRef(false);
+  const stackTouchEdgeRef = useRef(false);
 
   useEffect(() => {
     onRefresh();
@@ -164,18 +185,40 @@ export function DoodleSheetModal({
     [doodles, filterFavs],
   );
 
-  const activeDoodle = useMemo(() => {
-    if (filteredDoodles.length === 0) return null;
-    return filteredDoodles.find((d) => d.id === selectedId) ?? filteredDoodles[0];
+  const activeIndex = useMemo(() => {
+    if (filteredDoodles.length === 0) return -1;
+    const idx = filteredDoodles.findIndex((d) => d.id === selectedId);
+    return idx >= 0 ? idx : 0;
   }, [filteredDoodles, selectedId]);
 
-  const activePayload: DoodlePayload = activeDoodle
-    ? decryptedMap[`${activeDoodle.id}:${activeDoodle.payload_iv}`] ?? {
+  const activeDoodle = activeIndex >= 0 ? filteredDoodles[activeIndex] : null;
+  const peekDoodle =
+    filteredDoodles.length > 1 && activeIndex >= 0
+      ? filteredDoodles[(activeIndex + 1) % filteredDoodles.length]
+      : null;
+  const thirdDoodle =
+    filteredDoodles.length > 2 && activeIndex >= 0
+      ? filteredDoodles[(activeIndex + 2) % filteredDoodles.length]
+      : null;
+
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [activeDoodle?.id, filterFavs]);
+
+  const getPayloadForRow = (row: DoodleRow | null): DoodlePayload => {
+    if (!row) return { v: 1, paper: 'linen', strokes: [] };
+    return (
+      decryptedMap[`${row.id}:${row.payload_iv}`] ?? {
         v: 1,
         paper: 'linen',
         strokes: [],
       }
-    : { v: 1, paper: 'linen', strokes: [] };
+    );
+  };
+
+  const activePayload = getPayloadForRow(activeDoodle);
+  const peekPayload = getPayloadForRow(peekDoodle);
+  const thirdPayload = getPayloadForRow(thirdDoodle);
 
   const draftPayload: DoodlePayload = useMemo(
     () => ({
@@ -189,7 +232,14 @@ export function DoodleSheetModal({
   );
 
   const paperInfo = getPaperInfo(paper);
-  const activeStrokeColor = erasing ? getPaperHex(paper) : brushColor;
+  const activeStrokeColor = toolMode === 'pixel_erase' ? getPaperHex(paper) : brushColor;
+
+  const pushSnapshot = (currStrokes: DoodleStroke[], currStamps: DoodleStamp[]) => {
+    setUndoStack((prev) => [
+      ...prev.slice(-(MAX_UNDO_SNAPSHOTS - 1)),
+      { strokes: currStrokes, stamps: currStamps },
+    ]);
+  };
 
   const handleCyclePaper = () => {
     const idx = DOODLE_PAPERS.findIndex((p) => p.id === paper);
@@ -200,7 +250,30 @@ export function DoodleSheetModal({
     } else if (!next.isDark && brushColor === '#FFF9F2') {
       setBrushColor('#2D2420');
     }
-    setErasing(false);
+    if (toolMode === 'pixel_erase' || toolMode === 'object_erase') {
+      setToolMode('draw');
+    }
+  };
+
+  const handleObjectEraseStart = () => {
+    eraseSnapshotPushedRef.current = false;
+  };
+
+  const handleObjectEraseAt = (nx: number, ny: number) => {
+    const hit = findTopHitObject(strokes, stamps, nx, ny);
+    if (!hit) return;
+
+    if (!eraseSnapshotPushedRef.current) {
+      eraseSnapshotPushedRef.current = true;
+      pushSnapshot(strokes, stamps);
+    }
+
+    playCozyPop();
+    if (hit.kind === 'stamp') {
+      setStamps((prev) => prev.filter((_, i) => i !== hit.index));
+    } else {
+      setStrokes((prev) => prev.filter((_, i) => i !== hit.index));
+    }
   };
 
   const handleSend = async () => {
@@ -232,10 +305,11 @@ export function DoodleSheetModal({
       onDoodleSaved(saved);
       setStrokes([]);
       setStamps([]);
-      setHistory([]);
+      setUndoStack([]);
+      nextOrderRef.current = 1;
       setActiveStamp(null);
+      setToolMode('draw');
       setNote('');
-      setErasing(false);
       setSelectedId(saved.id);
       setTab('board');
       fireCozyConfetti();
@@ -244,6 +318,36 @@ export function DoodleSheetModal({
       setError(formatError(err, 'Could not send doodle.'));
     } finally {
       setSending(false);
+    }
+  };
+
+  const stepBoardCard = (direction: 1 | -1) => {
+    if (filteredDoodles.length <= 1 || activeIndex < 0 || stackAnimBusyRef.current) return;
+    stackAnimBusyRef.current = true;
+    const exitTarget = direction === 1 ? -340 : 340;
+    void animate(dragX, exitTarget, {
+      duration: 0.2,
+      ease: [0.32, 0.72, 0, 1],
+    }).then(() => {
+      const nextIdx =
+        (activeIndex + direction + filteredDoodles.length) % filteredDoodles.length;
+      setSelectedId(filteredDoodles[nextIdx].id);
+      dragX.set(0);
+      stackAnimBusyRef.current = false;
+    });
+  };
+
+  const handleStackDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (stackTouchEdgeRef.current || filteredDoodles.length <= 1 || stackAnimBusyRef.current) {
+      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 });
+      return;
+    }
+    if (info.offset.x < -76 || info.velocity.x < -380) {
+      stepBoardCard(1);
+    } else if (info.offset.x > 76 || info.velocity.x > 380) {
+      stepBoardCard(-1);
+    } else {
+      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 });
     }
   };
 
@@ -286,6 +390,7 @@ export function DoodleSheetModal({
     try {
       await deleteDoodle(activeDoodle.id);
       onDoodleDeleted(activeDoodle.id);
+      setConfirmDelete(false);
       setStatusMsg('Deleted doodle.');
     } catch (err) {
       setError(formatError(err, 'Could not delete doodle.'));
@@ -293,6 +398,23 @@ export function DoodleSheetModal({
       setBusyAction(false);
     }
   };
+
+  const toolHint =
+    toolMode === 'object_erase'
+      ? 'Tap or swipe over any stroke or stamp to remove it.'
+      : toolMode === 'pixel_erase'
+        ? 'Paint over parts of strokes or stamps to erase.'
+        : toolMode === 'stamp' && activeStamp
+          ? `Tap the canvas to drop a ${activeStamp} stamp.`
+          : null;
+
+  const formatDoodleDate = (iso: string) =>
+    new Date(iso).toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
 
   return (
     <IosSheet
@@ -332,18 +454,29 @@ export function DoodleSheetModal({
             <DoodleCanvas
               payload={draftPayload}
               interactive
+              toolMode={toolMode}
               brushColor={activeStrokeColor}
-              brushSize={erasing ? Math.max(14, brushSize * 2) : brushSize}
-              activeStamp={erasing ? null : activeStamp}
+              brushSize={toolMode === 'pixel_erase' ? Math.max(14, brushSize * 2) : brushSize}
+              activeStamp={toolMode === 'stamp' ? activeStamp : null}
               onStrokeComplete={(stroke) => {
-                setStrokes((prev) => [...prev, stroke]);
-                setHistory((prev) => [...prev, 'stroke']);
+                pushSnapshot(strokes, stamps);
+                const orderedStroke: DoodleStroke = {
+                  ...stroke,
+                  order: nextOrderRef.current++,
+                };
+                setStrokes((prev) => [...prev, orderedStroke]);
               }}
               onStampPlace={(stamp) => {
+                pushSnapshot(strokes, stamps);
                 playCozyPop();
-                setStamps((prev) => [...prev, stamp]);
-                setHistory((prev) => [...prev, 'stamp']);
+                const orderedStamp: DoodleStamp = {
+                  ...stamp,
+                  order: nextOrderRef.current++,
+                };
+                setStamps((prev) => [...prev, orderedStamp]);
               }}
+              onObjectEraseStart={handleObjectEraseStart}
+              onObjectEraseAt={handleObjectEraseAt}
               className="doodle-canvas-el"
             />
           </div>
@@ -351,7 +484,7 @@ export function DoodleSheetModal({
           <div className="doodle-toolbar">
             <div className="doodle-ink-row">
               {DOODLE_INKS.map((hex) => {
-                const active = !erasing && brushColor === hex;
+                const active = (toolMode === 'draw' || toolMode === 'stamp') && brushColor === hex;
                 return (
                   <button
                     key={hex}
@@ -360,46 +493,73 @@ export function DoodleSheetModal({
                     className={`doodle-ink-swatch ${active ? 'active' : ''}`}
                     style={{ background: hex }}
                     onClick={() => {
-                      setErasing(false);
                       setBrushColor(hex);
+                      if (toolMode === 'pixel_erase' || toolMode === 'object_erase') {
+                        setToolMode('draw');
+                      }
                     }}
                   />
                 );
               })}
-              <button
-                type="button"
-                aria-label="Eraser"
-                className={`doodle-tool-btn ${erasing ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveStamp(null);
-                  setErasing((v) => !v);
-                }}
-              >
-                <Eraser size={15} strokeWidth={2.2} aria-hidden="true" />
-              </button>
+
+              <div className="doodle-eraser-group" role="group" aria-label="Eraser modes">
+                <button
+                  type="button"
+                  aria-label="Pixel eraser"
+                  aria-pressed={toolMode === 'pixel_erase'}
+                  className={`doodle-mode-pill ${toolMode === 'pixel_erase' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveStamp(null);
+                    setToolMode((m) => (m === 'pixel_erase' ? 'draw' : 'pixel_erase'));
+                  }}
+                >
+                  <Eraser size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Pixel</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Object eraser"
+                  aria-pressed={toolMode === 'object_erase'}
+                  className={`doodle-mode-pill ${toolMode === 'object_erase' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveStamp(null);
+                    setToolMode((m) => (m === 'object_erase' ? 'draw' : 'object_erase'));
+                  }}
+                >
+                  <Scissors size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Object</span>
+                </button>
+              </div>
             </div>
 
             <div className="doodle-stamp-row" role="group" aria-label="Stamps">
               <span className="helper-text" style={{ fontSize: 11.5, marginRight: 2 }}>Stamps:</span>
               {DOODLE_STAMP_KINDS.map((st) => {
-                const isOn = !erasing && activeStamp === st.id;
+                const isOn = toolMode === 'stamp' && activeStamp === st.id;
                 return (
                   <button
                     key={st.id}
                     type="button"
                     aria-label={`${st.label} stamp`}
                     aria-pressed={isOn}
-                    className={`doodle-tool-btn ${isOn ? 'active' : ''}`}
+                    className={`doodle-tool-btn doodle-stamp-btn ${isOn ? 'active' : ''}`}
                     onClick={() => {
-                      setErasing(false);
-                      setActiveStamp((curr) => (curr === st.id ? null : st.id));
+                      if (isOn) {
+                        setActiveStamp(null);
+                        setToolMode('draw');
+                      } else {
+                        setActiveStamp(st.id);
+                        setToolMode('stamp');
+                      }
                     }}
                   >
-                    <StampGlyph kind={st.id} />
+                    <DoodleStampPreview kind={st.id} color={brushColor} size={18} />
                   </button>
                 );
               })}
             </div>
+
+            {toolHint && <div className="doodle-tool-hint">{toolHint}</div>}
 
             <div className="doodle-tool-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -408,25 +568,31 @@ export function DoodleSheetModal({
                     key={sz}
                     type="button"
                     aria-label={`Brush size ${sz}`}
-                    className={`doodle-tool-btn ${!activeStamp && brushSize === sz ? 'active' : ''}`}
+                    className={`doodle-tool-btn ${
+                      (toolMode === 'draw' || toolMode === 'pixel_erase') && brushSize === sz
+                        ? 'active'
+                        : ''
+                    }`}
                     onClick={() => {
-                      setActiveStamp(null);
                       setBrushSize(sz);
+                      if (toolMode === 'stamp' || toolMode === 'object_erase') {
+                        setActiveStamp(null);
+                        setToolMode('draw');
+                      }
                     }}
                   >
                     <span
                       className="doodle-size-dot"
-                      style={{ width: Math.max(5, Math.round(sz * 0.9)), height: Math.max(5, Math.round(sz * 0.9)) }}
+                      style={{
+                        width: Math.max(5, Math.round(sz * 0.9)),
+                        height: Math.max(5, Math.round(sz * 0.9)),
+                      }}
                     />
                   </button>
                 ))}
               </div>
 
-              <button
-                type="button"
-                className="doodle-paper-btn"
-                onClick={handleCyclePaper}
-              >
+              <button type="button" className="doodle-paper-btn" onClick={handleCyclePaper}>
                 <span
                   className="doodle-paper-swatch"
                   style={{ background: paperInfo.hex }}
@@ -440,12 +606,13 @@ export function DoodleSheetModal({
                   type="button"
                   aria-label="Undo last action"
                   className="doodle-tool-btn"
-                  disabled={history.length === 0}
+                  disabled={undoStack.length === 0}
                   onClick={() => {
-                    const last = history[history.length - 1];
-                    if (last === 'stamp') setStamps((prev) => prev.slice(0, -1));
-                    else if (last === 'stroke') setStrokes((prev) => prev.slice(0, -1));
-                    setHistory((prev) => prev.slice(0, -1));
+                    const last = undoStack[undoStack.length - 1];
+                    if (!last) return;
+                    setStrokes(last.strokes);
+                    setStamps(last.stamps);
+                    setUndoStack((prev) => prev.slice(0, -1));
                   }}
                 >
                   <Undo2 size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -456,9 +623,9 @@ export function DoodleSheetModal({
                   className="doodle-tool-btn"
                   disabled={strokes.length === 0 && stamps.length === 0}
                   onClick={() => {
+                    pushSnapshot(strokes, stamps);
                     setStrokes([]);
                     setStamps([]);
-                    setHistory([]);
                   }}
                 >
                   <Trash2 size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -488,8 +655,8 @@ export function DoodleSheetModal({
           </button>
         </section>
       ) : (
-        <section className="card" style={{ gap: 12 }}>
-          <div className="card-header" style={{ alignItems: 'center' }}>
+        <div className="doodle-board-wrap">
+          <div className="doodle-board-topbar">
             <div className="btn-row" style={{ gap: 6 }}>
               <button
                 type="button"
@@ -505,104 +672,223 @@ export function DoodleSheetModal({
                 onClick={() => setFilterFavs(true)}
               >
                 <Star size={11} fill={filterFavs ? 'currentColor' : 'none'} aria-hidden="true" />
-                <span>Favorites ({doodles.filter((d) => d.is_favorite).length})</span>
+                <span>{doodles.filter((d) => d.is_favorite).length}</span>
               </button>
             </div>
 
-            <button
-              type="button"
-              className="record-pill-btn inline-icon"
-              style={{ gap: 4, minHeight: 34, padding: '0 11px', fontSize: 12 }}
-              onClick={() => setTab('draw')}
-            >
-              <PenTool size={12} strokeWidth={2.2} aria-hidden="true" />
-              <span>Reply</span>
-            </button>
+            <div className="doodle-board-right">
+              {filteredDoodles.length > 0 && (
+                <span className="doodle-board-count">
+                  {activeIndex + 1} / {filteredDoodles.length}
+                </span>
+              )}
+              <button
+                type="button"
+                className="record-pill-btn inline-icon"
+                style={{ gap: 4, minHeight: 34, padding: '0 11px', fontSize: 12 }}
+                onClick={() => setTab('draw')}
+              >
+                <PenTool size={12} strokeWidth={2.2} aria-hidden="true" />
+                <span>Draw</span>
+              </button>
+            </div>
           </div>
 
           {!activeDoodle ? (
-            <p className="helper-text" style={{ textAlign: 'center', padding: '24px 0' }}>
-              {filterFavs
-                ? 'No starred doodles yet — tap the star on any note to keep it forever.'
-                : 'No doodles yet — leave the first sketch or sticky note!'}
-            </p>
+            <section className="card" style={{ padding: '28px 16px', textAlign: 'center' }}>
+              <p className="helper-text" style={{ margin: 0 }}>
+                {filterFavs
+                  ? 'No starred doodles yet — tap the star on any note to keep it forever.'
+                  : 'No doodles yet — leave the first sketch or sticky note!'}
+              </p>
+            </section>
           ) : (
             <>
-              <div className="doodle-sticky-wrap">
-                <span className="doodle-washi-tape" aria-hidden="true" />
-                <div className="doodle-canvas-frame doodle-board-hero">
-                  <DoodleCanvas payload={activePayload} className="doodle-canvas-el" />
-                </div>
+              <div className="doodle-stack-stage">
+                {thirdDoodle && (
+                  <motion.div
+                    className="doodle-stack-card is-back"
+                    style={{
+                      background: getPaperHex(thirdPayload.paper),
+                      scale: thirdScale,
+                      y: thirdY,
+                      rotate: -2.4,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <DoodleCanvas payload={thirdPayload} className="doodle-canvas-el" />
+                  </motion.div>
+                )}
+
+                {peekDoodle && (
+                  <motion.div
+                    className="doodle-stack-card is-peek"
+                    style={{
+                      background: getPaperHex(peekPayload.paper),
+                      scale: underScale,
+                      y: underY,
+                      rotate: underRotate,
+                      opacity: underOpacity,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <span className="doodle-washi-tape" aria-hidden="true" />
+                    <div className="doodle-note-canvas-box">
+                      <DoodleCanvas payload={peekPayload} className="doodle-canvas-el" />
+                    </div>
+                    {peekPayload.note && (
+                      <div
+                        className="doodle-note-handwriting"
+                        style={{ color: getPaperInfo(peekPayload.paper).defaultInk }}
+                      >
+                        {peekPayload.note}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+
+                <motion.div
+                  key={activeDoodle.id}
+                  className="doodle-stack-card is-top"
+                  style={{
+                    background: getPaperHex(activePayload.paper),
+                    x: dragX,
+                    y: topLiftY,
+                    rotate: topRotate,
+                    opacity: topOpacity,
+                  }}
+                  drag={filteredDoodles.length > 1 ? 'x' : false}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.85}
+                  onTouchStart={(e) => {
+                    const touch = e.touches[0];
+                    stackTouchEdgeRef.current = Boolean(touch && touch.clientX <= EDGE_START_PX);
+                  }}
+                  onDragEnd={handleStackDragEnd}
+                >
+                  <span className="doodle-washi-tape" aria-hidden="true" />
+                  <div className="doodle-note-canvas-box">
+                    <DoodleCanvas payload={activePayload} className="doodle-canvas-el" />
+                  </div>
+
+                  {activePayload.note && (
+                    <div
+                      className="doodle-note-handwriting"
+                      style={{ color: getPaperInfo(activePayload.paper).defaultInk }}
+                    >
+                      {activePayload.note}
+                    </div>
+                  )}
+
+                  <div
+                    className={`doodle-note-meta ${
+                      getPaperInfo(activePayload.paper).isDark ? 'is-dark' : ''
+                    }`}
+                  >
+                    <span className="doodle-note-author">
+                      {activeDoodle.author_id === myProfile.id
+                        ? myProfile.display_name
+                        : partnerProfile?.display_name ?? 'Partner'}
+                    </span>
+                    <span className="doodle-note-dot" aria-hidden="true">·</span>
+                    <span className="doodle-note-date">
+                      {formatDoodleDate(activeDoodle.created_at)}
+                    </span>
+                    {activeDoodle.is_favorite && (
+                      <span className="doodle-note-fav-badge" aria-label="Starred">
+                        <Star size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                      </span>
+                    )}
+                  </div>
+                </motion.div>
               </div>
 
-              <div className="card-header" style={{ alignItems: 'center' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
-                    {activeDoodle.author_id === myProfile.id
-                      ? myProfile.display_name
-                      : partnerProfile?.display_name ?? 'Partner'}
-                  </div>
-                  <div className="helper-text">
-                    {new Date(activeDoodle.created_at).toLocaleString([], {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                    {activeDoodle.is_favorite ? ' · Starred (kept)' : ''}
-                  </div>
-                </div>
+              {filteredDoodles.length > 1 && (
+                <div className="doodle-swipe-hint">Swipe note to peek next</div>
+              )}
+
+              <div className="doodle-stack-dock">
                 <button
                   type="button"
-                  className={`room-view-toggle inline-icon ${activeDoodle.is_favorite ? 'fav-active-btn' : ''}`}
-                  style={{ gap: 4 }}
+                  className="doodle-dock-btn"
+                  aria-label="Previous doodle"
+                  disabled={filteredDoodles.length <= 1}
+                  onClick={() => stepBoardCard(-1)}
+                >
+                  <ChevronLeft size={19} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className={`doodle-dock-btn ${activeDoodle.is_favorite ? 'is-starred' : ''}`}
+                  aria-label={activeDoodle.is_favorite ? 'Unstar doodle' : 'Star doodle'}
                   disabled={busyAction}
                   onClick={() => void handleToggleFav()}
                 >
                   <Star
-                    size={13}
+                    size={17}
                     fill={activeDoodle.is_favorite ? 'currentColor' : 'none'}
+                    strokeWidth={2.1}
                     aria-hidden="true"
                   />
-                  <span>{activeDoodle.is_favorite ? 'Saved' : 'Star'}</span>
                 </button>
-              </div>
 
-              {activePayload.note && (
-                <div className="doodle-note-caption">{activePayload.note}</div>
-              )}
-
-              <div className="btn-row">
                 <button
                   type="button"
-                  className="btn btn-secondary inline-icon"
-                  style={{ justifyContent: 'center' }}
+                  className="doodle-dock-btn"
+                  aria-label="Save doodle to iPhone"
                   disabled={busyAction}
                   onClick={() => void handleSavePng()}
                 >
-                  <Download size={15} strokeWidth={2.1} aria-hidden="true" />
-                  <span>Save to iPhone</span>
+                  <Download size={17} strokeWidth={2.1} aria-hidden="true" />
                 </button>
+
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    className="doodle-dock-btn danger"
+                    aria-label="Delete doodle"
+                    disabled={busyAction}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={17} strokeWidth={2.1} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div className="doodle-dock-confirm">
+                    <button
+                      type="button"
+                      className="doodle-confirm-yes"
+                      disabled={busyAction}
+                      onClick={() => void handleDelete()}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      className="doodle-confirm-no"
+                      disabled={busyAction}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  className="btn btn-secondary inline-icon"
-                  style={{ justifyContent: 'center', color: 'var(--danger)' }}
-                  disabled={busyAction}
-                  onClick={() => void handleDelete()}
+                  className="doodle-dock-btn"
+                  aria-label="Next doodle"
+                  disabled={filteredDoodles.length <= 1}
+                  onClick={() => stepBoardCard(1)}
                 >
-                  <Trash2 size={15} strokeWidth={2.1} aria-hidden="true" />
-                  <span>Delete</span>
+                  <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
                 </button>
               </div>
 
               {filteredDoodles.length > 1 && (
                 <div className="doodle-thumb-strip" role="listbox" aria-label="Saved doodles">
                   {filteredDoodles.map((row) => {
-                    const p = decryptedMap[`${row.id}:${row.payload_iv}`] ?? {
-                      v: 1 as const,
-                      paper: 'linen' as const,
-                      strokes: [],
-                    };
+                    const p = getPayloadForRow(row);
                     const active = row.id === activeDoodle.id;
                     return (
                       <button
@@ -626,7 +912,7 @@ export function DoodleSheetModal({
               )}
             </>
           )}
-        </section>
+        </div>
       )}
     </IosSheet>
   );

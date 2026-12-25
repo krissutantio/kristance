@@ -45,6 +45,7 @@ import {
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
+import { DailyQuestionFlyer } from './DailyQuestionFlyer';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
@@ -111,6 +112,13 @@ export function TodayScreen({
   const [doodleOpen, setDoodleOpen] = useState(false);
   const [doodleInitialTab, setDoodleInitialTab] = useState<'draw' | 'board'>('draw');
   const [doodles, setDoodles] = useState<DoodleRow[]>([]);
+  const [dismissedFlyerKey, setDismissedFlyerKey] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem(`kristance_dq_flyer_dismissed:${couple.id}`);
+    } catch {
+      return null;
+    }
+  });
   const [seenDoodleId, setSeenDoodleId] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem(`kristance_seen_doodle:${couple.id}`);
@@ -774,6 +782,33 @@ export function TodayScreen({
     [couple.id, profile.id, aesKey, decryptReaction],
   );
 
+  const handleReactionAdded = useCallback(
+    async (row: ClipReactionRow) => {
+      const decoded = await decryptReaction(row);
+      setReactions((prev) => {
+        const list = prev[row.clip_id] ?? [];
+        if (list.some((r) => r.row.id === row.id)) return prev;
+        return { ...prev, [row.clip_id]: [...list, decoded] };
+      });
+    },
+    [decryptReaction],
+  );
+
+  const handleReactionDeleted = useCallback((reactionId: string) => {
+    setReactions((prev) => {
+      const next: Record<string, DecryptedReaction[]> = {};
+      for (const [cid, list] of Object.entries(prev)) {
+        next[cid] = list.filter((item) => item.row.id !== reactionId);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleClipDeleted = useCallback((clipId: string) => {
+    setClips((prev) => prev.filter((c) => c.id !== clipId));
+    setViewingClip((curr) => (curr?.clip.id === clipId ? null : curr));
+  }, []);
+
   const markLatestDoodleSeen = useCallback(
     (id: string | undefined) => {
       if (!id) return;
@@ -802,6 +837,16 @@ export function TodayScreen({
       doodles[0].id !== seenDoodleId &&
       isDoodleFresh(doodles[0].created_at),
   );
+
+  const flyerKey = `${todayDate}:${todayDailyQState}`;
+  const anyModalOpen = Boolean(
+    viewingClip || playingDay || recordHour !== null || pulseOpen || dailyQOpen || doodleOpen,
+  );
+  const showDailyQFlyer =
+    !loading &&
+    !anyModalOpen &&
+    (todayDailyQState === 'partner_only' || todayDailyQState === 'neither') &&
+    dismissedFlyerKey !== flyerKey;
 
   return (
     <>
@@ -996,27 +1041,9 @@ export function TodayScreen({
           coupleId={couple.id}
           aesKey={aesKey}
           initialPanel={viewingClip.initialPanel}
-          onReactionAdded={async (row) => {
-            const decoded = await decryptReaction(row);
-            setReactions((prev) => {
-              const list = prev[row.clip_id] ?? [];
-              if (list.some((r) => r.row.id === row.id)) return prev;
-              return { ...prev, [row.clip_id]: [...list, decoded] };
-            });
-          }}
-          onReactionDeleted={(reactionId) => {
-            setReactions((prev) => {
-              const next: Record<string, DecryptedReaction[]> = {};
-              for (const [cid, list] of Object.entries(prev)) {
-                next[cid] = list.filter((item) => item.row.id !== reactionId);
-              }
-              return next;
-            });
-          }}
-          onClipDeleted={(clipId) => {
-            setClips((prev) => prev.filter((c) => c.id !== clipId));
-            setViewingClip(null);
-          }}
+          onReactionAdded={(row) => void handleReactionAdded(row)}
+          onReactionDeleted={handleReactionDeleted}
+          onClipDeleted={handleClipDeleted}
           onClose={() => setViewingClip(null)}
         />
       )}
@@ -1025,12 +1052,35 @@ export function TodayScreen({
         <DailyVlogPlayerModal
           clips={chronologicalClips}
           captions={captions}
+          reactions={reactions}
           myProfile={profile}
           partnerProfile={partner}
+          coupleId={couple.id}
           aesKey={aesKey}
+          onReactionAdded={(row) => void handleReactionAdded(row)}
+          onReactionDeleted={handleReactionDeleted}
+          onClipDeleted={handleClipDeleted}
           onClose={() => setPlayingDay(false)}
         />
       )}
+
+      <DailyQuestionFlyer
+        visible={showDailyQFlyer}
+        state={todayDailyQState}
+        partnerName={partner?.display_name ?? 'Partner'}
+        onOpen={() => {
+          void refreshDailyQuestions();
+          setDailyQOpen(true);
+        }}
+        onDismiss={() => {
+          setDismissedFlyerKey(flyerKey);
+          try {
+            window.sessionStorage.setItem(`kristance_dq_flyer_dismissed:${couple.id}`, flyerKey);
+          } catch {
+            // Ignore storage errors
+          }
+        }}
+      />
 
       {pulseOpen && partner && (
         <PulseSheetModal

@@ -8,6 +8,7 @@ import {
   daysUntilExpiry,
   formatDateHeader,
   formatHourSlot,
+  formatSpelledOutDate,
   formatSyncedHourBadge,
   getDayUtcBounds,
   getLocalDateString,
@@ -141,4 +142,14 @@ test('buildSyncedMomentSlots sorts earliest to latest, pairs partners, and inclu
   assert.equal(slots[1].partner, undefined);
   assert.equal(slots[2].mine, undefined);
   assert.equal(slots[2].partner, undefined);
+});
+
+test('formatSpelledOutDate formats full month name, day, and year cleanly', () => {
+  assert.equal(
+    formatSpelledOutDate('2026-12-24T20:00:00Z', 'America/Los_Angeles'),
+    'December 24, 2026',
+  );
+  assert.equal(formatSpelledOutDate('2026-12-25T06:00:00Z', 'America/Los_Angeles'), 'December 24, 2026');
+  assert.equal(formatSpelledOutDate('2026-12-25T06:00:00Z', 'America/New_York'), 'December 25, 2026');
+  assert.equal(formatSpelledOutDate('invalid-date'), '');
 });
