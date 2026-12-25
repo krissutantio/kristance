@@ -35,6 +35,21 @@ select,
   -webkit-touch-callout: default;
 }
 
+input,
+textarea {
+  caret-color: var(--primary);
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 body {
   position: fixed;
   inset: 0;
@@ -57,21 +72,35 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 10px;
   background: var(--topbar-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--hairline);
   -webkit-user-select: none;
   user-select: none;
 }
 
 .ios-topbar-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.2;
+}
+
+.e2ee-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--sage-soft);
+  color: var(--sage-text);
+  flex-shrink: 0;
 }
 
 .ios-topbar-sub {
@@ -101,11 +130,11 @@ body {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
-  padding: 6px 6px max(env(safe-area-inset-bottom), 10px);
+  padding: 6px 8px max(env(safe-area-inset-bottom), 10px);
   background: var(--tabbar-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--hairline);
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -115,20 +144,34 @@ body {
   appearance: none;
   background: none;
   border: none;
-  padding: 4px 2px;
+  padding: 3px 2px;
   min-height: 46px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   color: var(--text-muted);
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;
-  transition: color 0.14s ease, transform 0.08s ease;
+  transition: color 0.16s ease, transform 0.1s ease;
+}
+
+.tab-icon-wrap {
+  width: 44px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+
+.tab-item.active .tab-icon-wrap {
+  background: var(--primary-soft);
 }
 
 .tab-item:active {
@@ -224,7 +267,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 18px 16px;
+  padding: 16px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -646,11 +689,11 @@ details.sub-panel summary {
 .segmented {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 4px;
+  gap: 3px;
+  background: var(--segment-track);
+  border: none;
+  border-radius: 12px;
+  padding: 3px;
 }
 
 .seg-btn {
@@ -659,18 +702,23 @@ details.sub-panel summary {
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  min-height: 40px;
-  border-radius: var(--radius-pill);
+  min-height: 34px;
+  padding: 0 6px;
+  border-radius: 9px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .seg-btn.active {
-  background: var(--surface);
+  background: var(--surface-elevated);
   color: var(--text);
-  box-shadow: 0 1px 4px rgba(45, 36, 32, 0.08);
+  font-weight: 700;
+  box-shadow: var(--shadow-seg);
 }
 
 .seg-btn:disabled {
@@ -1462,8 +1510,8 @@ details.sub-panel summary {
 
 .countdown-box {
   background: var(--primary-soft);
-  border: 1px solid var(--primary-border);
-  border-radius: 16px;
+  border: none;
+  border-radius: 14px;
   padding: 14px 8px;
   text-align: center;
   display: flex;
@@ -1472,7 +1520,7 @@ details.sub-panel summary {
 }
 
 .countdown-num {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
@@ -1497,17 +1545,24 @@ details.sub-panel summary {
 .todo-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .todo-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  padding: 11px 2px;
+  min-height: 48px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+}
+
+.todo-row:last-child {
+  border-bottom: none;
 }
 
 .todo-row.done {
@@ -1571,11 +1626,11 @@ details.sub-panel summary {
 .segmented-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 4px;
+  gap: 3px;
+  background: var(--segment-track);
+  border: none;
+  border-radius: 12px;
+  padding: 3px;
 }
 
 .ootd-card {
@@ -1927,7 +1982,7 @@ details.sub-panel summary {
 
 .wardrobe-chip {
   appearance: none;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   background: var(--surface-soft);
   color: var(--text);
   font-family: inherit;
@@ -1935,18 +1990,19 @@ details.sub-panel summary {
   font-weight: 600;
   padding: 10px 10px;
   min-height: 52px;
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   gap: 8px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .wardrobe-chip.active {
-  background: var(--primary);
+  background: var(--primary-soft);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--primary-pressed);
 }
 
 .wardrobe-chip.locked {
@@ -2928,9 +2984,9 @@ details.sub-panel summary {
 .dq-strip.compact {
   min-width: 0;
   overflow: hidden;
-  min-height: 54px;
-  padding: 8px 10px;
-  border-radius: 14px;
+  min-height: 58px;
+  padding: 9px 10px;
+  border-radius: 16px;
   gap: 6px;
 }
 
@@ -3342,7 +3398,7 @@ details.sub-panel summary {
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  background: var(--primary-soft);
+  background: linear-gradient(135deg, var(--primary-soft), var(--mine-bg));
   border: 1.5px solid var(--primary-border);
   color: var(--primary-pressed);
   font-size: 20px;
@@ -3450,8 +3506,28 @@ details.sub-panel summary {
 }
 
 .ios-group-icon.danger {
-  background: rgba(209, 77, 77, 0.12);
+  background: var(--danger-soft);
   color: var(--danger);
+}
+
+.ios-group-icon.amber {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.ios-group-icon.sage {
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.ios-group-icon.sky {
+  background: var(--sky-soft);
+  color: var(--sky-text);
+}
+
+.ios-group-icon.oat {
+  background: var(--surface-soft);
+  color: var(--text-muted);
 }
 
 .ios-group-main {
@@ -3931,9 +4007,9 @@ details.sub-panel summary {
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  min-height: 54px;
-  padding: 8px 4px;
-  border-radius: 14px;
+  min-height: 58px;
+  padding: 9px 4px;
+  border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -4639,8 +4715,8 @@ details.sub-panel summary {
 
 .map-sort-pill {
   appearance: none;
-  border: 1px solid var(--border);
-  background: transparent;
+  border: 1px solid transparent;
+  background: var(--surface-soft);
   color: var(--text-muted);
   font-family: inherit;
   font-size: 12px;
@@ -4656,7 +4732,7 @@ details.sub-panel summary {
 }
 
 .map-sort-pill.active {
-  background: var(--surface-soft);
+  background: var(--primary-soft);
   border-color: var(--primary-border);
   color: var(--primary-pressed);
 }
@@ -4698,7 +4774,7 @@ details.sub-panel summary {
 }
 
 .map-list-group {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   display: flex;
   flex-direction: column;
 }
@@ -4710,15 +4786,15 @@ details.sub-panel summary {
   font-family: inherit;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--border);
-  padding: 10px 6px;
+  border-bottom: 1px solid var(--hairline);
+  padding: 11px 4px;
   min-height: 58px;
   display: flex;
   align-items: center;
   gap: 11px;
   cursor: pointer;
   transition: background 140ms ease;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .map-list-row:last-child {
@@ -4727,6 +4803,11 @@ details.sub-panel summary {
 
 .map-list-row.selected {
   background: var(--mine-bg);
+  border-radius: 12px;
+  margin: 2px -6px;
+  padding: 11px 10px;
+  width: calc(100% + 12px);
+  border-bottom-color: transparent;
 }
 
 .map-list-row:active {
@@ -4943,15 +5024,15 @@ details.sub-panel summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 4px;
+  background: var(--segment-track);
+  border: none;
+  border-radius: 12px;
+  padding: 3px;
 }
 
 .segmented-4 .seg-btn {
   font-size: 12.5px;
-  padding: 7px 4px;
+  padding: 0 4px;
 }
 
 .care-rate-strip {
@@ -4975,17 +5056,23 @@ details.sub-panel summary {
 .upgrade-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
+  border-top: 1px solid var(--hairline);
 }
 
 .upgrade-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
+  padding: 11px 2px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+}
+
+.upgrade-row:last-child {
+  border-bottom: none;
 }
 
 .upgrade-icon {
@@ -5085,4 +5172,142 @@ details.sub-panel summary {
   .room-roam-actor {
     transition: none;
   }
+}
+
+/* Vlog Camera Recorder — Flash, Screen Glow & Native iOS Shutter Bar */
+
+.recorder-frame-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 18px;
+  transition: box-shadow 0.18s ease;
+}
+
+.recorder-frame-wrap.screen-flash-active {
+  box-shadow: 0 0 0 8px rgba(255, 253, 245, 0.94), 0 0 36px 14px rgba(255, 252, 238, 0.72);
+}
+
+.recorder-screen-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-media);
+  pointer-events: none;
+  z-index: 4;
+  box-shadow: inset 0 0 0 18px rgba(255, 253, 245, 0.88), inset 0 0 36px 14px rgba(255, 252, 240, 0.52);
+  transition: box-shadow 0.16s ease;
+}
+
+.recorder-screen-flash.recording {
+  box-shadow: inset 0 0 0 28px rgba(255, 253, 245, 0.98), inset 0 0 54px 28px rgba(255, 252, 240, 0.78);
+}
+
+.recorder-cam-tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 6;
+}
+
+.recorder-cam-btn {
+  appearance: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(23, 18, 16, 0.58);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.recorder-cam-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.recorder-cam-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.recorder-cam-btn.flash-on {
+  background: rgba(235, 179, 84, 0.94);
+  color: #1f1712;
+  border-color: #fff3d1;
+}
+
+.recorder-flash-pill {
+  background: rgba(235, 179, 84, 0.92);
+  color: #1f1712;
+}
+
+.recorder-shutter-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px 2px;
+}
+
+.recorder-side-meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.recorder-side-meta.right {
+  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.recorder-shutter-btn {
+  appearance: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid var(--text);
+  background: transparent;
+  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.recorder-shutter-btn.recording {
+  border-color: var(--danger);
+}
+
+.recorder-shutter-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.recorder-shutter-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.recorder-shutter-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--primary);
+  transition: border-radius 0.16s ease, width 0.16s ease, height 0.16s ease, background-color 0.16s ease;
+}
+
+.recorder-shutter-btn.recording .recorder-shutter-core {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--danger);
 }

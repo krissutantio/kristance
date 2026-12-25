@@ -29,6 +29,8 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+- **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
+
 ## V2 Step 5 (Idea #4) architecture: Private Encrypted Memory Map
 
 - `supabase/migrations/015_v2_memory_map.sql`: Creates `public.memory_pins` (`kind`: `'visited' | 'dream'`, encrypted `payload_ciphertext` + `payload_iv` covering place name, city, country, coordinates, structured `dateIso`/legacy `date`, note, and optional encrypted keepsake photo metadata) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.

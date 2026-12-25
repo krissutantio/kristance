@@ -156,6 +156,13 @@
 5. Plain-English copy cleanup (remove `Step 0`, `Step 1`, raw SQL filenames from main UI) + safer `Delete` placement in viewers.
 6. Softer streak framing decision (optional cozy grace day / cumulative 5/5 count).
 
+### 2026-12-24 — Full-App Native iOS 26 UI/UX Revamp + Vlog Camera Flash
+- Upgraded design tokens (`tokens.css`) with elevated layers, translucent hairlines, sky accent tokens, and sleek `--segment-track` / `--shadow-seg` across both Light Linen and Cozy Espresso Dark Mode.
+- Replaced bulky pill-bordered segmented controls with native iOS `12px` tracks + lifted `9px` thumbs across all 5 tabs, and fixed the Memory Map filter bar (`segmented-3`) so `All | Visited | Dream` stays on a single row.
+- Flattened box-in-box clutter across **Visit** checklist, **Memory Map** rows (fixing curved bottom border artifacts), **Pets** upgrades list, and **Pets** wardrobe chips; added shimmer skeletons in `OotdScreen`, color-coded icons in `SettingsScreen`, blush active tab pill in `BottomTabBar`, and compact lock badge in `Today`.
+- Added native `ClipRecorderModal` camera controls: circular **Flash** (OLED Front Screen Flash + best-effort Rear LED Torch with clean Safari fallback), floating **Flip**, and a morphing circular iOS shutter button.
+- Added browser-surface accessibility polish (`::selection`, `caret-color`, `:focus-visible`).
+
 ### 2026-12-24 — Memory Map UX Revamp (Impeccable + Intent Polish Pass)
 - Applied `DESIGN.md` ("The Linen Scrapbook"), `impeccable` (`craft-floor`, `operate`, `polish`), and `intent` (`evaluate`, `organize`) directly to `MemoryMapCanvas.tsx`, `MemoryMapPanel.tsx`, `tokens.css`, and `app.css`:
   - **Progressive Disclosure & Recognition:** Tapping any pin or list row opens the inline **Spotlight Card** immediately beneath the map with the **note/description first**, optional encrypted keepsake photo, and clearly separated destructive 2-tap `Delete` action.

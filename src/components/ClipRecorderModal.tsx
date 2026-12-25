@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, RotateCcw, Send, Square, Video } from 'lucide-react';
+import { RefreshCw, RotateCcw, Send, Zap, ZapOff } from 'lucide-react';
 import { uploadEncryptedClip } from '../lib/clipsApi';
 import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
 import { formatError, type ClipRow } from '../lib/supabase';
@@ -17,8 +17,34 @@ interface ClipRecorderModalProps {
   onClose: () => void;
 }
 
+interface TorchCapabilities extends MediaTrackCapabilities {
+  torch?: boolean;
+}
+
+interface TorchConstraintSet extends MediaTrackConstraintSet {
+  torch?: boolean;
+}
+
 const MAX_DURATION_MS = 4000;
 const SOFT_MIN_SEC = 1.5;
+
+async function applyRearTorch(stream: MediaStream | null, enabled: boolean): Promise<boolean> {
+  const track = stream?.getVideoTracks?.()[0];
+  if (!track || typeof track.applyConstraints !== 'function') return false;
+  try {
+    const caps =
+      typeof track.getCapabilities === 'function'
+        ? (track.getCapabilities() as TorchCapabilities)
+        : null;
+    if (caps && caps.torch === false) return false;
+    await track.applyConstraints({
+      advanced: [{ torch: enabled } as TorchConstraintSet],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function ClipRecorderModal({
   coupleId,
@@ -30,6 +56,8 @@ export function ClipRecorderModal({
   onClose,
 }: ClipRecorderModalProps) {
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [flashOn, setFlashOn] = useState(false);
+  const [flashHint, setFlashHint] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -51,11 +79,16 @@ export function ClipRecorderModal({
   const autoStopRef = useRef<number | null>(null);
   const startTimeRef = useRef<number>(0);
   const recordedUrlRef = useRef<string | null>(null);
+  const flashOnRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     recordedUrlRef.current = recordedUrl;
   }, [recordedUrl]);
+
+  useEffect(() => {
+    flashOnRef.current = flashOn;
+  }, [flashOn]);
 
   const clearTimers = () => {
     if (timerRef.current !== null) {
@@ -70,6 +103,9 @@ export function ClipRecorderModal({
 
   const stopTracks = () => {
     if (streamRef.current) {
+      if (flashOnRef.current) {
+        void applyRearTorch(streamRef.current, false);
+      }
       for (const track of streamRef.current.getTracks()) {
         track.stop();
       }
@@ -82,6 +118,7 @@ export function ClipRecorderModal({
 
   const openCamera = async (nextFacing: 'user' | 'environment') => {
     setError(null);
+    setFlashHint(null);
     setCameraReady(false);
     clearTimers();
     if (recorderRef.current && recorderRef.current.state === 'recording') {
@@ -241,12 +278,42 @@ export function ClipRecorderModal({
     }, MAX_DURATION_MS);
   };
 
+  const handleToggleFlash = async () => {
+    setFlashHint(null);
+    if (facingMode === 'user') {
+      setFlashOn((curr) => !curr);
+      return;
+    }
+
+    const next = !flashOn;
+    if (!next) {
+      await applyRearTorch(streamRef.current, false);
+      setFlashOn(false);
+      return;
+    }
+
+    const ok = await applyRearTorch(streamRef.current, true);
+    if (ok) {
+      setFlashOn(true);
+    } else {
+      setFlashOn(false);
+      setFlashHint(
+        'Rear LED flash is not exposed by Safari on this iPhone — screen flash works in selfie mode.',
+      );
+    }
+  };
+
   const handleRetake = () => {
     clearRecording();
     void openCamera(facingMode);
   };
 
   const handleFlip = () => {
+    if (facingMode === 'environment' && flashOnRef.current) {
+      void applyRearTorch(streamRef.current, false);
+    }
+    setFlashOn(false);
+    setFlashHint(null);
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     void openCamera(nextFacing);
   };
@@ -281,11 +348,13 @@ export function ClipRecorderModal({
       recorderRef.current.stop();
     }
     stopTracks();
+    setFlashOn(false);
     onClose();
   };
 
   const progressPct = Math.min(100, (elapsedMs / MAX_DURATION_MS) * 100);
   const durationSec = recordedDurationMs / 1000;
+  const frontFlashActive = flashOn && facingMode === 'user';
 
   return (
     <IosSheet
@@ -307,21 +376,64 @@ export function ClipRecorderModal({
 
       {!recordedUrl ? (
         <>
-          <div className="video-frame">
-            <video
-              ref={previewRef}
-              playsInline
-              muted
-              autoPlay
-              className={facingMode === 'user' ? 'mirrored' : undefined}
-            />
-            {isRecording && (
-              <div className="video-overlay-pill">
-                <span className="rec-dot" />
-                <span>{(elapsedMs / 1000).toFixed(1)}s / 4.0s</span>
+          <div className={`recorder-frame-wrap ${frontFlashActive ? 'screen-flash-active' : ''}`}>
+            <div className="video-frame">
+              <video
+                ref={previewRef}
+                playsInline
+                muted
+                autoPlay
+                className={facingMode === 'user' ? 'mirrored' : undefined}
+              />
+
+              {frontFlashActive && (
+                <div
+                  className={`recorder-screen-flash ${isRecording ? 'recording' : ''}`}
+                  aria-hidden="true"
+                />
+              )}
+
+              {isRecording ? (
+                <div className="video-overlay-pill" style={{ zIndex: 6 }}>
+                  <span className="rec-dot" />
+                  <span>{(elapsedMs / 1000).toFixed(1)}s / 4.0s</span>
+                </div>
+              ) : flashOn ? (
+                <div className="video-overlay-pill recorder-flash-pill" style={{ zIndex: 6 }}>
+                  <Zap size={12} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{facingMode === 'user' ? 'Screen Flash' : 'Flash On'}</span>
+                </div>
+              ) : null}
+
+              <div className="recorder-cam-tools">
+                <button
+                  type="button"
+                  className={`recorder-cam-btn ${flashOn ? 'flash-on' : ''}`}
+                  aria-label={flashOn ? 'Turn flash off' : 'Turn flash on'}
+                  aria-pressed={flashOn}
+                  disabled={!cameraReady || isRecording}
+                  onClick={() => void handleToggleFlash()}
+                >
+                  {flashOn ? (
+                    <Zap size={19} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                  ) : (
+                    <ZapOff size={18} strokeWidth={2.1} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="recorder-cam-btn"
+                  aria-label="Flip camera"
+                  disabled={!cameraReady || isRecording}
+                  onClick={handleFlip}
+                >
+                  <RefreshCw size={18} strokeWidth={2.1} aria-hidden="true" />
+                </button>
               </div>
-            )}
+            </div>
           </div>
+
+          {flashHint && <div className="notice notice-amber">{flashHint}</div>}
 
           {isRecording && (
             <div className="progress-wrap">
@@ -337,34 +449,28 @@ export function ClipRecorderModal({
             </div>
           )}
 
-          <div className="btn-row">
-            {!isRecording ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!cameraReady}
-                  onClick={startRecording}
-                >
-                  <Video size={17} strokeWidth={2.1} aria-hidden="true" />
-                  <span>Record Clip</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={!cameraReady}
-                  onClick={handleFlip}
-                >
-                  <RefreshCw size={16} strokeWidth={2.1} aria-hidden="true" />
-                  <span>Flip</span>
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn btn-danger btn-full" onClick={stopRecording}>
-                <Square size={15} fill="currentColor" aria-hidden="true" />
-                <span>Stop ({(elapsedMs / 1000).toFixed(1)}s)</span>
-              </button>
-            )}
+          <div className="recorder-shutter-bar">
+            <span className="recorder-side-meta">
+              {flashOn
+                ? facingMode === 'user'
+                  ? 'Selfie flash'
+                  : 'Rear torch'
+                : '2–4s clip'}
+            </span>
+
+            <button
+              type="button"
+              className={`recorder-shutter-btn ${isRecording ? 'recording' : ''}`}
+              aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+              disabled={!cameraReady}
+              onClick={isRecording ? stopRecording : startRecording}
+            >
+              <span className="recorder-shutter-core" aria-hidden="true" />
+            </button>
+
+            <span className="recorder-side-meta right">
+              {isRecording ? `${(elapsedMs / 1000).toFixed(1)}s` : facingMode === 'user' ? 'Front' : 'Rear'}
+            </span>
           </div>
         </>
       ) : (

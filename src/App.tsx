@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { Lock } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
@@ -471,10 +472,10 @@ export function App() {
     : profile.display_name;
 
   const topBarMeta: Record<AppTab, { title: string; sub: string; pill?: string }> = {
-    today: { title: coupleTitle, sub: 'Today', pill: `E2EE · ${storedKey.fingerprint}` },
+    today: { title: coupleTitle, sub: 'Today', pill: storedKey.fingerprint },
     ootd: { title: 'Outfit of the Day', sub: 'Side-by-side daily fits' },
     pets: { title: 'Plushie Crew', sub: 'All 10 kids together' },
-    visit: { title: 'Next Visit', sub: 'Countdown & shared list' },
+    visit: { title: 'Next Visit', sub: 'Countdown, list & memory map' },
     you: { title: 'You & Privacy', sub: 'Keys, profile & account' },
   };
 
@@ -488,7 +489,12 @@ export function App() {
             <h1 className="ios-topbar-title">{currentTop.title}</h1>
             <p className="ios-topbar-sub">{currentTop.sub}</p>
           </div>
-          {currentTop.pill && <span className="fingerprint-pill">{currentTop.pill}</span>}
+          {currentTop.pill && (
+            <span className="e2ee-badge" aria-label={`Encrypted key ID ${currentTop.pill}`}>
+              <Lock size={11} strokeWidth={2.4} aria-hidden="true" />
+              <span>{currentTop.pill}</span>
+            </span>
+          )}
         </header>
 
         <main className="ios-content">

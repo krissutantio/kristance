@@ -976,7 +976,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
       {/* Card 2: Organized Places Directory */}
       <section className="card" style={{ gap: 12 }}>
-        <div className="segmented" role="tablist" aria-label="Filter saved places">
+        <div className="segmented-3" role="tablist" aria-label="Filter saved places">
           {(['all', 'visited', 'dream'] as const).map((kind) => (
             <button
               key={kind}
@@ -1007,19 +1007,19 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
             </button>
             <button
               type="button"
-              className={`map-sort-pill ${sortMode === 'recent' ? 'active' : ''}`}
-              onClick={() => setSortMode('recent')}
-            >
-              <Clock size={12} strokeWidth={2.3} aria-hidden="true" />
-              <span>Recent</span>
-            </button>
-            <button
-              type="button"
               className={`map-sort-pill ${sortMode === 'az' ? 'active' : ''}`}
               onClick={() => setSortMode('az')}
             >
               <ArrowDownAZ size={13} strokeWidth={2.3} aria-hidden="true" />
               <span>A–Z</span>
+            </button>
+            <button
+              type="button"
+              className={`map-sort-pill ${sortMode === 'recent' ? 'active' : ''}`}
+              onClick={() => setSortMode('recent')}
+            >
+              <Clock size={12} strokeWidth={2.3} aria-hidden="true" />
+              <span>Recent</span>
             </button>
           </div>
           <span className="map-sort-hint">{sortHint}</span>

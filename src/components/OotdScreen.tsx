@@ -62,7 +62,7 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
     );
   }
   if (!url) {
-    return <div className="ootd-thumb-loading">Decrypting...</div>;
+    return <div className="map-photo-skeleton" aria-label="Loading outfit" />;
   }
   return <img src={url} alt="Outfit" className="ootd-thumb-img" />;
 }

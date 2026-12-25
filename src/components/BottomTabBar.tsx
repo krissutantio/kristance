@@ -28,7 +28,9 @@ export function BottomTabBar({ activeTab, onChange }: BottomTabBarProps) {
             aria-current={active ? 'page' : undefined}
             onClick={() => onChange(id)}
           >
-            <Icon size={22} strokeWidth={active ? 2.2 : 1.85} aria-hidden="true" />
+            <span className="tab-icon-wrap" aria-hidden="true">
+              <Icon size={21} strokeWidth={active ? 2.25 : 1.85} />
+            </span>
             <span>{label}</span>
           </button>
         );

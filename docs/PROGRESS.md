@@ -36,6 +36,15 @@
 
 ## Changelog
 
+### 2026-12-24 — Full-App Native iOS 26 UI/UX Revamp + Vlog Camera Flash
+- **Memory Map Pill & Sort Order Fix (`src/components/MemoryMapPanel.tsx`):** Switched the 3-way filter bar from 2-column `.segmented` to `.segmented-3` so **`All | Visited | Dream`** stays cleanly on one single row inside a sleek iOS track; swapped sort pills to **`Timeline | A–Z | Recent`**; removed curved row-divider corner hooks on `.map-list-row`.
+- **Vlog Camera Flash & Native Shutter Bar (`src/components/ClipRecorderModal.tsx`):** Added floating circular **Flash** (`Zap`/`ZapOff`) and **Flip** buttons over the camera preview, **Front Screen Flash** (bright warm-white OLED glow frame for low-light selfies on every iPhone), best-effort **Rear LED Torch** (`applyConstraints({ torch })` with graceful Safari fallback copy), auto torch cleanup on flip/stop/close, and a tactile centered circular shutter button that morphs into a stop square while recording.
+- **Full-App Native iOS 26 Surface & Hierarchy Revamp (`tokens.css`, `app.css`, `App.tsx`, `BottomTabBar.tsx`, `SettingsScreen.tsx`, `OotdScreen.tsx`):**
+  - Warmed both Light Linen and Cozy Espresso Dark Mode with softer ambient shadows, translucent hairlines (`--hairline`), elevated inner segment thumbs (`--surface-elevated` / `--segment-track`), and crisp `::selection`, `caret-color`, and `:focus-visible` styling.
+  - Upgraded **all** segmented controls (`.segmented`, `.segmented-3`, `.segmented-4`) from bulky pill outlines to sleek native iOS `12px` tracks with `9px` lifted thumbs.
+  - Flattened nested box-in-box lists across **Visit** (Countdown boxes + checklist), **Memory Map**, and **Pets** (Upgrades + Wardrobe chips) into hairline-divided iOS rows.
+  - Added blush pill active indicator (`.tab-icon-wrap`) in `BottomTabBar`, compact lock badge (`.e2ee-badge`) in the `Today` top bar, semantic color-coded icon badges (`amber`, `sage`, `sky`, `oat`, `danger`) in `SettingsScreen`, and shimmer loading skeletons on `OotdScreen`.
+
 ### 2026-12-24 — Memory Map UX Revamp & Encrypted Keepsake Photo
 - **Tap-Pin Spotlight Card:** Tapping a map pin or directory row opens an inline spotlight card immediately beneath the map showing the **note/description first** (or a prompt to add one), formatted date, optional encrypted keepsake photo with frosted **Save** button and fullscreen lightbox, and cleanly separated `Mark Visited` / `Edit` vs 2-tap `Delete` actions.
 - **Organization & Sorting (`All | Visited | Dream` + `Timeline | Recent | A–Z`):** Added structured optional `Month / Day / Year` date selectors for chronological **Timeline** sorting (visited newest-first, dream soonest-first, undated at the bottom), **Recent** added order, and **A–Z grouped by Country A–Z first, then City A–Z** (with legacy comma-separated label inference and Open-Meteo `city`/`country` fields).

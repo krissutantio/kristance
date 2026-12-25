@@ -205,7 +205,7 @@ Implemented via `@media (prefers-color-scheme: dark)` in `src/styles/tokens.css`
 - **Buttons:** Pill-shaped, `min-height: 46px`, bold `15px` label, subtle `transform: scale(0.985)` tap feedback. Primary uses Terracotta Rose; Secondary uses Oat Surface with Sand border; Destructive uses Berry Danger.
 - **Cards:** Pure Paper (`#ffffff`), `1px` Sand border, `18px` radius, `18px 16px` padding, `14px` internal vertical gap.
 - **Bottom Tab Bar:** 5 equally spaced tabs (`Today · OOTD · Pets · Visit · You`) with `22×22` stroke icons (`1.9` stroke width) and `10.5px` labels, `min-height: 46px` per target. Active tab uses Terracotta Rose.
-- **Segmented Controls:** Oat track with `4px` inner padding and white active pill (`seg-btn.active`), used for OOTD (`Today | Calendar | ★`) and Prompts (`Hourly | Low-key`).
+- **Segmented Controls:** Sleek native iOS translucent track (`--segment-track`, `12px` radius, `3px` inner padding, no outer border) with lifted `--surface-elevated` thumb (`9px` radius, `--shadow-seg`), used uniformly across 2-, 3-, and 4-tab switchers (`OOTD`, `Pets`, `Visit`, `Memory Map`, `Prompts`).
 - **Full-Screen Modals / Sheets:** Portaled to `document.body` (`z-index: 200–220`), `height: 100%`, header with exit control, inner-scrolling body with safe-area bottom padding.
 - **Plushie Room (Signature):** Layered warm gradient wall + floor stage (`184px` min height) switching to calm dusk slate when napping, gently bobbing spotlight plushie (`PlushieArt`), optional `SuitcaseArt` countdown prop, floating `z z` or `❤️` pop.
 - **Floating Toast:** Deep sage (`#2f5740`) pill banner portaled above the top bar (`z-index: 250`) with dismiss button.

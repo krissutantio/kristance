@@ -197,7 +197,7 @@ export function SettingsScreen({
               className="ios-group-row"
               onClick={() => setActiveSheet('weather')}
             >
-              <span className="ios-group-icon" aria-hidden="true">
+              <span className="ios-group-icon amber" aria-hidden="true">
                 <CloudSun size={18} strokeWidth={2} />
               </span>
               <span className="ios-group-main">Weather &amp; City</span>
@@ -230,7 +230,7 @@ export function SettingsScreen({
               className="ios-group-row"
               onClick={() => setActiveSheet('recovery')}
             >
-              <span className="ios-group-icon" aria-hidden="true">
+              <span className="ios-group-icon sage" aria-hidden="true">
                 <KeyRound size={18} strokeWidth={2} />
               </span>
               <span className="ios-group-main">Recovery Code</span>
@@ -249,7 +249,7 @@ export function SettingsScreen({
               setActiveSheet('cache');
             }}
           >
-            <span className="ios-group-icon" aria-hidden="true">
+            <span className="ios-group-icon sky" aria-hidden="true">
               <HardDrive size={18} strokeWidth={2} />
             </span>
             <span className="ios-group-main">Local Media Cache</span>
@@ -264,7 +264,7 @@ export function SettingsScreen({
             className="ios-group-row"
             onClick={onOpenHardwareCheck}
           >
-            <span className="ios-group-icon" aria-hidden="true">
+            <span className="ios-group-icon oat" aria-hidden="true">
               <Smartphone size={18} strokeWidth={2} />
             </span>
             <span className="ios-group-main">Device Check</span>
