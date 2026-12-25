@@ -769,16 +769,18 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
       {error && <div className="notice notice-danger">{error}</div>}
       {toast && (
         <Portal>
-          <div className="floating-toast" role="status">
-            <span>{toast}</span>
-            <button
-              type="button"
-              className="toast-close"
-              aria-label="Dismiss"
-              onClick={() => setToast(null)}
-            >
-              <X size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
+          <div className="floating-toast-wrap" role="status" aria-live="polite">
+            <div className="floating-toast">
+              <span>{toast}</span>
+              <button
+                type="button"
+                className="toast-close"
+                aria-label="Dismiss"
+                onClick={() => setToast(null)}
+              >
+                <X size={16} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </Portal>
       )}

@@ -889,8 +889,18 @@ export function ClipViewerModal({
     if (isPlaylist) {
       const rect = e.currentTarget.getBoundingClientRect();
       const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-      if (relX < 0.3) handlePrev();
-      else handleNext();
+      if (relX < 0.3) {
+        handlePrev();
+      } else {
+        if (safeIndex + 1 >= playlist.length) {
+          e.preventDefault();
+        }
+        handleNext();
+      }
+    } else if (!closingRef.current) {
+      e.preventDefault();
+      closingRef.current = true;
+      onClose();
     }
   };
 

@@ -71,6 +71,8 @@ interface DoodleSheetModalProps {
   aesKey: CryptoKey;
   doodles: DoodleRow[];
   initialTab?: 'draw' | 'board';
+  initialDoodleId?: string | null;
+  initialFilterFavs?: boolean;
   onRefresh: () => void;
   onDoodleSaved: (row: DoodleRow) => void;
   onDoodleUpdated: (row: DoodleRow) => void;
@@ -85,6 +87,8 @@ export function DoodleSheetModal({
   aesKey,
   doodles,
   initialTab,
+  initialDoodleId = null,
+  initialFilterFavs = false,
   onRefresh,
   onDoodleSaved,
   onDoodleUpdated,
@@ -117,9 +121,17 @@ export function DoodleSheetModal({
   const eraseSnapshotPushedRef = useRef(false);
 
   // Board state
-  const [filterFavs, setFilterFavs] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(doodles[0]?.id ?? null);
+  const [filterFavs, setFilterFavs] = useState(Boolean(initialFilterFavs));
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => initialDoodleId ?? doodles[0]?.id ?? null,
+  );
   const [decryptedMap, setDecryptedMap] = useState<Record<string, DoodlePayload>>({});
+
+  useEffect(() => {
+    if (initialDoodleId) {
+      setSelectedId(initialDoodleId);
+    }
+  }, [initialDoodleId]);
   const [busyAction, setBusyAction] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImageOff, Plus, Star, X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { CalendarDays, ChevronLeft, ChevronRight, ImageOff, Plus, Star, X } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
@@ -8,7 +9,7 @@ import { awardOotdPosted } from '../lib/petApi';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
-import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
+import { DatePickerModal } from './DatePickerModal';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
 import { Portal } from './Portal';
@@ -23,9 +24,17 @@ interface OotdScreenProps {
   aesKey: CryptoKey;
 }
 
-type OotdViewMode = 'today' | 'calendar' | 'favorites';
+type OotdViewMode = 'today' | 'favorites';
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+function formatOutfitDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map((n) => Number.parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return dateStr;
+  return new Date(y, m - 1, d).toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
 
 function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -74,10 +83,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   const [todayDate] = useState(() => getLocalDateString());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
   const [mode, setMode] = useState<OotdViewMode>('today');
-
-  const nowDate = new Date();
-  const [calYear, setCalYear] = useState(nowDate.getFullYear());
-  const [calMonth, setCalMonth] = useState(nowDate.getMonth());
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const [posts, setPosts] = useState<OotdPostRow[]>([]);
   const [captions, setCaptions] = useState<Record<string, string>>({});
@@ -292,15 +298,13 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   const partnerSelectedPost = selectedPosts.find((p) => p.user_id !== profile.id);
   const myTodayPost = (postsByDate.get(todayDate) ?? []).find((p) => p.user_id === profile.id);
   const favorites = useMemo(() => posts.filter((p) => p.is_favorite), [posts]);
-
-  const calendarGrid = useMemo(() => buildMonthCalendarGrid(calYear, calMonth), [calYear, calMonth]);
+  const ootdActiveDays = useMemo(() => new Set(posts.map((p) => p.local_date)), [posts]);
+  const ootdFavoriteDays = useMemo(
+    () => new Set(posts.filter((p) => p.is_favorite).map((p) => p.local_date)),
+    [posts],
+  );
   const isToday = selectedDate === todayDate;
-
-  const shiftMonth = (delta: number) => {
-    const d = new Date(calYear, calMonth + delta, 1);
-    setCalYear(d.getFullYear());
-    setCalMonth(d.getMonth());
-  };
+  const myTz = profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   const openPicker = () => {
     if (fileInputRef.current) {
@@ -368,9 +372,9 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         ariaLabel="OOTD view"
         value={mode}
         onChange={setMode}
+        columns={2}
         options={[
-          { value: 'today', label: 'Today' },
-          { value: 'calendar', label: 'Calendar' },
+          { value: 'today', label: 'Daily' },
           {
             value: 'favorites',
             label: (
@@ -381,7 +385,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                   strokeWidth={2.2}
                   aria-hidden="true"
                 />
-                <span>({favorites.length})</span>
+                <span>Favorites ({favorites.length})</span>
               </span>
             ),
           },
@@ -391,33 +395,43 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       {error && <div className="notice notice-danger">{error}</div>}
       {rewardToast && (
         <Portal>
-          <div className="floating-toast" role="status">
-            <span>{rewardToast}</span>
-            <button
-              type="button"
-              className="toast-close"
-              aria-label="Dismiss"
-              onClick={() => setRewardToast(null)}
-            >
-              <X size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
+          <div className="floating-toast-wrap" role="status" aria-live="polite">
+            <div className="floating-toast">
+              <span>{rewardToast}</span>
+              <button
+                type="button"
+                className="toast-close"
+                aria-label="Dismiss"
+                onClick={() => setRewardToast(null)}
+              >
+                <X size={16} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </Portal>
       )}
 
       {mode === 'today' && (
         <>
-          <div className="date-strip">
-            <div className="date-nav">
+          <div className="moment-date-bar">
+            <div className="moment-date-nav">
               <button
                 type="button"
                 className="date-arrow"
                 aria-label="Previous day"
                 onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
               >
-                <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
+                <ChevronLeft size={19} strokeWidth={2.2} aria-hidden="true" />
               </button>
-              <span className="date-label">{formatDateHeader(selectedDate, todayDate)}</span>
+              <button
+                type="button"
+                className="date-label-btn"
+                aria-label="Open outfit calendar"
+                onClick={() => setCalendarOpen(true)}
+              >
+                <CalendarDays size={13} strokeWidth={2.1} aria-hidden="true" />
+                <span className="date-label-text">{formatDateHeader(selectedDate, todayDate)}</span>
+              </button>
               <button
                 type="button"
                 className="date-arrow"
@@ -425,12 +439,12 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                 disabled={isToday}
                 onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
               >
-                <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
+                <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
             <button
               type="button"
-              className="record-pill-btn"
+              className="record-pill-btn compact-pill"
               onClick={() => (myTodayPost ? setViewingPost(myTodayPost) : openPicker())}
             >
               {myTodayPost ? 'View mine' : '+ Outfit'}
@@ -467,60 +481,6 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         </>
       )}
 
-      {mode === 'calendar' && (
-        <section className="card">
-          <div className="date-strip">
-            <button type="button" className="date-arrow" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
-              <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-            <strong style={{ fontSize: 16 }}>{formatMonthTitle(calYear, calMonth)}</strong>
-            <button type="button" className="date-arrow" aria-label="Next month" onClick={() => shiftMonth(1)}>
-              <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="cal-weekdays">
-            {WEEKDAYS.map((w, i) => (
-              <span key={`${w}-${i}`}>{w}</span>
-            ))}
-          </div>
-
-          <div className="cal-grid">
-            {calendarGrid.map((cell, idx) => {
-              if (!cell.dateStr) {
-                return <div key={`blank-${idx}`} className="cal-cell blank" />;
-              }
-              const dayPosts = postsByDate.get(cell.dateStr) ?? [];
-              const hasPost = dayPosts.length > 0;
-              const hasFav = dayPosts.some((p) => p.is_favorite);
-              const isCurrent = cell.dateStr === todayDate;
-
-              return (
-                <button
-                  key={cell.dateStr}
-                  type="button"
-                  className={`cal-cell ${hasPost ? 'has-post' : ''} ${isCurrent ? 'is-today' : ''}`}
-                  onClick={() => {
-                    setSelectedDate(cell.dateStr!);
-                    setMode('today');
-                  }}
-                >
-                  <span>{cell.day}</span>
-                  {hasPost && (
-                    <span className="cal-dots">
-                      {hasFav ? <span className="cal-dot fav" /> : <span className="cal-dot" />}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <p className="helper-text" style={{ textAlign: 'center' }}>
-            Tap any day to see your outfits · Gold dot = favorited.
-          </p>
-        </section>
-      )}
-
       {mode === 'favorites' && (
         favorites.length === 0 ? (
           <section className="card" style={{ textAlign: 'center' }}>
@@ -545,7 +505,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                   </span>
                 </div>
                 <div className="ootd-card-foot">
-                  <span>{post.local_date}</span>
+                  <span>{formatOutfitDate(post.local_date)}</span>
                   <span>{post.user_id === profile.id ? 'You' : partner?.display_name ?? 'Partner'}</span>
                 </div>
               </button>
@@ -554,79 +514,100 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         )
       )}
 
-      {pendingFile && (
-        <OotdComposerModal
-          file={pendingFile}
-          coupleId={couple.id}
-          userId={profile.id}
-          aesKey={aesKey}
-          localDate={todayDate}
-          onPosted={(newPost) => {
-            setPendingFile(null);
-            setSelectedDate(todayDate);
-            setMode('today');
-            setPosts((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
-            void decryptCaption(newPost).then((text) => {
-              if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
-            });
-            void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
-              .then(({ message }) => {
-                setRewardToast(message);
-                if (/streak|unlocked/i.test(message)) fireCozyConfetti();
-                setTimeout(() => setRewardToast(null), 5000);
-              })
-              .catch(() => {});
-            void notifyPartnerActivity('new_ootd');
-            if (!myTodayPost) {
-              void trackWeeklyStat(couple.id, { ootds: 1 });
-            }
-          }}
-          onClose={() => setPendingFile(null)}
-        />
-      )}
+      <AnimatePresence>
+        {calendarOpen && (
+          <DatePickerModal
+            coupleId={couple.id}
+            myTz={myTz}
+            selectedDate={selectedDate}
+            todayDate={todayDate}
+            customActiveDays={ootdActiveDays}
+            favoriteDays={ootdFavoriteDays}
+            legendText="Outfit posted"
+            favoriteLegendText="Favorite"
+            onSelectDate={(dateStr) => setSelectedDate(dateStr)}
+            onClose={() => setCalendarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
-      {viewingPost && (
-        <OotdViewerModal
-          post={viewingPost}
-          captionText={captions[viewingPost.id] ?? null}
-          reactions={reactions[viewingPost.id] ?? []}
-          posterName={
-            viewingPost.user_id === profile.id
-              ? profile.display_name
-              : partner?.display_name ?? 'Partner'
-          }
-          myProfile={profile}
-          partnerProfile={partner}
-          coupleId={couple.id}
-          aesKey={aesKey}
-          onFavoriteChanged={(updated) => {
-            setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-            setViewingPost(updated);
-          }}
-          onReactionAdded={async (row) => {
-            const decoded = await decryptReaction(row);
-            setReactions((prev) => {
-              const list = prev[row.post_id] ?? [];
-              if (list.some((r) => r.row.id === row.id)) return prev;
-              return { ...prev, [row.post_id]: [...list, decoded] };
-            });
-          }}
-          onReactionDeleted={(id) => {
-            setReactions((prev) => {
-              const next: Record<string, DecryptedOotdReaction[]> = {};
-              for (const [pid, list] of Object.entries(prev)) {
-                next[pid] = list.filter((r) => r.row.id !== id);
+      <AnimatePresence>
+        {pendingFile && (
+          <OotdComposerModal
+            file={pendingFile}
+            coupleId={couple.id}
+            userId={profile.id}
+            aesKey={aesKey}
+            localDate={todayDate}
+            onPosted={(newPost) => {
+              setPendingFile(null);
+              setSelectedDate(todayDate);
+              setMode('today');
+              setPosts((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
+              void decryptCaption(newPost).then((text) => {
+                if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
+              });
+              void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
+                .then(({ message }) => {
+                  setRewardToast(message);
+                  if (/streak|unlocked/i.test(message)) fireCozyConfetti();
+                  setTimeout(() => setRewardToast(null), 5000);
+                })
+                .catch(() => {});
+              void notifyPartnerActivity('new_ootd');
+              if (!myTodayPost) {
+                void trackWeeklyStat(couple.id, { ootds: 1 });
               }
-              return next;
-            });
-          }}
-          onDeleted={(id) => {
-            setPosts((prev) => prev.filter((p) => p.id !== id));
-            setViewingPost(null);
-          }}
-          onClose={() => setViewingPost(null)}
-        />
-      )}
+            }}
+            onClose={() => setPendingFile(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewingPost && (
+          <OotdViewerModal
+            post={viewingPost}
+            captionText={captions[viewingPost.id] ?? null}
+            reactions={reactions[viewingPost.id] ?? []}
+            posterName={
+              viewingPost.user_id === profile.id
+                ? profile.display_name
+                : partner?.display_name ?? 'Partner'
+            }
+            myProfile={profile}
+            partnerProfile={partner}
+            coupleId={couple.id}
+            aesKey={aesKey}
+            onFavoriteChanged={(updated) => {
+              setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              setViewingPost(updated);
+            }}
+            onReactionAdded={async (row) => {
+              const decoded = await decryptReaction(row);
+              setReactions((prev) => {
+                const list = prev[row.post_id] ?? [];
+                if (list.some((r) => r.row.id === row.id)) return prev;
+                return { ...prev, [row.post_id]: [...list, decoded] };
+              });
+            }}
+            onReactionDeleted={(id) => {
+              setReactions((prev) => {
+                const next: Record<string, DecryptedOotdReaction[]> = {};
+                for (const [pid, list] of Object.entries(prev)) {
+                  next[pid] = list.filter((r) => r.row.id !== id);
+                }
+                return next;
+              });
+            }}
+            onDeleted={(id) => {
+              setPosts((prev) => prev.filter((p) => p.id !== id));
+              setViewingPost(null);
+            }}
+            onClose={() => setViewingPost(null)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

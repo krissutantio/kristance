@@ -1045,25 +1045,25 @@ export function TodayScreen({
       <Portal>
         <AnimatePresence>
           {rewardToast && (
-            <motion.div
-              className="floating-toast"
-              role="status"
-              aria-live="polite"
-              initial={{ opacity: 0, y: -16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.2 }}
-            >
-              <span>{rewardToast}</span>
-              <button
-                type="button"
-                className="toast-close"
-                aria-label="Dismiss"
-                onClick={() => setRewardToast(null)}
+            <div className="floating-toast-wrap" role="status" aria-live="polite">
+              <motion.div
+                className="floating-toast"
+                initial={{ opacity: 0, y: -16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.2 }}
               >
-                <X size={16} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-            </motion.div>
+                <span>{rewardToast}</span>
+                <button
+                  type="button"
+                  className="toast-close"
+                  aria-label="Dismiss"
+                  onClick={() => setRewardToast(null)}
+                >
+                  <X size={16} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </motion.div>
+            </div>
           )}
         </AnimatePresence>
       </Portal>

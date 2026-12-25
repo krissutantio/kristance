@@ -15,6 +15,10 @@ interface DatePickerModalProps {
   myTz: string;
   selectedDate: string;
   todayDate: string;
+  customActiveDays?: Set<string>;
+  favoriteDays?: Set<string>;
+  legendText?: string;
+  favoriteLegendText?: string;
   onSelectDate: (dateStr: string) => void;
   onClose: () => void;
 }
@@ -46,18 +50,24 @@ export function DatePickerModal({
   myTz,
   selectedDate,
   todayDate,
+  customActiveDays,
+  favoriteDays,
+  legendText = 'Moments recorded',
+  favoriteLegendText,
   onSelectDate,
   onClose,
 }: DatePickerModalProps) {
   const todayYm = useMemo(() => parseYm(todayDate), [todayDate]);
   const [view, setView] = useState(() => parseYm(selectedDate));
-  const [activeDays, setActiveDays] = useState<Set<string>>(() => {
+  const [fetchedActiveDays, setFetchedActiveDays] = useState<Set<string>>(() => {
+    if (customActiveDays) return customActiveDays;
     const initYm = parseYm(selectedDate);
     const cached = readOfflineCache<string[]>(
       `clip_days:${coupleId}:${initYm.year}-${initYm.month}:${myTz}`,
     );
     return new Set(cached ?? []);
   });
+  const activeDays = customActiveDays ?? fetchedActiveDays;
 
   const dragY = useMotionValue(0);
   const scrimOpacity = useTransform(dragY, [0, 340], [1, 0.2]);
@@ -90,13 +100,14 @@ export function DatePickerModal({
     view.year > todayYm.year || (view.year === todayYm.year && view.month >= todayYm.month);
 
   useEffect(() => {
+    if (customActiveDays) return;
     let active = true;
     const cacheKey = `clip_days:${coupleId}:${view.year}-${view.month}:${myTz}`;
     const cached = readOfflineCache<string[]>(cacheKey);
     if (cached) {
-      setActiveDays(new Set(cached));
+      setFetchedActiveDays(new Set(cached));
     } else {
-      setActiveDays(new Set());
+      setFetchedActiveDays(new Set());
     }
 
     if (!supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) {
@@ -120,14 +131,14 @@ export function DatePickerModal({
         for (const row of data as Array<{ recorded_at: string }>) {
           found.add(toLocalYmd(row.recorded_at, myTz));
         }
-        setActiveDays(found);
+        setFetchedActiveDays(found);
         writeOfflineCache(cacheKey, [...found]);
       });
 
     return () => {
       active = false;
     };
-  }, [coupleId, view.year, view.month, myTz]);
+  }, [coupleId, view.year, view.month, myTz, customActiveDays]);
 
   const cells = useMemo(
     () => buildMonthCalendarGrid(view.year, view.month),
@@ -250,13 +261,14 @@ export function DatePickerModal({
               const isSelected = dateStr === selectedDate;
               const isToday = dateStr === todayDate;
               const hasMoments = activeDays.has(dateStr);
+              const isFav = Boolean(favoriteDays?.has(dateStr));
 
               return (
                 <button
                   key={dateStr}
                   type="button"
                   disabled={isFuture}
-                  aria-label={`${dateStr}${hasMoments ? ' (has moments)' : ''}`}
+                  aria-label={`${dateStr}${hasMoments ? ` (${legendText.toLowerCase()})` : ''}${isFav ? ', favorite' : ''}`}
                   aria-pressed={isSelected}
                   className={`cal-day ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''} ${
                     hasMoments ? 'has-dot' : ''
@@ -264,17 +276,27 @@ export function DatePickerModal({
                   onClick={() => handlePick(dateStr)}
                 >
                   <span>{cell.day}</span>
-                  {hasMoments && <span className="cal-day-dot" aria-hidden="true" />}
+                  {hasMoments && (
+                    <span className={`cal-day-dot ${isFav ? 'is-fav' : ''}`} aria-hidden="true" />
+                  )}
                 </button>
               );
             })}
           </div>
 
           <div className="cal-footer">
-            <span className="cal-legend">
-              <span className="cal-legend-dot" aria-hidden="true" />
-              <span>Moments recorded</span>
-            </span>
+            <div className="cal-legends">
+              <span className="cal-legend">
+                <span className="cal-legend-dot" aria-hidden="true" />
+                <span>{legendText}</span>
+              </span>
+              {favoriteLegendText && (
+                <span className="cal-legend">
+                  <span className="cal-legend-dot is-fav" aria-hidden="true" />
+                  <span>{favoriteLegendText}</span>
+                </span>
+              )}
+            </div>
 
             {showTodayJump && (
               <button

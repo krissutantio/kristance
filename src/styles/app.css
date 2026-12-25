@@ -2058,14 +2058,23 @@ details.sub-panel summary {
   opacity: 0.85;
 }
 
-.floating-toast {
+.floating-toast-wrap {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 70px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 32px);
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+  z-index: 260;
+}
+
+.floating-toast {
+  position: relative;
+  width: 100%;
   max-width: 448px;
-  z-index: 250;
+  pointer-events: auto;
   background: var(--toast-bg);
   color: var(--toast-text);
   border-radius: 14px;
@@ -7832,8 +7841,16 @@ details.sub-panel summary {
   background: var(--primary);
 }
 
+.cal-day-dot.is-fav {
+  background: var(--amber);
+}
+
 .cal-day.selected .cal-day-dot {
   background: var(--on-primary);
+}
+
+.cal-day.selected .cal-day-dot.is-fav {
+  background: var(--amber-soft);
 }
 
 .cal-footer {
@@ -7843,6 +7860,13 @@ details.sub-panel summary {
   gap: 10px;
   padding-top: 4px;
   border-top: 1px solid var(--hairline);
+}
+
+.cal-legends {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .cal-legend {
@@ -7858,6 +7882,10 @@ details.sub-panel summary {
   height: 6px;
   border-radius: 50%;
   background: var(--primary);
+}
+
+.cal-legend-dot.is-fav {
+  background: var(--amber);
 }
 
 .cal-today-btn {
@@ -7972,13 +8000,27 @@ details.sub-panel summary {
   pointer-events: none;
 }
 
-.cameo-bubble {
+.cameo-bubble-anchor {
   position: absolute;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: 196px;
+  max-width: min(168px, 44vw);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.cameo-wrap.is-compact .cameo-bubble-anchor {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.cameo-bubble {
+  position: relative;
+  width: auto;
+  max-width: 100%;
   padding: 5px 10px;
   border-radius: 12px;
   background: var(--surface);
@@ -7988,14 +8030,7 @@ details.sub-panel summary {
   line-height: 1.25;
   text-align: center;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-  z-index: 12;
   pointer-events: none;
-}
-
-.cameo-wrap.is-compact .cameo-bubble {
-  left: auto;
-  right: 0;
-  transform: none;
 }
 
 .moment-empty-cameo {
@@ -8415,7 +8450,8 @@ details.sub-panel summary {
 }
 
 .moment-spread-viewport {
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   padding: 4px 2px 6px;
   margin: -4px -2px -6px;
 }
@@ -9186,6 +9222,12 @@ details.sub-panel summary {
   border-radius: 8px;
   overflow: hidden;
   pointer-events: none;
+}
+
+.memories-doodle-art .doodle-canvas-el {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .memories-doodle-foot {

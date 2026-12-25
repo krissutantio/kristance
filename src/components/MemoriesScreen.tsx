@@ -68,6 +68,7 @@ export function MemoriesScreen({
   );
   const [decodedDoodles, setDecodedDoodles] = useState<Record<string, DoodlePayload | null>>({});
   const [doodleSheetTab, setDoodleSheetTab] = useState<'draw' | 'board' | null>(null);
+  const [activeDoodleId, setActiveDoodleId] = useState<string | null>(null);
   const [doodleFilter, setDoodleFilter] = useState<'all' | 'fav'>('all');
 
   // Daily Question Journal state (shared cache with TodayScreen)
@@ -267,7 +268,10 @@ export function MemoriesScreen({
             <button
               type="button"
               className="memories-action-btn"
-              onClick={() => setDoodleSheetTab('draw')}
+              onClick={() => {
+                setActiveDoodleId(null);
+                setDoodleSheetTab('draw');
+              }}
             >
               <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
               <span>Draw</span>
@@ -289,7 +293,10 @@ export function MemoriesScreen({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => setDoodleSheetTab('draw')}
+                  onClick={() => {
+                    setActiveDoodleId(null);
+                    setDoodleSheetTab('draw');
+                  }}
                 >
                   Draw a sticky note
                 </button>
@@ -300,7 +307,10 @@ export function MemoriesScreen({
               <button
                 type="button"
                 className="memories-stack-cta"
-                onClick={() => setDoodleSheetTab('board')}
+                onClick={() => {
+                  setActiveDoodleId(filteredDoodles[0]?.id ?? null);
+                  setDoodleSheetTab('board');
+                }}
               >
                 <Layers size={16} strokeWidth={2} aria-hidden="true" />
                 <span>Open interactive sticky-note stack</span>
@@ -318,11 +328,18 @@ export function MemoriesScreen({
                       type="button"
                       className="memories-doodle-card"
                       style={{ background: paperHex }}
-                      onClick={() => setDoodleSheetTab('board')}
+                      onClick={() => {
+                        setActiveDoodleId(row.id);
+                        setDoodleSheetTab('board');
+                      }}
                     >
                       <div className="memories-doodle-art">
                         {payload ? (
-                          <DoodleCanvas payload={payload} interactive={false} />
+                          <DoodleCanvas
+                            payload={payload}
+                            interactive={false}
+                            className="doodle-canvas-el"
+                          />
                         ) : (
                           <div className="map-photo-skeleton" />
                         )}
@@ -444,6 +461,8 @@ export function MemoriesScreen({
             aesKey={aesKey}
             doodles={doodles}
             initialTab={doodleSheetTab}
+            initialDoodleId={activeDoodleId}
+            initialFilterFavs={doodleFilter === 'fav'}
             onRefresh={() => void refreshDoodles()}
             onDoodleSaved={(saved) => {
               setDoodles((prev) => {

@@ -225,3 +225,40 @@ Implemented via `@media (prefers-color-scheme: dark)` in `src/styles/tokens.css`
 - **Don't** mix raw emoji glyphs (`⏮`, `⏸`, `🔊`, `🍪`, `🔥`) in primary navigation or media controls when clean uniform icons belong.
 - **Don't** add guilt-based streak punishment, unread red-dot urgency, or hidden destructive actions.
 - **Don't** exceed the `480px` single-column shell or re-enable body bounce scrolling on iOS.
+
+## Living Standards & Engineering Invariants (V2+)
+
+Every new screen, modal, or interaction in Kristance MUST follow these invariants (learned directly from real-iPhone testing):
+
+1. **4-Tab Ritual Shell + Top-Right Profile & Streak:**
+   - Bottom dock holds 4 equal-width ritual tabs: **`Today`** (right now & daily rituals), **`Plushies`** (cozy room & care), **`Together`** (`Next Visit` & `Watch & Listen`), and **`Memories`** (`Map`, `Outfits`, `Doodles`, `Journal`).
+   - Account/settings (`SettingsScreen`) lives behind the top-right **Profile Avatar**, and Couple Stats/Streak (`StatsSheetModal`) lives behind the quiet top-right icon pill. Keep `TodayScreen` mounted across tab switches so Realtime channels, decrypted blobs, and selected hour never reset.
+
+2. **4-Theme WCAG AA Parity (Light + Dark = 8 Palettes):**
+   - Preserve all 4 themes (`Midnight Navy` default, `Forest Pine`, `Linen & Rose`, `Blush & Velvet`) in both Light & Dark mode.
+   - Always use semantic tokens: `--on-primary` on `--primary`, `--on-danger` on `--danger`, `--sage-text` on `--sage-soft`, `--empty-text` on `--empty-bg`, `--focus-ring` on focus outlines, `--story-glass` on media overlays, and per-theme `--shadow-card` / `--shadow-polaroid` / `--shadow-seg` + `--sky-*` gradients. Never hardcode Linen/rose hex values inside shared components.
+
+3. **3-Voice Scrapbook Typography:**
+   - **`Fraunces` (`--font-display`):** Editorial screen titles, date headers, Daily Question prompts, and Polaroid viewfinder/empty headings.
+   - **`SF Pro Rounded` (`--font-sans` with `tabular-nums`):** Crisp UI controls, clocks, temperatures, counters, and `16px` minimum editable inputs.
+   - **`Caveat` (`--font-hand`):** Handwritten scrapbook captions on Polaroid chins, partner cozy status whispers, `"busy or asleep"` cards, and sticky notes.
+
+4. **Shared Date Bar + Swipe-Down Calendar Pattern:**
+   - Any dated view (Today, Outfits) uses the compact inline `.moment-date-bar` with `‹` + clickable `Fraunces` `.date-label-btn` + `›`, opening the shared swipe-down `<DatePickerModal>` (supports optional `customActiveDays`, `favoriteDays` gold dots, and legend labels). Do **not** add a separate `Calendar` sub-tab.
+
+5. **Clean Empty States & Zero Overlapping Chrome:**
+   - Empty slots use soft tinted stationery cards (`--partner-bg` / `--mine-bg`, subtle hairline border — never dashed upload dropzones) with `"busy or asleep"` in `Caveat` and **no** helper-text noise like `"tap plushie"` underneath.
+   - Never float persistent overlays/flyers over video panes or react buttons; surface the Daily Question as a single inline tactile wax-seal envelope card below the Polaroid spread.
+
+6. **Framer Motion Centering Invariant (Critical):**
+   - **Never** combine CSS `transform: translateX(-50%)` with Framer Motion `x` / `y` / `scale` on the same element — Motion's inline transform overwrites CSS centering and shifts toasts/bubbles rightward off-screen.
+   - Always place centered animated elements inside a **non-animated positioning wrapper**: `.floating-toast-wrap` (top toasts), `.sheet-toast-wrap` (bottom sheet pills), and `.cameo-bubble-anchor` (plushie speech bubbles). Use `overflow-x: clip; overflow-y: visible;` on containers holding pop-above bubbles.
+
+7. **iOS Sheet, Story Viewer & Ghost-Click Invariants:**
+   - Wrap every portaled sheet/modal in `<AnimatePresence>` with matching `exit` animations, separate backdrop mount fade from 1:1 drag fade (`.sheet-backdrop-scrim`), add `Escape` key dismissal + focus restoration, and keep pull-down drag tracking responsive (`dragElastic: 0.92` + animated fly-out on dismiss).
+   - Guard full-bleed buttons beneath modals and swipeable decks (e.g., `.moment-pane-open-btn`) with a short post-close / post-swipe click suppression window so iOS Safari's delayed synthetic `click` never re-opens content underneath.
+   - Call `e.preventDefault()` when closing a story viewer via tap. In `ClipViewerModal`, tapping the last clip in a playlist **or** the sole clip in single-clip mode exits cleanly (while holding `>= 160ms` pauses).
+
+8. **Canvas Thumbnails & Accessibility Floor:**
+   - Always pass `className="doodle-canvas-el"` (`width: 100%; height: 100%; display: block;`) to `<DoodleCanvas>` inside sized square preview containers, and pass `initialDoodleId` so tapping any gallery thumbnail opens that exact sticky note.
+   - Maintain `>= 44×44px` interactive hit targets (expanding visually small pills via `::after`), keep pinch-to-zoom enabled in `index.html`, enforce high-specificity `@media (prefers-reduced-motion: reduce)` selectors matching the exact animation specificity, avoid nested buttons inside `role="button"`, and keep copy warm, gender-neutral, and jargon-free.

@@ -127,6 +127,9 @@ export function MomentDeck({
   const partnerVideoRef = useRef<HTMLVideoElement | null>(null);
   const myVideoRef = useRef<HTMLVideoElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchMovedRef = useRef(false);
+  const suppressOpenUntilRef = useRef(0);
+  const wasPausedRef = useRef(paused);
 
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
@@ -154,6 +157,18 @@ export function MomentDeck({
     setReactMenuClipId(null);
     setShowStickersInMenu(false);
   }, [safeIndex, paused]);
+
+  // Guard against iOS synthetic click-through after modal close, tab switch, or hour change
+  useEffect(() => {
+    if (wasPausedRef.current && !paused) {
+      suppressOpenUntilRef.current = Date.now() + 420;
+    }
+    wasPausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    suppressOpenUntilRef.current = Math.max(suppressOpenUntilRef.current, Date.now() + 360);
+  }, [safeIndex]);
 
   // Pause/play underlying looping videos cleanly when modals open/close or tab hidden
   useEffect(() => {
@@ -271,6 +286,16 @@ export function MomentDeck({
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchMovedRef.current = false;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    const touch = e.touches[0];
+    if (!start || !touch) return;
+    if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10) {
+      touchMovedRef.current = true;
+    }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -281,6 +306,7 @@ export function MomentDeck({
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      suppressOpenUntilRef.current = Date.now() + 360;
       if (dx < 0 && canGoNext) onChangeIndex(safeIndex + 1);
       else if (dx > 0 && canGoPrev) onChangeIndex(safeIndex - 1);
     }
@@ -401,7 +427,6 @@ export function MomentDeck({
           </div>
           <div className="moment-polaroid-chin">
             <span className="moment-chin-owner">{ownerName}</span>
-            <span className="moment-chin-hint">tap plushie</span>
           </div>
         </div>
       );
@@ -476,6 +501,10 @@ export function MomentDeck({
               className="moment-pane-open-btn"
               aria-label={`Open ${ownerName}'s clip from ${timeLabel}`}
               onClick={() => {
+                if (Date.now() < suppressOpenUntilRef.current || touchMovedRef.current) {
+                  touchMovedRef.current = false;
+                  return;
+                }
                 if (reactMenuClipId !== null) {
                   setReactMenuClipId(null);
                   setShowStickersInMenu(false);
@@ -709,6 +738,7 @@ export function MomentDeck({
           <div
             className="moment-spread-viewport"
             onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           >
             <AnimatePresence mode="wait" custom={dir}>
