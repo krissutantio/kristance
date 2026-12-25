@@ -1480,6 +1480,12 @@ details.sub-panel summary {
   transition: background-color 0.2s ease;
 }
 
+.ios-switch::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+
 .ios-switch[aria-checked='true'] {
   background: var(--primary);
 }
@@ -1655,7 +1661,7 @@ details.sub-panel summary {
 .ootd-card {
   appearance: none;
   font-family: inherit;
-  border: 1px solid var(--border);
+  border: 1px solid var(--paper-edge);
   background: var(--surface);
   border-radius: 16px;
   padding: 0;
@@ -1663,8 +1669,19 @@ details.sub-panel summary {
   display: flex;
   flex-direction: column;
   text-align: left;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-polaroid);
   cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.ootd-card:active:not(.empty-slot):not(.skeleton-card) {
+  transform: scale(0.975);
+}
+
+.ootd-card.skeleton-card {
+  aspect-ratio: 3 / 4;
+  border-color: var(--paper-edge);
+  cursor: default;
 }
 
 .ootd-card.empty-cta {
@@ -1679,9 +1696,11 @@ details.sub-panel summary {
 
 .ootd-card.empty-slot {
   aspect-ratio: 3 / 4;
-  background: var(--empty-bg);
-  border: 1px dashed var(--border);
+  background: var(--surface-soft);
+  border: 1px solid var(--paper-edge);
   box-shadow: none;
+  padding: 14px;
+  text-align: center;
   align-items: center;
   justify-content: center;
   color: var(--empty-text);
@@ -1751,6 +1770,9 @@ details.sub-panel summary {
 }
 
 .ootd-react-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-weight: 700;
   color: var(--primary);
   flex-shrink: 0;
@@ -3496,8 +3518,10 @@ details.sub-panel summary {
 }
 
 .ios-profile-name {
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--text);
   line-height: 1.2;
 }
@@ -4148,7 +4172,7 @@ details.sub-panel summary {
   overflow: hidden;
   border: 1px solid var(--border);
   box-shadow: inset 0 1px 2px rgba(45, 36, 32, 0.06);
-  background: #fff9f2;
+  background: var(--surface-soft);
 }
 
 .doodle-board-hero {
@@ -4177,6 +4201,7 @@ details.sub-panel summary {
 
 .doodle-ink-swatch {
   appearance: none;
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -4186,6 +4211,12 @@ details.sub-panel summary {
   flex-shrink: 0;
 }
 
+.doodle-ink-swatch::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
 .doodle-ink-swatch.active {
   border-color: var(--primary);
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
@@ -4193,6 +4224,7 @@ details.sub-panel summary {
 
 .doodle-tool-btn {
   appearance: none;
+  position: relative;
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
@@ -4204,6 +4236,12 @@ details.sub-panel summary {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.doodle-tool-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .doodle-tool-btn.active {
@@ -4225,6 +4263,7 @@ details.sub-panel summary {
 
 .doodle-paper-btn {
   appearance: none;
+  position: relative;
   height: 36px;
   padding: 0 10px;
   border-radius: var(--radius-pill);
@@ -4238,6 +4277,12 @@ details.sub-panel summary {
   align-items: center;
   gap: 6px;
   cursor: pointer;
+}
+
+.doodle-paper-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .doodle-paper-swatch {
@@ -4284,7 +4329,7 @@ details.sub-panel summary {
   border: 2px solid var(--border);
   overflow: hidden;
   cursor: pointer;
-  background: #fff9f2;
+  background: var(--surface-soft);
 }
 
 .doodle-thumb-btn.active {
@@ -4316,7 +4361,7 @@ details.sub-panel summary {
 .map-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.62 / 1;
+  aspect-ratio: 1.48 / 1;
   border-radius: 16px;
   border: 1px solid var(--border);
   overflow: hidden;
@@ -4408,6 +4453,7 @@ details.sub-panel summary {
 
 .map-region-btn {
   appearance: none;
+  position: relative;
   border: 1px solid var(--map-ctrl-border);
   background: var(--map-ctrl-bg);
   color: var(--map-ctrl-text);
@@ -4421,6 +4467,12 @@ details.sub-panel summary {
   -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.map-region-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 
 .map-region-btn.active {
@@ -4441,6 +4493,7 @@ details.sub-panel summary {
 
 .map-zoom-btn {
   appearance: none;
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -4454,6 +4507,12 @@ details.sub-panel summary {
   -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
   transition: transform 120ms ease;
+}
+
+.map-zoom-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .map-zoom-btn:active {
@@ -4507,8 +4566,11 @@ details.sub-panel summary {
 /* Spotlight panel immediately below map when a pin is tapped */
 
 .map-spotlight {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 16px;
+  padding: 12px;
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -4712,6 +4774,12 @@ details.sub-panel summary {
   cursor: pointer;
 }
 
+.map-photo-save-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
 .map-spotlight-actions {
   display: flex;
   align-items: center;
@@ -4730,6 +4798,7 @@ details.sub-panel summary {
 
 .map-action-pill {
   appearance: none;
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
@@ -4744,6 +4813,12 @@ details.sub-panel summary {
   gap: 5px;
   cursor: pointer;
   transition: transform 120ms ease, background 140ms ease;
+}
+
+.map-action-pill::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
 }
 
 .map-action-pill:active {
@@ -4769,6 +4844,7 @@ details.sub-panel summary {
 
 .map-delete-link {
   appearance: none;
+  position: relative;
   border: none;
   background: transparent;
   color: var(--danger);
@@ -4782,6 +4858,12 @@ details.sub-panel summary {
   align-items: center;
   gap: 4px;
   cursor: pointer;
+}
+
+.map-delete-link::after {
+  content: '';
+  position: absolute;
+  inset: -3px -4px;
 }
 
 .map-delete-link:disabled {
@@ -4806,6 +4888,7 @@ details.sub-panel summary {
 
 .map-sort-pill {
   appearance: none;
+  position: relative;
   border: 1px solid transparent;
   background: var(--surface-soft);
   color: var(--text-muted);
@@ -4820,6 +4903,12 @@ details.sub-panel summary {
   gap: 4px;
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.map-sort-pill::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
 }
 
 .map-sort-pill.active {
@@ -5057,10 +5146,14 @@ details.sub-panel summary {
   position: fixed;
   inset: 0;
   z-index: 240;
-  background: #171210;
-  color: #f7efe9;
+  background: var(--story-bg);
+  color: #fff;
   display: flex;
   flex-direction: column;
+}
+
+.map-lightbox-backdrop .modal-nav-btn {
+  color: #fff;
 }
 
 .map-lightbox-header {
@@ -5077,7 +5170,7 @@ details.sub-panel summary {
   text-align: center;
   font-size: 15px;
   font-weight: 700;
-  color: #f7efe9;
+  color: #fff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6031,7 +6124,7 @@ details.sub-panel summary {
 .globe-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.18 / 1;
+  aspect-ratio: 1.32 / 1;
   border-radius: 18px;
   border: 1px solid var(--border);
   overflow: hidden;
@@ -6049,6 +6142,10 @@ details.sub-panel summary {
   display: block;
   cursor: grab;
   touch-action: none;
+}
+
+.globe-canvas.is-pin-hover {
+  cursor: pointer;
 }
 
 .globe-canvas:active {
@@ -6492,6 +6589,7 @@ details.sub-panel summary {
 
 .story-icon-btn {
   appearance: none;
+  position: relative;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: var(--story-glass);
   color: #fff;
@@ -6504,6 +6602,12 @@ details.sub-panel summary {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   cursor: pointer;
+}
+
+.story-icon-btn::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
 }
 
 .story-icon-btn.subtle {
@@ -6693,6 +6797,7 @@ details.sub-panel summary {
 
 .story-activity-pill {
   appearance: none;
+  position: relative;
   pointer-events: auto;
   max-width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -6710,6 +6815,12 @@ details.sub-panel summary {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   cursor: pointer;
+}
+
+.story-activity-pill::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 .story-activity-pill:active {
@@ -7429,6 +7540,7 @@ details.sub-panel summary {
 
 .doodle-mode-pill {
   appearance: none;
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text-muted);
@@ -7442,6 +7554,12 @@ details.sub-panel summary {
   align-items: center;
   gap: 4px;
   cursor: pointer;
+}
+
+.doodle-mode-pill::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
 }
 
 .doodle-mode-pill.active {
@@ -8066,6 +8184,18 @@ details.sub-panel summary {
 
 .ootd-lb-stage {
   padding: calc(env(safe-area-inset-top) + 60px) 12px 12px;
+}
+
+.ootd-lb-stage::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0) 100%);
+  pointer-events: none;
+  z-index: 4;
 }
 
 .ootd-lb-img {
@@ -9113,6 +9243,12 @@ details.sub-panel summary {
 }
 
 /* MemoriesScreen Inline Keepsake Views */
+.memories-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .memories-section {
   display: flex;
   flex-direction: column;
@@ -9140,6 +9276,7 @@ details.sub-panel summary {
 
 .memories-chip {
   appearance: none;
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text-muted);
@@ -9155,6 +9292,12 @@ details.sub-panel summary {
   cursor: pointer;
 }
 
+.memories-chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
 .memories-chip.active {
   background: var(--primary-soft);
   border-color: var(--primary-border);
@@ -9163,6 +9306,7 @@ details.sub-panel summary {
 
 .memories-action-btn {
   appearance: none;
+  position: relative;
   border: none;
   background: var(--primary);
   color: var(--on-primary);
@@ -9176,6 +9320,12 @@ details.sub-panel summary {
   align-items: center;
   gap: 5px;
   cursor: pointer;
+}
+
+.memories-action-btn::after {
+  content: '';
+  position: absolute;
+  inset: -3px -2px;
 }
 
 .memories-empty-card {
@@ -9221,6 +9371,11 @@ details.sub-panel summary {
   cursor: pointer;
   overflow: hidden;
   text-align: left;
+  transition: transform 0.14s ease;
+}
+
+.memories-doodle-card:active {
+  transform: scale(0.975);
 }
 
 .memories-doodle-art {

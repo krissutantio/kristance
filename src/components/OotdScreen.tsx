@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { CalendarDays, ChevronLeft, ChevronRight, ImageOff, Plus, Star, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CalendarDays, ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Star, X } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
@@ -316,6 +316,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   const renderSlot = (post: OotdPostRow | undefined, isMine: boolean) => {
     if (post) {
       const reactCount = (reactions[post.id] ?? []).length;
+      const caption = captions[post.id];
       return (
         <button
           type="button"
@@ -330,10 +331,17 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               </span>
             )}
           </div>
-          <div className="ootd-card-foot">
-            <span>{captions[post.id] ? captions[post.id] : 'Tap to view'}</span>
-            {reactCount > 0 && <span className="ootd-react-count">{reactCount}</span>}
-          </div>
+          {(caption || reactCount > 0) && (
+            <div className="ootd-card-foot">
+              <span>{caption || ''}</span>
+              {reactCount > 0 && (
+                <span className="ootd-react-count">
+                  <Heart size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                  <span>{reactCount}</span>
+                </span>
+              )}
+            </div>
+          )}
         </button>
       );
     }
@@ -349,7 +357,11 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
     return (
       <div className="ootd-card empty-slot">
-        <span>No outfit yet</span>
+        <span>
+          {isToday
+            ? `Waiting for ${partner?.display_name ?? 'Partner'}'s fit`
+            : 'No fit that day'}
+        </span>
       </div>
     );
   };
@@ -411,108 +423,124 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         </Portal>
       )}
 
-      {mode === 'today' && (
-        <>
-          <div className="moment-date-bar">
-            <div className="moment-date-nav">
-              <button
-                type="button"
-                className="date-arrow"
-                aria-label="Previous day"
-                onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
-              >
-                <ChevronLeft size={19} strokeWidth={2.2} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="date-label-btn"
-                aria-label="Open outfit calendar"
-                onClick={() => setCalendarOpen(true)}
-              >
-                <CalendarDays size={13} strokeWidth={2.1} aria-hidden="true" />
-                <span className="date-label-text">{formatDateHeader(selectedDate, todayDate)}</span>
-              </button>
-              <button
-                type="button"
-                className="date-arrow"
-                aria-label="Next day"
-                disabled={isToday}
-                onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
-              >
-                <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="record-pill-btn compact-pill"
-              onClick={() => (myTodayPost ? setViewingPost(myTodayPost) : openPicker())}
-            >
-              {myTodayPost ? 'View mine' : '+ Outfit'}
-            </button>
-          </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={mode}
+          className="memories-tab-pane"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -2 }}
+          transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {mode === 'today' && (
+            <>
+              <div className="moment-date-bar">
+                <div className="moment-date-nav">
+                  <button
+                    type="button"
+                    className="date-arrow"
+                    aria-label="Previous day"
+                    onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
+                  >
+                    <ChevronLeft size={19} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="date-label-btn"
+                    aria-label="Open outfit calendar"
+                    onClick={() => setCalendarOpen(true)}
+                  >
+                    <CalendarDays size={13} strokeWidth={2.1} aria-hidden="true" />
+                    <span className="date-label-text">{formatDateHeader(selectedDate, todayDate)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="date-arrow"
+                    aria-label="Next day"
+                    disabled={isToday}
+                    onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
+                  >
+                    <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="record-pill-btn compact-pill"
+                  onClick={() => (myTodayPost ? setViewingPost(myTodayPost) : openPicker())}
+                >
+                  {myTodayPost ? 'View mine' : '+ Outfit'}
+                </button>
+              </div>
 
-          <div className="timeline-header">
-            <span>{profile.display_name}</span>
-            <span>{partner?.display_name ?? 'Partner'}</span>
-          </div>
+              <div className="timeline-header">
+                <span>{profile.display_name}</span>
+                <span>{partner?.display_name ?? 'Partner'}</span>
+              </div>
 
-          {loading ? (
-            <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-              Loading outfits...
-            </div>
-          ) : (
-            <div className="pair-grid">
-              {renderSlot(mySelectedPost, true)}
-              {renderSlot(partnerSelectedPost, false)}
-            </div>
+              {loading ? (
+                <div className="pair-grid" aria-label="Loading outfits">
+                  <div className="ootd-card skeleton-card">
+                    <div className="map-photo-skeleton" />
+                  </div>
+                  <div className="ootd-card skeleton-card">
+                    <div className="map-photo-skeleton" />
+                  </div>
+                </div>
+              ) : (
+                <div className="pair-grid">
+                  {renderSlot(mySelectedPost, true)}
+                  {renderSlot(partnerSelectedPost, false)}
+                </div>
+              )}
+
+              <div className="ootd-cameo-strip">
+                <PlushieCameo
+                  coupleId={couple.id}
+                  context="ootd"
+                  partnerName={partner?.display_name}
+                  size={44}
+                />
+                <p className="helper-text" style={{ margin: 0, textAlign: 'left' }}>
+                  Regular fits fade after 30 days — star your favorites to keep them forever.
+                </p>
+              </div>
+            </>
           )}
 
-          <div className="ootd-cameo-strip">
-            <PlushieCameo
-              coupleId={couple.id}
-              context="ootd"
-              partnerName={partner?.display_name}
-              size={44}
-            />
-            <p className="helper-text" style={{ margin: 0, textAlign: 'left' }}>
-              Compressed &amp; encrypted. Regular fits leave after 30 days; starred favorites stay forever.
-            </p>
-          </div>
-        </>
-      )}
-
-      {mode === 'favorites' && (
-        favorites.length === 0 ? (
-          <section className="card" style={{ textAlign: 'center' }}>
-            <h2 className="card-title">No favorites yet</h2>
-            <p className="card-desc">
-              Tap ★ on any outfit to keep it encrypted past the 30-day cleanup.
-            </p>
-          </section>
-        ) : (
-          <div className="pair-grid">
-            {favorites.map((post) => (
-              <button
-                key={post.id}
-                type="button"
-                className="ootd-card"
-                onClick={() => setViewingPost(post)}
-              >
-                <div className="ootd-card-media">
-                  <DecryptedThumb post={post} aesKey={aesKey} />
-                  <span className="ootd-star-badge" aria-label="Favorite">
-                    <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                  </span>
-                </div>
-                <div className="ootd-card-foot">
-                  <span>{formatOutfitDate(post.local_date)}</span>
-                  <span>{post.user_id === profile.id ? 'You' : partner?.display_name ?? 'Partner'}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )
-      )}
+          {mode === 'favorites' && (
+            favorites.length === 0 ? (
+              <section className="card" style={{ textAlign: 'center' }}>
+                <h2 className="card-title">No favorites yet</h2>
+                <p className="card-desc">
+                  Tap ★ on any outfit to keep it past the 30-day cleanup.
+                </p>
+              </section>
+            ) : (
+              <div className="pair-grid">
+                {favorites.map((post) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    className="ootd-card"
+                    onClick={() => setViewingPost(post)}
+                  >
+                    <div className="ootd-card-media">
+                      <DecryptedThumb post={post} aesKey={aesKey} />
+                      <span className="ootd-star-badge" aria-label="Favorite">
+                        <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div className="ootd-card-foot">
+                      <span>{formatOutfitDate(post.local_date)}</span>
+                      <span>{post.user_id === profile.id ? 'You' : partner?.display_name ?? 'Partner'}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <AnimatePresence>
         {calendarOpen && (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Crown, Trophy } from 'lucide-react';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { supabase, type Couple, type PartnerWeeklyStatRow, type Profile } from '../lib/supabase';
@@ -189,80 +190,101 @@ export function WeeklyCompetitionCard({
 
       {setupNeeded ? (
         <p className="helper-text" style={{ textAlign: 'center', padding: '8px 0' }}>
-          Run <code>017_v2_weekly_competition.sql</code> in Supabase SQL Editor to start tracking weekly scores!
+          Weekly Cozy Cup will appear here once stats sync.
         </p>
       ) : loading ? (
-        <p className="helper-text" style={{ textAlign: 'center', padding: '10px 0' }}>
-          Loading weekly scores...
-        </p>
+        <div
+          className="map-photo-skeleton"
+          style={{ height: 110, borderRadius: 14 }}
+          aria-label="Loading weekly scores"
+        />
       ) : (
-        <>
-          <div className="cup-versus">
-            <div className="cup-side mine">
-              <span className="cup-side-name">{myName}</span>
-              <span className="cup-side-score">{h2h.myScore}</span>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={range}
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+          >
+            <div className="cup-versus">
+              <div className="cup-side mine">
+                <span className="cup-side-name">{myName}</span>
+                <span className="cup-side-score">{h2h.myScore}</span>
+              </div>
+              <span className="cup-vs-label">vs</span>
+              <div className="cup-side partner">
+                <span className="cup-side-name">{partnerName}</span>
+                <span className="cup-side-score">{h2h.partnerScore}</span>
+              </div>
             </div>
-            <span className="cup-vs-label">vs</span>
-            <div className="cup-side partner">
-              <span className="cup-side-name">{partnerName}</span>
-              <span className="cup-side-score">{h2h.partnerScore}</span>
+
+            <div className="cup-bar" aria-label={`${myName} ${h2h.myPct}% vs ${partnerName} ${h2h.partnerPct}%`}>
+              <motion.div
+                className="cup-bar-mine"
+                initial={false}
+                animate={{ width: `${h2h.myPct}%` }}
+                transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+              />
+              <motion.div
+                className="cup-bar-partner"
+                initial={false}
+                animate={{ width: `${h2h.partnerPct}%` }}
+                transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+              />
             </div>
-          </div>
 
-          <div className="cup-bar" aria-label={`${myName} ${h2h.myPct}% vs ${partnerName} ${h2h.partnerPct}%`}>
-            <div className="cup-bar-mine" style={{ width: `${h2h.myPct}%` }} />
-            <div className="cup-bar-partner" style={{ width: `${h2h.partnerPct}%` }} />
-          </div>
+            <p className="cup-lead-text">{leadText}</p>
 
-          <p className="cup-lead-text">{leadText}</p>
-
-          {(crowns.myCrowns > 0 || crowns.partnerCrowns > 0 || crowns.lastWeekWinner) && (
-            <div className="cup-crowns-strip">
-              <span className="inline-icon" style={{ gap: 4 }}>
-                <Crown size={13} strokeWidth={2.2} style={{ color: 'var(--amber)' }} aria-hidden="true" />
-                <span>
-                  {myName}: <strong>{crowns.myCrowns}</strong> · {partnerName}:{' '}
-                  <strong>{crowns.partnerCrowns}</strong>
-                </span>
-              </span>
-              {crowns.lastWeekWinner && (
-                <span className="cup-last-champ">
-                  Last wk:{' '}
-                  <strong>
-                    {crowns.lastWeekWinner === 'me'
-                      ? myName
-                      : crowns.lastWeekWinner === 'partner'
-                        ? partnerName
-                        : 'Tie'}
-                  </strong>
-                </span>
-              )}
-            </div>
-          )}
-
-          <div className="cup-table">
-            {WEEKLY_STAT_CATEGORIES.map(({ key, label, pointsLabel }) => {
-              const myVal = myCounts[key];
-              const pVal = partnerCounts[key];
-              const myLeads = myVal > pVal;
-              const pLeads = pVal > myVal;
-              return (
-                <div key={key} className="cup-row">
-                  <span className={`cup-val mine ${myLeads ? 'lead' : ''}`}>{myVal}</span>
-                  <span className="cup-cat">
-                    <span className="cup-cat-label">{label}</span>
-                    <span className="cup-cat-pts">{pointsLabel}</span>
+            {(crowns.myCrowns > 0 || crowns.partnerCrowns > 0 || crowns.lastWeekWinner) && (
+              <div className="cup-crowns-strip">
+                <span className="inline-icon" style={{ gap: 4 }}>
+                  <Crown size={13} strokeWidth={2.2} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+                  <span>
+                    {myName}: <strong>{crowns.myCrowns}</strong> · {partnerName}:{' '}
+                    <strong>{crowns.partnerCrowns}</strong>
                   </span>
-                  <span className={`cup-val partner ${pLeads ? 'lead' : ''}`}>{pVal}</span>
-                </div>
-              );
-            })}
-          </div>
+                </span>
+                {crowns.lastWeekWinner && (
+                  <span className="cup-last-champ">
+                    Last wk:{' '}
+                    <strong>
+                      {crowns.lastWeekWinner === 'me'
+                        ? myName
+                        : crowns.lastWeekWinner === 'partner'
+                          ? partnerName
+                          : 'Tie'}
+                    </strong>
+                  </span>
+                )}
+              </div>
+            )}
 
-          <p className="helper-text" style={{ textAlign: 'center' }}>
-            Resets every Monday (UTC) · Cuddles cap at 100 pts/week so every moment counts.
-          </p>
-        </>
+            <div className="cup-table">
+              {WEEKLY_STAT_CATEGORIES.map(({ key, label, pointsLabel }) => {
+                const myVal = myCounts[key];
+                const pVal = partnerCounts[key];
+                const myLeads = myVal > pVal;
+                const pLeads = pVal > myVal;
+                return (
+                  <div key={key} className="cup-row">
+                    <span className={`cup-val mine ${myLeads ? 'lead' : ''}`}>{myVal}</span>
+                    <span className="cup-cat">
+                      <span className="cup-cat-label">{label}</span>
+                      <span className="cup-cat-pts">{pointsLabel}</span>
+                    </span>
+                    <span className={`cup-val partner ${pLeads ? 'lead' : ''}`}>{pVal}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="helper-text" style={{ textAlign: 'center' }}>
+              Resets every Monday (UTC) · Cuddles cap at 100 pts/week so every moment counts.
+            </p>
+          </motion.div>
+        </AnimatePresence>
       )}
     </section>
   );

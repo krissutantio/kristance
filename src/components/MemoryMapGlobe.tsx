@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import createGlobe, { type Arc, type Globe, type Marker } from 'cobe';
 import { RotateCcw } from 'lucide-react';
+import { playCozyPop } from '../lib/cozyAudio';
 import {
   THEME_CHANGE_EVENT,
   getSavedTheme,
@@ -15,9 +16,12 @@ interface HomePoint {
   lon: number;
 }
 
+const MARKER_ELEVATION = 0.025;
+
 interface MemoryMapGlobeProps {
   pins: DecryptedPinItem[];
   selectedPinId: string | null;
+  onSelectPin: (id: string) => void;
   myHome?: HomePoint | null;
   partnerHome?: HomePoint | null;
   focusTarget?: { lat: number; lon: number; key: number } | null;
@@ -26,9 +30,44 @@ interface MemoryMapGlobeProps {
 
 function latLonToPhiTheta(lat: number, lon: number): { phi: number; theta: number } {
   const clampedLat = Math.max(-75, Math.min(75, lat));
-  const phi = ((90 - lon) * Math.PI) / 180;
+  const phi = ((270 - lon) * Math.PI) / 180;
   const theta = (clampedLat * Math.PI) / 180;
   return { phi, theta };
+}
+
+function projectGlobePin(
+  lat: number,
+  lon: number,
+  phi: number,
+  theta: number,
+  canvasAspect: number,
+  rectWidth: number,
+  rectHeight: number,
+): { x: number; y: number; visible: boolean; depthZ: number } {
+  const latRad = (lat * Math.PI) / 180;
+  const lonRad = (lon * Math.PI) / 180 - Math.PI;
+  const cosLat = Math.cos(latRad);
+  const rad = 0.8 + MARKER_ELEVATION;
+  const x0 = -cosLat * Math.cos(lonRad) * rad;
+  const y0 = Math.sin(latRad) * rad;
+  const z0 = cosLat * Math.sin(lonRad) * rad;
+
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const rx = cosPhi * x0 + sinPhi * z0;
+  const ry = y0;
+  const rz = cosPhi * z0 - sinPhi * x0;
+
+  const cosTheta = Math.cos(theta);
+  const sinTheta = Math.sin(theta);
+  const screenX = rx;
+  const screenY = cosTheta * ry - sinTheta * rz;
+  const depthZ = sinTheta * ry + cosTheta * rz;
+
+  const visible = depthZ >= 0 || Math.hypot(screenX, screenY) >= 0.8;
+  const x = ((screenX / canvasAspect + 1) / 2) * rectWidth;
+  const y = ((-screenY + 1) / 2) * rectHeight;
+  return { x, y, visible, depthZ };
 }
 
 function normalizeAngleDiff(current: number, target: number): number {
@@ -51,6 +90,7 @@ function readReducedMotion(): boolean {
 export function MemoryMapGlobe({
   pins,
   selectedPinId,
+  onSelectPin,
   myHome,
   partnerHome,
   focusTarget,
@@ -68,8 +108,11 @@ export function MemoryMapGlobe({
   const velPhiRef = useRef(0);
   const dragRef = useRef<{
     pointerId: number;
+    startX: number;
+    startY: number;
     lastX: number;
     lastY: number;
+    moved: boolean;
   } | null>(null);
   const autoSpinRef = useRef(true);
 
@@ -77,6 +120,7 @@ export function MemoryMapGlobe({
   const [isDark, setIsDark] = useState<boolean>(() => readIsDark());
   const [webglFailed, setWebglFailed] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [hoveringPin, setHoveringPin] = useState(false);
 
   // React instantly to theme picker changes & OS light/dark changes
   useEffect(() => {
@@ -176,7 +220,7 @@ export function MemoryMapGlobe({
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.max(240, wrap.clientWidth || 320);
-    const height = Math.max(220, Math.round(width * 0.84));
+    const height = Math.max(200, wrap.clientHeight || Math.round(width / 1.32));
 
     let globe: Globe | null = null;
     try {
@@ -196,7 +240,7 @@ export function MemoryMapGlobe({
         arcColor: palette.homeMarker,
         arcWidth: 0.7,
         arcHeight: 0.24,
-        markerElevation: 0.025,
+        markerElevation: MARKER_ELEVATION,
         opacity: palette.opacity,
         markers,
         arcs,
@@ -268,6 +312,45 @@ export function MemoryMapGlobe({
     });
   }, [palette, markers, arcs]);
 
+  const findHitPin = (
+    clientX: number,
+    clientY: number,
+    hitRadiusPx: number,
+  ): DecryptedPinItem | null => {
+    const canvas = canvasRef.current;
+    if (!canvas || pins.length === 0) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const canvasAspect =
+      canvas.height > 0 ? canvas.width / canvas.height : rect.width / rect.height;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+
+    let best: { item: DecryptedPinItem; dist: number; depthZ: number } | null = null;
+    for (const item of pins) {
+      const proj = projectGlobePin(
+        item.payload.lat,
+        item.payload.lon,
+        phiRef.current,
+        thetaRef.current,
+        canvasAspect,
+        rect.width,
+        rect.height,
+      );
+      if (!proj.visible || proj.depthZ < -0.05) continue;
+      const dist = Math.hypot(localX - proj.x, localY - proj.y);
+      if (dist > hitRadiusPx) continue;
+      if (
+        !best ||
+        dist < best.dist - 0.5 ||
+        (Math.abs(dist - best.dist) <= 0.5 && proj.depthZ > best.depthZ)
+      ) {
+        best = { item, dist, depthZ: proj.depthZ };
+      }
+    }
+    return best?.item ?? null;
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     setHasInteracted(true);
@@ -277,15 +360,27 @@ export function MemoryMapGlobe({
     velPhiRef.current = 0;
     dragRef.current = {
       pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
       lastY: e.clientY,
+      moved: false,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!drag || drag.pointerId !== e.pointerId) {
+      if (e.pointerType !== 'touch') {
+        const hit = Boolean(findHitPin(e.clientX, e.clientY, 22));
+        setHoveringPin((prev) => (prev === hit ? prev : hit));
+      }
+      return;
+    }
+    if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 8) {
+      drag.moved = true;
+    }
     const dx = e.clientX - drag.lastX;
     const dy = e.clientY - drag.lastY;
     drag.lastX = e.clientX;
@@ -296,12 +391,26 @@ export function MemoryMapGlobe({
     thetaRef.current = Math.max(-0.95, Math.min(1.05, thetaRef.current + dy * 0.0065));
   };
 
-  const handlePointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
+  const handlePointerEnd = (e: React.PointerEvent<HTMLCanvasElement>, isCancel: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     dragRef.current = null;
+
+    if (!isCancel && !drag.moved) {
+      const hit = findHitPin(e.clientX, e.clientY, 36);
+      if (hit) {
+        playCozyPop();
+        autoSpinRef.current = false;
+        velPhiRef.current = 0;
+        const next = latLonToPhiTheta(hit.payload.lat, hit.payload.lon);
+        targetPhiRef.current = next.phi;
+        targetThetaRef.current = Math.max(-0.85, Math.min(0.95, next.theta));
+        onSelectPin(hit.row.id);
+      }
+    }
   };
 
   const handleReset = () => {
@@ -334,17 +443,18 @@ export function MemoryMapGlobe({
     <div ref={wrapRef} className="globe-stage">
       <canvas
         ref={canvasRef}
-        className="globe-canvas"
-        aria-label="Interactive 3D memory globe — drag to spin"
+        className={`globe-canvas ${hoveringPin ? 'is-pin-hover' : ''}`}
+        aria-label="Interactive 3D memory globe — drag to spin, tap a pin for details"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
+        onPointerUp={(e) => handlePointerEnd(e, false)}
+        onPointerCancel={(e) => handlePointerEnd(e, true)}
+        onPointerLeave={() => setHoveringPin(false)}
       />
 
       {!hasInteracted && (
         <div className="globe-hint-chip" aria-hidden="true">
-          Drag to spin
+          {pins.length > 0 ? 'Drag to spin · Tap a pin' : 'Drag to spin'}
         </div>
       )}
 

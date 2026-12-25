@@ -124,6 +124,28 @@ export function OotdViewerModal({
   }, []);
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (activityOpen) {
+        setActivityOpen(false);
+        return;
+      }
+      if (menuOpen) {
+        setMenuOpen(false);
+        setConfirmDelete(false);
+        return;
+      }
+      if (trayOpen) {
+        setTrayOpen(false);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activityOpen, menuOpen, trayOpen, onClose]);
+
+  useEffect(() => {
     let active = true;
     let url: string | null = null;
     setLoading(true);
@@ -360,6 +382,7 @@ export function OotdViewerModal({
         style={{ opacity: backdropOpacity }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
       >
         <motion.div
@@ -367,12 +390,13 @@ export function OotdViewerModal({
           style={{ x: edgeX, y: dragY, scale: sheetScale, borderRadius: sheetRadius }}
           initial={{ y: 28, opacity: 0.96 }}
           animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 24, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           drag="y"
           dragControls={dragControls}
           dragListener={false}
           dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0, bottom: 0.45 }}
+          dragElastic={{ top: 0, bottom: 0.92 }}
           onDragStart={() => {
             didDragRef.current = true;
           }}
@@ -380,7 +404,11 @@ export function OotdViewerModal({
             if (info.offset.y > 95 || info.velocity.y > 460) {
               if (!closingRef.current) {
                 closingRef.current = true;
-                onClose();
+                const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+                void animate(dragY, vh, {
+                  duration: 0.16,
+                  ease: [0.32, 0.72, 0, 1],
+                }).then(onClose);
               }
             } else {
               window.setTimeout(() => {

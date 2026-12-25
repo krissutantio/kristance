@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   Bell,
   Check,
@@ -205,7 +206,6 @@ export function SettingsScreen({
           </div>
           <div className="ios-profile-tags">
             <span className="ios-mini-pill">{profile.timezone}</span>
-            {couple && <span className="ios-mini-pill">Key {couple.key_fingerprint}</span>}
           </div>
         </div>
         {couple?.status === 'paired' && (
@@ -360,19 +360,20 @@ export function SettingsScreen({
         </div>
       </div>
 
-      {activeSheet && (
-        <IosSheet
-          ariaLabel={sheetTitle}
-          onClose={() => setActiveSheet(null)}
-          header={
-            <ModalHeader
-              title={sheetTitle}
-              leftLabel="Done"
-              leftIcon="close"
-              onLeftClick={() => setActiveSheet(null)}
-            />
-          }
-        >
+      <AnimatePresence>
+        {activeSheet && (
+          <IosSheet
+            ariaLabel={sheetTitle}
+            onClose={() => setActiveSheet(null)}
+            header={
+              <ModalHeader
+                title={sheetTitle}
+                leftLabel="Done"
+                leftIcon="close"
+                onLeftClick={() => setActiveSheet(null)}
+              />
+            }
+          >
           {activeSheet === 'appearance' && (
             <>
               <section className="card">
@@ -443,7 +444,7 @@ export function SettingsScreen({
                     role="switch"
                     aria-checked={soundEnabled}
                     aria-label="Toggle cozy sound effects"
-                    className={`ios-switch ${soundEnabled ? 'on' : ''}`}
+                    className="ios-switch"
                     onClick={() => {
                       const next = !soundEnabled;
                       setSoundEnabled(next);
@@ -501,7 +502,7 @@ export function SettingsScreen({
             <section className="card">
               <h2 className="card-title">Local Media Cache</h2>
               <p className="card-desc">
-                Watched clips stay cached encrypted on this iPhone so replays don&apos;t use up Supabase&apos;s free monthly bandwidth.
+                Watched clips stay cached encrypted on this iPhone so replaying moments stays instant and works offline.
               </p>
               <div className="diag-row" style={{ borderBottom: 'none', paddingTop: 0 }}>
                 <span className="diag-key">Cached items</span>
@@ -598,7 +599,7 @@ export function SettingsScreen({
                 <button
                   type="button"
                   className="btn btn-secondary btn-full"
-                  style={{ color: 'var(--danger)', borderColor: '#edc6c4' }}
+                  style={{ color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
                   onClick={() => setShowDeleteBox(true)}
                 >
                   Delete My Account
@@ -639,8 +640,9 @@ export function SettingsScreen({
               )}
             </section>
           )}
-        </IosSheet>
-      )}
+          </IosSheet>
+        )}
+      </AnimatePresence>
     </>
   );
 

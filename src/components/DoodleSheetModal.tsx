@@ -125,6 +125,7 @@ export function DoodleSheetModal({
   const [selectedId, setSelectedId] = useState<string | null>(
     () => initialDoodleId ?? doodles[0]?.id ?? null,
   );
+  const [peekDir, setPeekDir] = useState<1 | -1>(1);
   const [decryptedMap, setDecryptedMap] = useState<Record<string, DoodlePayload>>({});
 
   useEffect(() => {
@@ -221,11 +222,15 @@ export function DoodleSheetModal({
   const activeDoodle = activeIndex >= 0 ? filteredDoodles[activeIndex] : null;
   const peekDoodle =
     filteredDoodles.length > 1 && activeIndex >= 0
-      ? filteredDoodles[(activeIndex + 1) % filteredDoodles.length]
+      ? filteredDoodles[
+          (activeIndex + peekDir + filteredDoodles.length) % filteredDoodles.length
+        ]
       : null;
   const thirdDoodle =
     filteredDoodles.length > 2 && activeIndex >= 0
-      ? filteredDoodles[(activeIndex + 2) % filteredDoodles.length]
+      ? filteredDoodles[
+          (activeIndex + peekDir * 2 + filteredDoodles.length) % filteredDoodles.length
+        ]
       : null;
 
   useEffect(() => {
@@ -351,6 +356,7 @@ export function DoodleSheetModal({
   const stepBoardCard = (direction: 1 | -1) => {
     if (filteredDoodles.length <= 1 || activeIndex < 0 || stackAnimBusyRef.current) return;
     stackAnimBusyRef.current = true;
+    setPeekDir(direction);
     const exitTarget = direction === 1 ? -340 : 340;
     void animate(dragX, exitTarget, {
       duration: 0.2,
@@ -360,13 +366,16 @@ export function DoodleSheetModal({
         (activeIndex + direction + filteredDoodles.length) % filteredDoodles.length;
       setSelectedId(filteredDoodles[nextIdx].id);
       dragX.set(0);
+      setPeekDir(1);
       stackAnimBusyRef.current = false;
     });
   };
 
   const handleStackDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (stackTouchEdgeRef.current || filteredDoodles.length <= 1 || stackAnimBusyRef.current) {
-      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 });
+      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 }).then(() => {
+        setPeekDir(1);
+      });
       return;
     }
     if (info.offset.x < -76 || info.velocity.x < -380) {
@@ -374,7 +383,9 @@ export function DoodleSheetModal({
     } else if (info.offset.x > 76 || info.velocity.x > 380) {
       stepBoardCard(-1);
     } else {
-      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 });
+      void animate(dragX, 0, { type: 'spring', stiffness: 420, damping: 32 }).then(() => {
+        setPeekDir(1);
+      });
     }
   };
 
@@ -807,6 +818,12 @@ export function DoodleSheetModal({
                   onTouchStart={(e) => {
                     const touch = e.touches[0];
                     stackTouchEdgeRef.current = Boolean(touch && touch.clientX <= EDGE_START_PX);
+                  }}
+                  onDrag={(_, info) => {
+                    if (Math.abs(info.offset.x) > 4) {
+                      const nextDir: 1 | -1 = info.offset.x > 0 ? -1 : 1;
+                      setPeekDir((curr) => (curr === nextDir ? curr : nextDir));
+                    }
                   }}
                   onDragEnd={handleStackDragEnd}
                 >

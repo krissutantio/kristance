@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Layers, Lock, PenTool, Plus, Star } from 'lucide-react';
 import { decryptText } from '../lib/crypto';
 import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
@@ -226,231 +226,242 @@ export function MemoriesScreen({
         ]}
       />
 
-      {tab === 'map' && (
-        <MemoryMapPanel
-          couple={couple}
-          profile={profile}
-          partner={partner}
-          aesKey={aesKey}
-        />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          className="memories-tab-pane"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -2 }}
+          transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {tab === 'map' && (
+            <MemoryMapPanel
+              couple={couple}
+              profile={profile}
+              partner={partner}
+              aesKey={aesKey}
+            />
+          )}
 
-      {tab === 'outfits' && (
-        <OotdScreen
-          profile={profile}
-          partner={partner}
-          couple={couple}
-          aesKey={aesKey}
-        />
-      )}
+          {tab === 'outfits' && (
+            <OotdScreen
+              profile={profile}
+              partner={partner}
+              couple={couple}
+              aesKey={aesKey}
+            />
+          )}
 
-      {tab === 'doodles' && (
-        <div className="memories-section">
-          <div className="memories-section-bar">
-            <div className="memories-filter-pills" role="group" aria-label="Filter doodles">
-              <button
-                type="button"
-                className={`memories-chip ${doodleFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setDoodleFilter('all')}
-              >
-                All ({doodles.length})
-              </button>
-              <button
-                type="button"
-                className={`memories-chip ${doodleFilter === 'fav' ? 'active' : ''}`}
-                onClick={() => setDoodleFilter('fav')}
-              >
-                <Star size={12} strokeWidth={2.2} aria-hidden="true" />
-                <span>Saved</span>
-              </button>
-            </div>
+          {tab === 'doodles' && (
+            <div className="memories-section">
+              <div className="memories-section-bar">
+                <div className="memories-filter-pills" role="group" aria-label="Filter doodles">
+                  <button
+                    type="button"
+                    className={`memories-chip ${doodleFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setDoodleFilter('all')}
+                  >
+                    All ({doodles.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`memories-chip ${doodleFilter === 'fav' ? 'active' : ''}`}
+                    onClick={() => setDoodleFilter('fav')}
+                  >
+                    <Star size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Saved</span>
+                  </button>
+                </div>
 
-            <button
-              type="button"
-              className="memories-action-btn"
-              onClick={() => {
-                setActiveDoodleId(null);
-                setDoodleSheetTab('draw');
-              }}
-            >
-              <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
-              <span>Draw</span>
-            </button>
-          </div>
-
-          {filteredDoodles.length === 0 ? (
-            <section className="card memories-empty-card">
-              <PenTool size={22} strokeWidth={1.8} aria-hidden="true" />
-              <h3 className="card-title">
-                {doodleFilter === 'fav' ? 'No starred doodles yet' : 'No doodles yet'}
-              </h3>
-              <p className="card-desc">
-                {doodleFilter === 'fav'
-                  ? 'Star your favorite sticky notes to keep them past 30 days.'
-                  : 'Sketch a quick note for your partner — it stays tucked here on your board.'}
-              </p>
-              {doodleFilter === 'all' && (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="memories-action-btn"
                   onClick={() => {
                     setActiveDoodleId(null);
                     setDoodleSheetTab('draw');
                   }}
                 >
-                  Draw a sticky note
+                  <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+                  <span>Draw</span>
                 </button>
-              )}
-            </section>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="memories-stack-cta"
-                onClick={() => {
-                  setActiveDoodleId(filteredDoodles[0]?.id ?? null);
-                  setDoodleSheetTab('board');
-                }}
-              >
-                <Layers size={16} strokeWidth={2} aria-hidden="true" />
-                <span>Open interactive sticky-note stack</span>
-              </button>
+              </div>
 
-              <div className="memories-doodle-grid">
-                {filteredDoodles.slice(0, 12).map((row) => {
-                  const payload = decodedDoodles[row.id];
-                  const paperHex = payload ? getPaperHex(payload.paper) : '#fff9f2';
-                  const isDarkPaper = payload ? getPaperInfo(payload.paper).isDark : false;
-                  const authorName = row.author_id === profile.id ? 'You' : partnerName;
-                  return (
+              {filteredDoodles.length === 0 ? (
+                <section className="card memories-empty-card">
+                  <PenTool size={22} strokeWidth={1.8} aria-hidden="true" />
+                  <h3 className="card-title">
+                    {doodleFilter === 'fav' ? 'No starred doodles yet' : 'No doodles yet'}
+                  </h3>
+                  <p className="card-desc">
+                    {doodleFilter === 'fav'
+                      ? 'Star your favorite sticky notes to keep them past 30 days.'
+                      : 'Sketch a quick note for your partner — it stays tucked here on your board.'}
+                  </p>
+                  {doodleFilter === 'all' && (
                     <button
-                      key={row.id}
                       type="button"
-                      className="memories-doodle-card"
-                      style={{ background: paperHex }}
+                      className="btn btn-primary"
                       onClick={() => {
-                        setActiveDoodleId(row.id);
-                        setDoodleSheetTab('board');
+                        setActiveDoodleId(null);
+                        setDoodleSheetTab('draw');
                       }}
                     >
-                      <div className="memories-doodle-art">
-                        {payload ? (
-                          <DoodleCanvas
-                            payload={payload}
-                            interactive={false}
-                            className="doodle-canvas-el"
-                          />
-                        ) : (
-                          <div className="map-photo-skeleton" />
-                        )}
-                      </div>
-                      <div className={`memories-doodle-foot ${isDarkPaper ? 'is-dark' : ''}`}>
-                        <span className="memories-doodle-author">{authorName}</span>
-                        {row.is_favorite && (
-                          <Star size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                        )}
-                      </div>
+                      Draw a sticky note
                     </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+                  )}
+                </section>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="memories-stack-cta"
+                    onClick={() => {
+                      setActiveDoodleId(filteredDoodles[0]?.id ?? null);
+                      setDoodleSheetTab('board');
+                    }}
+                  >
+                    <Layers size={16} strokeWidth={2} aria-hidden="true" />
+                    <span>Open interactive sticky-note stack</span>
+                  </button>
 
-      {tab === 'journal' && (
-        <div className="memories-section">
-          <div className="memories-section-bar">
-            <span className="memories-section-count">
-              {journalDates.length} {journalDates.length === 1 ? 'entry' : 'entries'}
-            </span>
-            <button
-              type="button"
-              className="memories-action-btn"
-              onClick={() => setDailyQOpen(true)}
-            >
-              <span>Today&apos;s Q</span>
-            </button>
-          </div>
-
-          {journalDates.length === 0 ? (
-            <section className="card memories-empty-card">
-              <h3 className="card-title">Your private journal starts today</h3>
-              <p className="card-desc">
-                Once both of you answer a Daily Question, your replies unseal and stay saved here.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setDailyQOpen(true)}
-              >
-                Answer today&apos;s question
-              </button>
-            </section>
-          ) : (
-            <div className="dq-journal-list">
-              {journalDates.map((dateStr) => {
-                const pair = answersByDate.get(dateStr)!;
-                const prompt = pickDailyQuestion(dateStr, couple.id);
-                const { state: dState, canRevealPartner: dReveal } = computeDailyQuestionState({
-                  myAnswer: Boolean(pair.mine),
-                  partnerAnswer: Boolean(pair.partner),
-                });
-                const mineVal = pair.mine
-                  ? decryptedAnswers[`${pair.mine.id}:${pair.mine.answer_iv}`]
-                  : undefined;
-                const partVal =
-                  dReveal && pair.partner
-                    ? decryptedAnswers[`${pair.partner.id}:${pair.partner.answer_iv}`]
-                    : undefined;
-
-                return (
-                  <article key={dateStr} className="memories-journal-entry">
-                    <div className="memories-journal-head">
-                      <span className="memories-journal-date">
-                        {formatJournalDate(dateStr, todayDate)}
-                      </span>
-                      <span className="badge badge-soft">{prompt.category}</span>
-                    </div>
-                    <p className="memories-journal-prompt">{prompt.text}</p>
-
-                    {dState === 'partner_only' ? (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-full"
-                        onClick={() => setDailyQOpen(true)}
-                      >
-                        Answer to unseal {partnerName}&apos;s note
-                      </button>
-                    ) : (
-                      <div className="dq-answers-stack">
-                        {pair.mine && (
-                          <div className="dq-answer-card mine">
-                            <span className="dq-answer-who">{profile.display_name}</span>
-                            <p className="dq-answer-text">{mineVal ?? 'Opening note...'}</p>
+                  <div className="memories-doodle-grid">
+                    {filteredDoodles.slice(0, 12).map((row) => {
+                      const payload = decodedDoodles[row.id];
+                      const paperHex = payload ? getPaperHex(payload.paper) : 'var(--surface-soft)';
+                      const isDarkPaper = payload ? getPaperInfo(payload.paper).isDark : false;
+                      const authorName = row.author_id === profile.id ? 'You' : partnerName;
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          className="memories-doodle-card"
+                          style={{ background: paperHex }}
+                          onClick={() => {
+                            setActiveDoodleId(row.id);
+                            setDoodleSheetTab('board');
+                          }}
+                        >
+                          <div className="memories-doodle-art">
+                            {payload ? (
+                              <DoodleCanvas
+                                payload={payload}
+                                interactive={false}
+                                className="doodle-canvas-el"
+                              />
+                            ) : (
+                              <div className="map-photo-skeleton" />
+                            )}
                           </div>
-                        )}
-                        {dReveal && pair.partner ? (
-                          <div className="dq-answer-card partner">
-                            <span className="dq-answer-who">{partnerName}</span>
-                            <p className="dq-answer-text">{partVal ?? 'Opening note...'}</p>
+                          <div className={`memories-doodle-foot ${isDarkPaper ? 'is-dark' : ''}`}>
+                            <span className="memories-doodle-author">{authorName}</span>
+                            {row.is_favorite && (
+                              <Star size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                            )}
                           </div>
-                        ) : (
-                          <div className="dq-answer-card sealed">
-                            <Lock size={14} strokeWidth={2} aria-hidden="true" />
-                            <span>Waiting for {partnerName}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           )}
-        </div>
-      )}
+
+          {tab === 'journal' && (
+            <div className="memories-section">
+              <div className="memories-section-bar">
+                <span className="memories-section-count">
+                  {journalDates.length} {journalDates.length === 1 ? 'entry' : 'entries'}
+                </span>
+                <button
+                  type="button"
+                  className="memories-action-btn"
+                  onClick={() => setDailyQOpen(true)}
+                >
+                  <span>Today&apos;s Q</span>
+                </button>
+              </div>
+
+              {journalDates.length === 0 ? (
+                <section className="card memories-empty-card">
+                  <h3 className="card-title">Your private journal starts today</h3>
+                  <p className="card-desc">
+                    Once both of you answer a Daily Question, your replies unseal and stay saved here.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setDailyQOpen(true)}
+                  >
+                    Answer today&apos;s question
+                  </button>
+                </section>
+              ) : (
+                <div className="dq-journal-list">
+                  {journalDates.map((dateStr) => {
+                    const pair = answersByDate.get(dateStr)!;
+                    const prompt = pickDailyQuestion(dateStr, couple.id);
+                    const { state: dState, canRevealPartner: dReveal } = computeDailyQuestionState({
+                      myAnswer: Boolean(pair.mine),
+                      partnerAnswer: Boolean(pair.partner),
+                    });
+                    const mineVal = pair.mine
+                      ? decryptedAnswers[`${pair.mine.id}:${pair.mine.answer_iv}`]
+                      : undefined;
+                    const partVal =
+                      dReveal && pair.partner
+                        ? decryptedAnswers[`${pair.partner.id}:${pair.partner.answer_iv}`]
+                        : undefined;
+
+                    return (
+                      <article key={dateStr} className="memories-journal-entry">
+                        <div className="memories-journal-head">
+                          <span className="memories-journal-date">
+                            {formatJournalDate(dateStr, todayDate)}
+                          </span>
+                          <span className="badge badge-soft">{prompt.category}</span>
+                        </div>
+                        <p className="memories-journal-prompt">{prompt.text}</p>
+
+                        {dState === 'partner_only' ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-full"
+                            onClick={() => setDailyQOpen(true)}
+                          >
+                            Answer to unseal {partnerName}&apos;s note
+                          </button>
+                        ) : (
+                          <div className="dq-answers-stack">
+                            {pair.mine && (
+                              <div className="dq-answer-card mine">
+                                <span className="dq-answer-who">{profile.display_name}</span>
+                                <p className="dq-answer-text">{mineVal ?? 'Opening note...'}</p>
+                              </div>
+                            )}
+                            {dReveal && pair.partner ? (
+                              <div className="dq-answer-card partner">
+                                <span className="dq-answer-who">{partnerName}</span>
+                                <p className="dq-answer-text">{partVal ?? 'Opening note...'}</p>
+                              </div>
+                            ) : (
+                              <div className="dq-answer-card sealed">
+                                <Lock size={14} strokeWidth={2} aria-hidden="true" />
+                                <span>Waiting for {partnerName}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <AnimatePresence>
         {doodleSheetTab !== null && (

@@ -237,6 +237,15 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
   // Fullscreen keepsake lightbox
   const [lightbox, setLightbox] = useState<{ url: string; blob: Blob; title: string } | null>(null);
 
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightbox]);
+
   // Add / Edit modal state
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<MemoryPinRow | null>(null);
@@ -840,31 +849,48 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
           ]}
         />
 
-        {mapViewMode === 'globe' ? (
-          <MemoryMapGlobe
-            pins={filteredItems}
-            selectedPinId={selectedPinId}
-            myHome={myHome}
-            partnerHome={partnerHome}
-            focusTarget={focusTarget}
-            onSwitchTo2d={() => setMapViewMode('atlas')}
-          />
-        ) : (
-          <MemoryMapCanvas
-            pins={filteredItems}
-            selectedPinId={selectedPinId}
-            onSelectPin={(id) => {
-              setSelectedPinId(id);
-              const found = pinItems.find((p) => p.row.id === id);
-              if (found) {
-                setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
-              }
-            }}
-            myHome={myHome}
-            partnerHome={partnerHome}
-            focusTarget={focusTarget}
-          />
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mapViewMode}
+            initial={{ opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.985 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {mapViewMode === 'globe' ? (
+              <MemoryMapGlobe
+                pins={filteredItems}
+                selectedPinId={selectedPinId}
+                onSelectPin={(id) => {
+                  setSelectedPinId(id);
+                  const found = pinItems.find((p) => p.row.id === id);
+                  if (found) {
+                    setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
+                  }
+                }}
+                myHome={myHome}
+                partnerHome={partnerHome}
+                focusTarget={focusTarget}
+                onSwitchTo2d={() => setMapViewMode('atlas')}
+              />
+            ) : (
+              <MemoryMapCanvas
+                pins={filteredItems}
+                selectedPinId={selectedPinId}
+                onSelectPin={(id) => {
+                  setSelectedPinId(id);
+                  const found = pinItems.find((p) => p.row.id === id);
+                  if (found) {
+                    setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
+                  }
+                }}
+                myHome={myHome}
+                partnerHome={partnerHome}
+                focusTarget={focusTarget}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
 
         <AnimatePresence initial={false}>
           {selectedItem && (() => {
@@ -1046,9 +1072,24 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
         </div>
 
         {loading ? (
-          <p className="helper-text" style={{ textAlign: 'center', padding: '12px 0' }}>
-            Loading saved places...
-          </p>
+          <div className="map-list-group" aria-label="Loading saved places">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="map-list-row" style={{ pointerEvents: 'none' }}>
+                <span className="map-row-icon map-photo-skeleton" />
+                <span className="map-row-body" style={{ gap: 6 }}>
+                  <span
+                    className="map-photo-skeleton"
+                    style={{ height: 14, width: i === 1 ? '62%' : '48%', borderRadius: 6 }}
+                  />
+                  <span
+                    className="map-photo-skeleton"
+                    style={{ height: 11, width: '36%', borderRadius: 6 }}
+                  />
+                </span>
+                <span className="map-row-thumb map-photo-skeleton" />
+              </div>
+            ))}
+          </div>
         ) : sortedItems.length === 0 ? (
           <p className="helper-text" style={{ textAlign: 'center', padding: '12px 4px' }}>
             No pins here yet — tap <strong>+ Pin</strong> to mark somewhere you&apos;ve been or dream of going!
@@ -1088,7 +1129,6 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                 <button
                   type="button"
                   className="modal-nav-btn"
-                  style={{ color: '#f7efe9' }}
                   onClick={() => setLightbox(null)}
                 >
                   <X size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -1097,14 +1137,26 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                 <h2 className="map-lightbox-title">{lightbox.title}</h2>
                 <span aria-hidden="true" />
               </div>
-              <div className="map-lightbox-stage" onClick={() => setLightbox(null)}>
+              <motion.div
+                className="map-lightbox-stage"
+                onClick={() => setLightbox(null)}
+                drag="y"
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.92 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.y > 90 || info.velocity.y > 420) {
+                    setLightbox(null);
+                  }
+                }}
+              >
                 <img
                   src={lightbox.url}
                   alt={`Keepsake from ${lightbox.title}`}
                   className="map-lightbox-img"
+                  draggable={false}
                   onClick={(e) => e.stopPropagation()}
                 />
-              </div>
+              </motion.div>
               <div className="map-lightbox-footer">
                 <button
                   type="button"
@@ -1122,40 +1174,32 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
       </AnimatePresence>
 
       {/* Add / Edit Pin Sheet */}
-      {sheetOpen && (
-        <IosSheet
-          ariaLabel={editingRow ? 'Edit memory pin' : 'Add memory pin'}
-          onClose={closeSheet}
-          header={
-            <ModalHeader
-              title={editingRow ? 'Edit Pin' : 'New Memory Pin'}
-              subtitle="Encrypted end to end · zero GPS"
-              leftLabel="Cancel"
-              leftIcon="close"
-              onLeftClick={closeSheet}
+      <AnimatePresence>
+        {sheetOpen && (
+          <IosSheet
+            ariaLabel={editingRow ? 'Edit memory pin' : 'Add memory pin'}
+            onClose={closeSheet}
+            header={
+              <ModalHeader
+                title={editingRow ? 'Edit Pin' : 'New Memory Pin'}
+                subtitle="Private to the two of you · zero GPS"
+                leftLabel="Cancel"
+                leftIcon="close"
+                onLeftClick={closeSheet}
+              />
+            }
+          >
+            <GlidingTabs
+              layoutId="map-draft-kind"
+              ariaLabel="Pin type"
+              value={draftKind}
+              onChange={setDraftKind}
+              columns={2}
+              options={[
+                { value: 'visited', label: 'Visited' },
+                { value: 'dream', label: 'Dream Spot' },
+              ]}
             />
-          }
-        >
-          <div className="segmented" role="tablist" aria-label="Pin type">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={draftKind === 'visited'}
-              className={`seg-btn ${draftKind === 'visited' ? 'active' : ''}`}
-              onClick={() => setDraftKind('visited')}
-            >
-              Visited
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={draftKind === 'dream'}
-              className={`seg-btn ${draftKind === 'dream' ? 'active' : ''}`}
-              onClick={() => setDraftKind('dream')}
-            >
-              Dream Spot
-            </button>
-          </div>
 
           {sheetError && <div className="notice notice-danger">{sheetError}</div>}
 
@@ -1203,7 +1247,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
             )}
 
             <label className="field-label">
-              Place name (encrypted)
+              Place name
               <input
                 type="text"
                 className="text-input-plain"
@@ -1215,7 +1259,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
             </label>
 
             <label className="field-label">
-              Country (used for A–Z grouping)
+              Country
               <input
                 type="text"
                 className="text-input-plain"
@@ -1305,7 +1349,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
             </div>
 
             <label className="field-label">
-              Memory or wish note (optional, encrypted)
+              Memory or wish note (optional)
               <textarea
                 className="text-input-plain"
                 rows={3}
@@ -1318,7 +1362,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
             <div className="map-photo-picker">
               <span className="field-label" style={{ gap: 2 }}>
-                Keepsake photo (optional · 1 max, encrypted)
+                Keepsake photo (optional)
               </span>
               <input
                 ref={fileInputRef}
@@ -1376,13 +1420,13 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                 </button>
               )}
               <span className="helper-text">
-                Compressed (~120–180 KB) and end-to-end encrypted on your phone before upload.
+                Saved privately for just the two of you.
               </span>
             </div>
 
             {draftLat !== null && draftLon !== null && (
               <p className="helper-text">
-                Pinned near {draftLat.toFixed(2)}°, {draftLon.toFixed(2)}° (stored encrypted on the server).
+                Location pinned — ready to save.
               </p>
             )}
 
@@ -1395,8 +1439,9 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
               {savingPin ? 'Saving...' : editingRow ? 'Update Pin' : 'Save Pin'}
             </button>
           </section>
-        </IosSheet>
-      )}
+          </IosSheet>
+        )}
+      </AnimatePresence>
     </>
   );
 }
