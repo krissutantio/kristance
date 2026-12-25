@@ -4,6 +4,8 @@ import {
   buildMonthCalendarGrid,
   buildOotdStoragePath,
   computeCountdownParts,
+  computeVisitProgress,
+  deriveCityCode,
   formatMonthTitle,
   formatVisitInTimezone,
   shouldExpireOotd,
@@ -51,4 +53,26 @@ test('Option B OOTD expiry protects starred favorites', () => {
   assert.equal(shouldExpireOotd({ is_favorite: true, expires_at: '2027-01-25T00:00:00Z' }, now), false);
   assert.equal(shouldExpireOotd({ is_favorite: false, expires_at: '2027-02-15T00:00:00Z' }, now), false);
   assert.equal(buildOotdStoragePath('c1', 'p1'), 'c1/ootd/p1.enc');
+});
+
+test('deriveCityCode maps known metros, falls back to 3 letters, and handles empty input', () => {
+  assert.equal(deriveCityCode('Diamond Bar, California'), 'LAX');
+  assert.equal(deriveCityCode('Little Neck, New York'), 'NYC');
+  assert.equal(deriveCityCode('Tokyo, Japan'), 'TYO');
+  assert.equal(deriveCityCode('Nashville, Tennessee'), 'NAS');
+  assert.equal(deriveCityCode(''), 'YOU');
+  assert.equal(deriveCityCode(null, 'US'), 'US');
+});
+
+test('computeVisitProgress handles midway, just set, and arrived states cleanly', () => {
+  const target = '2027-01-20T00:00:00Z';
+  const start = '2027-01-01T00:00:00Z';
+  const midway = Date.parse('2027-01-10T12:00:00Z');
+  assert.equal(Math.round(computeVisitProgress({ startIso: start, targetIso: target, nowMs: midway }) * 100), 50);
+
+  const justSet = Date.parse('2027-01-01T00:00:00Z');
+  assert.equal(computeVisitProgress({ startIso: start, targetIso: target, nowMs: justSet }), 0.06);
+
+  const arrived = Date.parse('2027-01-20T01:00:00Z');
+  assert.equal(computeVisitProgress({ startIso: start, targetIso: target, nowMs: arrived }), 1);
 });

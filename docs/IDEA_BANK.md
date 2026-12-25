@@ -22,12 +22,12 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 ---
 
-## Wave C — OOTD & Visit Keepsakes
-- **Polaroid OOTD Cards & Developing Fade:** Slight organic tilt (`-1.5° / +1.5°`), white Polaroid bottom margin with `Caveat` handwritten caption, subtle fade-in "developing" reveal, and fun couple fit tags (*"Obsessed"*, *"Stealing that hoodie"*, *"10/10"*).
-- **Photo Calendar Mosaic:** Tiny cropped outfit thumbnails directly inside calendar day cells (like Locket / BeReal) instead of dots.
-- **Vintage Boarding-Pass Visit Countdown:** Styled keepsake ticket (`LAX ✈ JFK`, miles apart, perforated tear edge, flip-style countdown digits, and journey progress bar since date was set).
-- **Watch Queue Slot-Machine Reel & Tonight's Date Night Pin:** Rapid title shuffle animation with tick sounds when spinning **Pick for us**, plus a pinned banner showing tonight's chosen movie/show.
-- **Optional Street-Level Vector Map (`MapLibre GL` + `OpenFreeMap`):** Free, zero-API-key zoom down to exact neighborhoods/streets alongside the 3D `cobe` globe.
+## Wave C — OOTD & Together Keepsakes *(Done ✅)*
+- **Polaroid OOTD Cards & Developing Fade:** Slight organic tilt (`-1.1° / +1.1°`), `--paper-chin` Polaroid bottom margin with `Caveat` handwritten caption, subtle blur-to-crisp "developing" reveal, and couple fit tags (*"Obsessed"*, *"Stealing that hoodie"*, *"10/10 fit"*).
+- **Photo Calendar Mosaic:** *Adapted to `DESIGN.md` invariant #4* — keeps the shared swipe-down `<DatePickerModal>` (gold dots for favorites, no separate Calendar sub-tab).
+- **Vintage Boarding-Pass Visit Countdown:** Styled keepsake ticket (`LAX ✈ NYC`, miles apart from manual weather cities, perforated tear edge with ticket notches, and flight progress bar since date was set).
+- **Watch Queue Slot-Machine Reel & Tonight's Date Night Pin:** Rapid decelerating title shuffle with cozy audio ticks when spinning **Pick for us** / **Spin Again**, plus a `localStorage`-pinned **Tonight's Pick** card for the day.
+- **Optional Street-Level Vector Map (`MapLibre GL` + `OpenFreeMap`):** *Optional future enhancement* — free, zero-API-key zoom down to exact neighborhoods/streets alongside the 3D `cobe` globe.
 
 ---
 

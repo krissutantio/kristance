@@ -36,6 +36,17 @@
 
 ## Changelog
 
+### 2026-12-25 — Wave C: Polaroid OOTDs, Boarding-Pass Route Strip & Watch Queue Spin Reel
+- **Polaroid OOTD Cards, Developing Fade & Fit Tags (`OotdScreen.tsx`, `OotdViewerModal.tsx`):** Framed daily & favorite outfits in `--paper-chin` Polaroid cards with subtle organic tilt (`-1.1° / +1.1°`), `Caveat` handwritten captions on the bottom chin, gentle blur-to-crisp developing reveal on decrypt, and couple fit tags (*"Obsessed"*, *"Stealing that hoodie"*, *"10/10 fit"*). Preserved the 2-tab `Daily | Favorites` layout and shared swipe-down `<DatePickerModal>` per `DESIGN.md`.
+- **Boarding-Pass Ticket Upgrade (`VisitScreen.tsx`, `src/lib/visitOotd.ts`):** Layered airport/city route strip (`deriveCityCode`, e.g., `LAX ✈ NYC`), Haversine `mi apart` readout (using manual weather cities, zero GPS), gliding flight progress bar (`computeVisitProgress`), and semicircular notched ticket divider onto the existing `.hero-ticket` card.
+- **Watch Queue Slot-Machine Reel & Pinned Pick (`WatchQueuePanel.tsx`):** Upgraded **Pick for us** / **Spin Again** with a decelerating 8-step animated reel + cozy audio ticks (instant under `prefers-reduced-motion`), confetti reveal, and daily `localStorage` persistence so **Tonight's Pick** stays pinned across tab switches.
+- **Synced with 4-Tab UI Refactor (`dab71b0`–`4542424`):** All Wave C UI uses 8-palette semantic tokens (`--paper-chin`, `--paper-edge`, `--shadow-polaroid`, `--bg`), 3-voice scrapbook typography, and strict reduced-motion guards.
+- **Tests (`scripts/test-visit-ootd.mjs`):** Added unit tests for `deriveCityCode` and `computeVisitProgress`.
+
+### 2026-12-25 — 4-Tab Ritual Shell & UI Refactor (`dab71b0`–`4542424`)
+- Refactored app shell into 4 ritual tabs (**Today · Plushies · Together · Memories**) with top-right **Stats** and **Profile** avatar sheets, documented in `PRODUCT.md` and `DESIGN.md`.
+- Upgraded **Today** Polaroid spread, **Plushies** GPU roaming/breathing, **Together** `.hero-ticket` countdown & spring checklist, **Memories** interactive 3D globe pins (`Map | Outfits | Doodles | Journal`), mirrored selfie saves, and 8-palette WCAG AA contrast cleanup.
+
 ### 2026-12-25 — Slim Top Bar, Dedicated Stats Sheet, Centered Toasts, Plushie Cameos & Editorial OOTD Lightbox
 - **Centered floating toasts (`src/styles/app.css`, `DoodleSheetModal.tsx`, `OotdViewerModal.tsx`):** Wrapped `.sheet-toast-pill` inside a full-width flex container (`.sheet-toast-wrap`) so Framer Motion entrance/exit transforms never shift the toast off-center.
 - **Slim single-row top bar & dedicated Couple Stats sheet (`App.tsx`, `StatsSheetModal.tsx`, `SettingsScreen.tsx`, `PetsScreen.tsx`):** Flattened `.ios-topbar` to a slim borderless single-row header with a compact **Stats** trophy pill (removing the subtitle line and E2EE Key pill from Today; Key ID remains inside `You`). Moved **Weekly Cozy Cup** + **Both-Partner Daily Streak** into `StatsSheetModal` (also reachable under **You → Couple Stats & Streak**), streamlining `Pets` to a clean 3-tab switcher (`Upgrades | Wardrobe | Decor`).

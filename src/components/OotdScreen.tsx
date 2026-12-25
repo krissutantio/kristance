@@ -38,12 +38,14 @@ function formatOutfitDate(dateStr: string): string {
 
 function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
     setFailed(false);
+    setLoaded(false);
     loadDecryptedMediaBlob({
       storagePath: post.storage_path,
       iv: post.media_iv,
@@ -76,7 +78,14 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
   if (!url) {
     return <div className="map-photo-skeleton" aria-label="Loading outfit" />;
   }
-  return <img src={url} alt="Outfit" className="ootd-thumb-img" />;
+  return (
+    <img
+      src={url}
+      alt="Outfit"
+      className={`ootd-thumb-img ${loaded ? 'is-developed' : 'is-developing'}`}
+      onLoad={() => setLoaded(true)}
+    />
+  );
 }
 
 export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps) {
@@ -317,10 +326,11 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
     if (post) {
       const reactCount = (reactions[post.id] ?? []).length;
       const caption = captions[post.id];
+      const tiltClass = isMine ? 'tilt-left' : 'tilt-right';
       return (
         <button
           type="button"
-          className="ootd-card"
+          className={`ootd-card ootd-polaroid ${tiltClass}`}
           onClick={() => setViewingPost(post)}
         >
           <div className="ootd-card-media">
@@ -331,17 +341,17 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               </span>
             )}
           </div>
-          {(caption || reactCount > 0) && (
-            <div className="ootd-card-foot">
-              <span>{caption || ''}</span>
-              {reactCount > 0 && (
-                <span className="ootd-react-count">
-                  <Heart size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                  <span>{reactCount}</span>
-                </span>
-              )}
-            </div>
-          )}
+          <div className="ootd-card-foot">
+            <span className={caption ? 'ootd-hand-caption' : 'ootd-hand-muted'}>
+              {caption || (isMine ? 'My fit' : partner?.display_name ?? 'Partner')}
+            </span>
+            {reactCount > 0 && (
+              <span className="ootd-react-count">
+                <Heart size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                <span>{reactCount}</span>
+              </span>
+            )}
+          </div>
         </button>
       );
     }
@@ -516,26 +526,34 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                 </p>
               </section>
             ) : (
-              <div className="pair-grid">
-                {favorites.map((post) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    className="ootd-card"
-                    onClick={() => setViewingPost(post)}
-                  >
-                    <div className="ootd-card-media">
-                      <DecryptedThumb post={post} aesKey={aesKey} />
-                      <span className="ootd-star-badge" aria-label="Favorite">
-                        <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                      </span>
-                    </div>
-                    <div className="ootd-card-foot">
-                      <span>{formatOutfitDate(post.local_date)}</span>
-                      <span>{post.user_id === profile.id ? 'You' : partner?.display_name ?? 'Partner'}</span>
-                    </div>
-                  </button>
-                ))}
+              <div className="pair-grid ootd-polaroid-grid">
+                {favorites.map((post, idx) => {
+                  const caption = captions[post.id];
+                  const tiltClass = idx % 2 === 0 ? 'tilt-left' : 'tilt-right';
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      className={`ootd-card ootd-polaroid ${tiltClass}`}
+                      onClick={() => setViewingPost(post)}
+                    >
+                      <div className="ootd-card-media">
+                        <DecryptedThumb post={post} aesKey={aesKey} />
+                        <span className="ootd-star-badge" aria-label="Favorite">
+                          <Star size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                        </span>
+                      </div>
+                      <div className="ootd-card-foot">
+                        <span className={caption ? 'ootd-hand-caption' : 'ootd-hand-muted'}>
+                          {caption || formatOutfitDate(post.local_date)}
+                        </span>
+                        <span className="ootd-fav-who">
+                          {post.user_id === profile.id ? 'You' : partner?.display_name ?? 'Partner'}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )
           )}

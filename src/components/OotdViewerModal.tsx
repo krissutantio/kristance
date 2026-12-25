@@ -54,7 +54,13 @@ interface OotdViewerModalProps {
 }
 
 const OOTD_EMOJIS = ['😍', '🔥', '🥹', '✨', '💖', '👏'];
-const QUICK_NOTES = ['wear this when I see you', 'love this fit!'];
+const QUICK_NOTES = [
+  'Obsessed',
+  'Stealing that hoodie',
+  '10/10 fit',
+  'Wear this when I see you',
+  'Love this fit!',
+];
 const EDGE_START_PX = 36;
 
 export function OotdViewerModal({

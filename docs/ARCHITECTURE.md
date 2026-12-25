@@ -31,6 +31,14 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 - **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
 
+## 4-Tab Ritual Shell & Wave C Architecture
+
+- **4-tab shell (`src/App.tsx`, `BottomTabBar.tsx`, `MemoriesScreen.tsx`):** Bottom dock holds `Today` · `Plushies` · `Together` (`Next Visit` | `Watch & Listen`) · `Memories` (`Map` | `Outfits` | `Doodles` | `Journal`), with top-right Trophy **Stats** (`StatsSheetModal`) and **Profile Avatar** (`SettingsScreen`). `TodayScreen` stays mounted across tab switches to keep Realtime channels and decrypted blobs warm.
+- **Wave C (`OotdScreen.tsx`, `OotdViewerModal.tsx`, `VisitScreen.tsx`, `WatchQueuePanel.tsx`, `src/lib/visitOotd.ts`):**
+  - Polaroid OOTD cards (`--paper-chin`, `--shadow-polaroid`, subtle tilt, `Caveat` captions, blur-to-crisp developing fade) and couple fit-tag quick notes (no extra Calendar sub-tab; keeps shared `<DatePickerModal>`).
+  - Boarding-pass route strip inside `.hero-ticket` using `deriveCityCode()` + manual weather coordinates (`haversineMiles`, zero GPS) + `computeVisitProgress()` flight bar and notched perforated divider.
+  - Decelerating Watch Queue slot-machine reel with `playCozyTick()` + `playCozyChime()`, reduced-motion bypass, and daily `localStorage`-pinned **Tonight's Pick**.
+
 ## Wave B architecture: Today & Emotional Moments + iOS Status Bar Sync
 
 - `index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/styles/app.css`: Removes static `manifest.background_color` and `<meta name="theme-color">` so iOS 26 standalone PWAs use live DOM background sampling instead of locking onto the launch `#0b1324` hex; updates `html`, `body`, and a top-edge `#ios-statusbar-probe` strip synchronously on every theme/OS change alongside solid `var(--bg)` on `.ios-topbar`.

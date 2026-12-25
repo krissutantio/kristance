@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -21,6 +21,7 @@ import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type WatchQueueRow } from '../lib/supabase';
+import { getLocalDateString } from '../lib/timeline';
 import {
   WATCH_MEDIA_OPTIONS,
   WATCH_PLATFORM_PRESETS,
@@ -88,7 +89,49 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
   const [mediaFilter, setMediaFilter] = useState<'all' | WatchMediaType>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(() => {
+    try {
+      const raw = window.localStorage.getItem(`kristance_tonight_pick:${couple.id}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { date?: string; id?: string };
+      if (parsed?.date === getLocalDateString() && typeof parsed.id === 'string') {
+        return parsed.id;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [reelItem, setReelItem] = useState<DecryptedQueueItem | null>(null);
+  const spinTimersRef = useRef<number[]>([]);
+
+  const clearSpinTimers = () => {
+    for (const tid of spinTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    spinTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearSpinTimers();
+  }, []);
+
+  useEffect(() => {
+    const key = `kristance_tonight_pick:${couple.id}`;
+    try {
+      if (pickedId) {
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({ date: getLocalDateString(), id: pickedId }),
+        );
+      } else {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [couple.id, pickedId]);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -449,17 +492,55 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
   );
 
   const handlePickRandom = () => {
-    if (spinPool.length < 2) return;
-    playCozyTick();
+    if (spinPool.length < 2 || isSpinning) return;
     const chosen = pickRandomQueueItem(
       spinPool,
       pickedId ?? undefined,
       (item) => item.row.id,
     );
-    if (chosen) {
+    if (!chosen) return;
+
+    clearSpinTimers();
+    setExpandedId(null);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduced) {
       setPickedId(chosen.row.id);
-      setExpandedId(null);
+      playCozyChime();
+      return;
     }
+
+    setIsSpinning(true);
+    setPickedId(null);
+    const delays = [65, 80, 95, 115, 140, 175, 215, 265];
+    let lastId: string | undefined;
+    let elapsed = 0;
+
+    delays.forEach((stepDelay, idx) => {
+      const candidate =
+        pickRandomQueueItem(spinPool, lastId, (i) => i.row.id) ?? spinPool[idx % spinPool.length];
+      lastId = candidate.row.id;
+
+      const tid = window.setTimeout(() => {
+        setReelItem(candidate);
+        playCozyTick();
+      }, elapsed);
+      spinTimersRef.current.push(tid);
+      elapsed += stepDelay;
+    });
+
+    const finalTid = window.setTimeout(() => {
+      setIsSpinning(false);
+      setReelItem(null);
+      setPickedId(chosen.row.id);
+      playCozyChime();
+      fireCozyConfetti();
+    }, elapsed);
+    spinTimersRef.current.push(finalTid);
   };
 
   const renderQueueRow = (item: DecryptedQueueItem) => {
@@ -685,7 +766,12 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           value={tab}
           onChange={(next) => {
             setTab(next);
-            if (next === 'done') setPickedId(null);
+            if (next === 'done') {
+              clearSpinTimers();
+              setIsSpinning(false);
+              setReelItem(null);
+              setPickedId(null);
+            }
           }}
           options={[
             { value: 'queue', label: `Queue (${queueTotalCount})` },
@@ -715,12 +801,12 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           ))}
         </div>
 
-        {tab !== 'done' && !pickedItem && (
+        {tab !== 'done' && !pickedItem && !isSpinning && (
           <div className="queue-spin-row">
             <button
               type="button"
               className={`map-action-pill queue-action-pill queue-spin-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
-              disabled={spinPool.length < 2}
+              disabled={spinPool.length < 2 || isSpinning}
               onClick={handlePickRandom}
             >
               <Shuffle size={13} strokeWidth={2.3} aria-hidden="true" />
@@ -733,7 +819,38 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
         )}
 
         <AnimatePresence mode="wait" initial={false}>
-          {pickedItem && tab !== 'done' && (() => {
+          {isSpinning && reelItem && tab !== 'done' && (
+            <motion.div
+              key="queue-reel"
+              className="queue-reel-card"
+              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.97 }}
+              transition={{ duration: 0.16 }}
+              aria-live="polite"
+            >
+              <span className="queue-reel-label">
+                <Shuffle size={11} strokeWidth={2.4} aria-hidden="true" />
+                <span>Spinning Tonight&apos;s Pick...</span>
+              </span>
+              <div className="queue-reel-window">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={reelItem.row.id}
+                    className="queue-reel-title"
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -14 }}
+                    transition={{ duration: 0.08 }}
+                  >
+                    <MediaGlyph type={reelItem.row.media_type} size={15} />
+                    <span>{reelItem.payload.title}</span>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+          {!isSpinning && pickedItem && tab !== 'done' && (() => {
             const mediaMeta = getMediaOption(pickedItem.row.media_type);
             const metaParts = [
               pickedItem.payload.platform || mediaMeta.label,
@@ -828,7 +945,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                     <button
                       type="button"
                       className="map-action-pill queue-spin-btn ready"
-                      disabled={spinPool.length < 2}
+                      disabled={spinPool.length < 2 || isSpinning}
                       onClick={handlePickRandom}
                     >
                       <Shuffle size={12} strokeWidth={2.3} aria-hidden="true" />

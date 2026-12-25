@@ -124,3 +124,78 @@ export function toDatetimeLocalValue(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
+
+const CITY_AIRPORT_CODES: Record<string, string> = {
+  'los angeles': 'LAX',
+  'diamond bar': 'LAX',
+  'pasadena': 'LAX',
+  'irvine': 'SNA',
+  'anaheim': 'SNA',
+  'new york': 'NYC',
+  'little neck': 'NYC',
+  'brooklyn': 'NYC',
+  'queens': 'NYC',
+  'manhattan': 'NYC',
+  'flushing': 'NYC',
+  'san francisco': 'SFO',
+  'oakland': 'SFO',
+  'san jose': 'SJC',
+  'chicago': 'ORD',
+  'seattle': 'SEA',
+  'boston': 'BOS',
+  'austin': 'AUS',
+  'dallas': 'DFW',
+  'houston': 'IAH',
+  'miami': 'MIA',
+  'atlanta': 'ATL',
+  'denver': 'DEN',
+  'san diego': 'SAN',
+  'phoenix': 'PHX',
+  'portland': 'PDX',
+  'las vegas': 'LAS',
+  'london': 'LON',
+  'tokyo': 'TYO',
+  'seoul': 'SEL',
+  'toronto': 'YYZ',
+  'vancouver': 'YVR',
+  'sydney': 'SYD',
+  'singapore': 'SIN',
+  'paris': 'PAR',
+  'hong kong': 'HKG',
+  'taipei': 'TPE',
+  'bangkok': 'BKK',
+  'honolulu': 'HNL',
+};
+
+export function deriveCityCode(city?: string | null, fallback = 'YOU'): string {
+  const raw = city?.split(',')[0]?.trim().toLowerCase() ?? '';
+  if (!raw) return fallback;
+  if (CITY_AIRPORT_CODES[raw]) return CITY_AIRPORT_CODES[raw];
+  const letters = raw.replace(/[^a-z]/g, '').toUpperCase();
+  if (letters.length >= 3) return letters.slice(0, 3);
+  if (letters.length > 0) return letters;
+  return fallback;
+}
+
+export function computeVisitProgress({
+  startIso,
+  targetIso,
+  nowMs = Date.now(),
+}: {
+  startIso?: string | null;
+  targetIso: string;
+  nowMs?: number;
+}): number {
+  const targetMs = new Date(targetIso).getTime();
+  if (!Number.isFinite(targetMs)) return 0.5;
+  if (nowMs >= targetMs) return 1;
+
+  const parsedStart = startIso ? new Date(startIso).getTime() : Number.NaN;
+  const startMs =
+    Number.isFinite(parsedStart) && parsedStart < targetMs
+      ? parsedStart
+      : targetMs - 30 * 86_400_000;
+
+  const ratio = (nowMs - startMs) / Math.max(1, targetMs - startMs);
+  return Math.max(0.06, Math.min(0.96, ratio));
+}

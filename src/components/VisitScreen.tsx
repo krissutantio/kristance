@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Heart, Plus, X } from 'lucide-react';
+import { Check, Heart, Plane, Plus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyPop } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
+import { haversineMiles } from '../lib/memoryMap';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
 import { addVisitTodo, deleteVisitTodo, saveNextVisit, toggleVisitTodo } from '../lib/visitApi';
 import {
   computeCountdownParts,
+  computeVisitProgress,
+  deriveCityCode,
   formatVisitInTimezone,
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
@@ -204,6 +207,14 @@ export function VisitScreen({
         title: titleInput,
         aesKey,
       });
+      try {
+        window.localStorage.setItem(
+          `kristance_visit_start:${couple.id}:${updated.next_visit_at ?? iso}`,
+          new Date().toISOString(),
+        );
+      } catch {
+        // Ignore storage errors
+      }
       onCoupleUpdated(updated);
       setEditing(false);
     } catch (err) {
@@ -281,6 +292,49 @@ export function VisitScreen({
   const countdown = couple.next_visit_at ? computeCountdownParts(couple.next_visit_at, nowMs) : null;
   const openTodos = todos.filter((t) => !t.row.is_done);
   const doneTodos = todos.filter((t) => t.row.is_done);
+
+  const myCode = deriveCityCode(profile.weather_city, 'YOU');
+  const partnerCode = deriveCityCode(partner?.weather_city, 'US');
+  const myCityLabel = profile.weather_city?.split(',')[0]?.trim() || profile.display_name;
+  const partnerCityLabel =
+    partner?.weather_city?.split(',')[0]?.trim() || partner?.display_name || 'Partner';
+  const hasBothCoords =
+    typeof profile.weather_lat === 'number' &&
+    typeof profile.weather_lon === 'number' &&
+    typeof partner?.weather_lat === 'number' &&
+    typeof partner?.weather_lon === 'number';
+  const milesApart = hasBothCoords
+    ? Math.round(
+        haversineMiles(
+          profile.weather_lat!,
+          profile.weather_lon!,
+          partner!.weather_lat!,
+          partner!.weather_lon!,
+        ),
+      )
+    : null;
+
+  let visitStartIso: string | null = null;
+  if (couple.next_visit_at) {
+    const startKey = `kristance_visit_start:${couple.id}:${couple.next_visit_at}`;
+    try {
+      visitStartIso = window.localStorage.getItem(startKey);
+      if (!visitStartIso) {
+        visitStartIso = new Date().toISOString();
+        window.localStorage.setItem(startKey, visitStartIso);
+      }
+    } catch {
+      visitStartIso = null;
+    }
+  }
+  const visitProgress = couple.next_visit_at
+    ? computeVisitProgress({
+        startIso: visitStartIso,
+        targetIso: couple.next_visit_at,
+        nowMs,
+      })
+    : 0;
+  const planePct = Math.round(Math.max(4, Math.min(96, visitProgress * 100)));
 
   useEffect(() => {
     if (countdown?.isToday && !celebratedRef.current) {
@@ -364,6 +418,34 @@ export function VisitScreen({
                 <button type="button" className="icon-btn" style={{ minHeight: 44 }} onClick={openEditor}>
                   Edit
                 </button>
+              </div>
+            </div>
+
+            <div className="ticket-route-strip" aria-label={`Route from ${myCityLabel} to ${partnerCityLabel}`}>
+              <div className="ticket-endpoint left">
+                <span className="ticket-code">{myCode}</span>
+                <span className="ticket-city">{myCityLabel}</span>
+              </div>
+
+              <div className="ticket-track">
+                <div className="ticket-plane-track">
+                  <div className="ticket-plane-fill" style={{ width: `${planePct}%` }} />
+                  <span
+                    className="ticket-plane-icon"
+                    style={{ left: `calc(${planePct}% - 8px)` }}
+                    aria-hidden="true"
+                  >
+                    <Plane size={15} strokeWidth={2.1} />
+                  </span>
+                </div>
+                {milesApart !== null && milesApart > 0 && (
+                  <span className="ticket-miles">{milesApart.toLocaleString()} mi apart</span>
+                )}
+              </div>
+
+              <div className="ticket-endpoint right">
+                <span className="ticket-code">{partnerCode}</span>
+                <span className="ticket-city">{partnerCityLabel}</span>
               </div>
             </div>
 
