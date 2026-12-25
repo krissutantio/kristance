@@ -36,6 +36,12 @@
 
 ## Changelog
 
+### 2026-12-25 — App-Wide Zoom Lock, Camera Pinch/Preset Zoom & Smooth Slot-Machine Reel
+- **App Viewport Zoom Lock (`index.html`, `src/lib/preventAppZoom.ts`, `src/styles/app.css`, `src/main.tsx`):** Locked down pinch-to-zoom, trackpad Ctrl+wheel zoom, and double-tap-to-zoom across the iOS PWA shell (`maximum-scale=1, user-scalable=no`, `touch-action: manipulation`, and `gesture*` / multi-touch `touchmove` guards) while keeping double-tap-to-heart and map/globe/doodle gestures working.
+- **Camera Zoom (`src/lib/cameraZoom.ts`, `ClipRecorderModal.tsx`, `IosSheet.tsx`):** Added smooth 2-finger pinch-to-zoom and iPhone-style preset pills (`0.5×`/`1×`/`2×`/`3×` based on lens capabilities) with real hardware zoom when Safari exposes it and live digital crop fallback (baked into recorded MP4s, even mid-recording). Guarded `IosSheet` edge-swipe so 2-finger pinches never fight sheet dismissal.
+- **Smooth Watch Queue Reel (`WatchQueuePanel.tsx`, `src/styles/app.css`):** Replaced discrete `AnimatePresence` swaps with a continuous GPU-translated 3-row wheel, edge fade mask, and frame-synced audio ticks.
+- **Tests (`scripts/test-camera-zoom.mjs`):** Added unit tests for hardware/digital zoom bounds, pinch scaling, presets, labels, and centered crop rects.
+
 ### 2026-12-25 — Wave C: Polaroid OOTDs, Boarding-Pass Route Strip & Watch Queue Spin Reel
 - **Polaroid OOTD Cards, Developing Fade & Fit Tags (`OotdScreen.tsx`, `OotdViewerModal.tsx`):** Framed daily & favorite outfits in `--paper-chin` Polaroid cards with subtle organic tilt (`-1.1° / +1.1°`), `Caveat` handwritten captions on the bottom chin, gentle blur-to-crisp developing reveal on decrypt, and couple fit tags (*"Obsessed"*, *"Stealing that hoodie"*, *"10/10 fit"*). Preserved the 2-tab `Daily | Favorites` layout and shared swipe-down `<DatePickerModal>` per `DESIGN.md`.
 - **Boarding-Pass Ticket Upgrade (`VisitScreen.tsx`, `src/lib/visitOotd.ts`):** Layered airport/city route strip (`deriveCityCode`, e.g., `LAX ✈ NYC`), Haversine `mi apart` readout (using manual weather cities, zero GPS), gliding flight progress bar (`computeVisitProgress`), and semicircular notched ticket divider onto the existing `.hero-ticket` card.

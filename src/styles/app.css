@@ -16,6 +16,7 @@ body,
   width: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: manipulation;
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -4857,6 +4858,73 @@ details.sub-panel summary {
 .recorder-flash-pill {
   background: rgba(235, 179, 84, 0.92);
   color: #1f1712;
+}
+
+.recorder-video-frame {
+  touch-action: none;
+}
+
+.recorder-video-frame video {
+  transform-origin: center center;
+}
+
+.recorder-zoom-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(23, 18, 16, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.recorder-zoom-pill {
+  position: relative;
+  appearance: none;
+  border: none;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.recorder-zoom-pill::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.recorder-zoom-pill.active {
+  background: rgba(235, 179, 84, 0.94);
+  color: #1f1712;
+}
+
+.recorder-zoom-pill:active {
+  transform: scale(0.93);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recorder-video-frame video {
+    transition: none !important;
+  }
 }
 
 .recorder-shutter-bar {

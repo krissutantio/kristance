@@ -1,5 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Touch as ReactTouch, type TouchEvent as ReactTouchEvent } from 'react';
 import { RefreshCw, RotateCcw, Send, Zap, ZapOff } from 'lucide-react';
+import {
+  DIGITAL_ZOOM_STEP,
+  MAX_DIGITAL_ZOOM,
+  buildZoomPresets,
+  clampZoom,
+  computeDigitalCropRect,
+  computePinchZoom,
+  formatZoomLabel,
+  getActivePresetIndex,
+  resolveCameraZoomBounds,
+  snapZoomToStep,
+  type CameraZoomBounds,
+} from '../lib/cameraZoom';
 import { uploadEncryptedClip } from '../lib/clipsApi';
 import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
 import { formatError, type ClipRow } from '../lib/supabase';
@@ -17,12 +30,30 @@ interface ClipRecorderModalProps {
   onClose: () => void;
 }
 
-interface TorchCapabilities extends MediaTrackCapabilities {
+interface CameraTrackCapabilities extends MediaTrackCapabilities {
   torch?: boolean;
+  zoom?: { min?: number; max?: number; step?: number };
 }
 
-interface TorchConstraintSet extends MediaTrackConstraintSet {
+interface CameraTrackConstraintSet extends MediaTrackConstraintSet {
   torch?: boolean;
+  zoom?: number;
+}
+
+interface CameraTrackSettings extends MediaTrackSettings {
+  zoom?: number;
+}
+
+const DEFAULT_DIGITAL_ZOOM_BOUNDS: CameraZoomBounds = {
+  mode: 'digital',
+  min: 1,
+  max: MAX_DIGITAL_ZOOM,
+  step: DIGITAL_ZOOM_STEP,
+  initial: 1,
+};
+
+function getTouchDistance(t1: ReactTouch, t2: ReactTouch): number {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
 }
 
 const MAX_DURATION_MS = 4000;
@@ -34,11 +65,11 @@ async function applyRearTorch(stream: MediaStream | null, enabled: boolean): Pro
   try {
     const caps =
       typeof track.getCapabilities === 'function'
-        ? (track.getCapabilities() as TorchCapabilities)
+        ? (track.getCapabilities() as CameraTrackCapabilities)
         : null;
     if (caps && caps.torch === false) return false;
     await track.applyConstraints({
-      advanced: [{ torch: enabled } as TorchConstraintSet],
+      advanced: [{ torch: enabled } as CameraTrackConstraintSet],
     });
     return true;
   } catch {
@@ -58,6 +89,9 @@ export function ClipRecorderModal({
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [flashOn, setFlashOn] = useState(false);
   const [flashHint, setFlashHint] = useState<string | null>(null);
+  const [zoomBounds, setZoomBounds] = useState<CameraZoomBounds>(DEFAULT_DIGITAL_ZOOM_BOUNDS);
+  const [zoom, setZoom] = useState(1);
+  const [isPinching, setIsPinching] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -81,6 +115,11 @@ export function ClipRecorderModal({
   const startTimeRef = useRef<number>(0);
   const recordedUrlRef = useRef<string | null>(null);
   const flashOnRef = useRef(false);
+  const zoomRef = useRef(1);
+  const zoomBoundsRef = useRef<CameraZoomBounds>(DEFAULT_DIGITAL_ZOOM_BOUNDS);
+  const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+  const zoomApplyInFlightRef = useRef(false);
+  const zoomPendingValueRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -124,10 +163,93 @@ export function ClipRecorderModal({
     }
   };
 
+  const drainHardwareZoom = async () => {
+    if (zoomApplyInFlightRef.current) return;
+    zoomApplyInFlightRef.current = true;
+    try {
+      while (zoomPendingValueRef.current !== null && mountedRef.current) {
+        const nextVal = zoomPendingValueRef.current;
+        zoomPendingValueRef.current = null;
+        const track = streamRef.current?.getVideoTracks?.()[0];
+        const bounds = zoomBoundsRef.current;
+        if (!track || typeof track.applyConstraints !== 'function' || bounds.mode !== 'hardware') {
+          break;
+        }
+        const snapped = snapZoomToStep(nextVal, bounds.min, bounds.max, bounds.step);
+        try {
+          await track.applyConstraints({
+            advanced: [{ zoom: snapped } as CameraTrackConstraintSet],
+          });
+        } catch {
+          zoomBoundsRef.current = DEFAULT_DIGITAL_ZOOM_BOUNDS;
+          const clampedDigital = clampZoom(
+            zoomRef.current,
+            DEFAULT_DIGITAL_ZOOM_BOUNDS.min,
+            DEFAULT_DIGITAL_ZOOM_BOUNDS.max,
+          );
+          zoomRef.current = clampedDigital;
+          if (mountedRef.current) {
+            setZoomBounds(DEFAULT_DIGITAL_ZOOM_BOUNDS);
+            setZoom(clampedDigital);
+          }
+          break;
+        }
+      }
+    } finally {
+      zoomApplyInFlightRef.current = false;
+    }
+  };
+
+  const applyCameraZoom = (targetZoom: number) => {
+    const bounds = zoomBoundsRef.current;
+    const clamped = clampZoom(targetZoom, bounds.min, bounds.max);
+    zoomRef.current = clamped;
+    setZoom(clamped);
+
+    if (bounds.mode === 'hardware') {
+      zoomPendingValueRef.current = clamped;
+      void drainHardwareZoom();
+    }
+  };
+
+  const handleViewfinderTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!cameraReady || e.touches.length !== 2) return;
+    const dist = getTouchDistance(e.touches[0], e.touches[1]);
+    if (dist > 4) {
+      pinchRef.current = { startDist: dist, startZoom: zoomRef.current };
+      setIsPinching(true);
+    }
+  };
+
+  const handleViewfinderTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!pinchRef.current || e.touches.length !== 2) return;
+    e.stopPropagation();
+    const dist = getTouchDistance(e.touches[0], e.touches[1]);
+    const bounds = zoomBoundsRef.current;
+    const next = computePinchZoom(
+      pinchRef.current.startZoom,
+      pinchRef.current.startDist,
+      dist,
+      bounds.min,
+      bounds.max,
+    );
+    applyCameraZoom(next);
+  };
+
+  const handleViewfinderTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length < 2 && pinchRef.current) {
+      pinchRef.current = null;
+      setIsPinching(false);
+    }
+  };
+
   const openCamera = async (nextFacing: 'user' | 'environment') => {
     setError(null);
     setFlashHint(null);
     setCameraReady(false);
+    pinchRef.current = null;
+    setIsPinching(false);
+    zoomPendingValueRef.current = null;
     clearTimers();
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       recorderRef.current.stop();
@@ -154,6 +276,21 @@ export function ClipRecorderModal({
         for (const track of stream.getTracks()) track.stop();
         return;
       }
+      const track = stream.getVideoTracks?.()[0];
+      const caps =
+        track && typeof track.getCapabilities === 'function'
+          ? (track.getCapabilities() as CameraTrackCapabilities)
+          : null;
+      const settings =
+        track && typeof track.getSettings === 'function'
+          ? (track.getSettings() as CameraTrackSettings)
+          : null;
+      const nextBounds = resolveCameraZoomBounds(caps?.zoom, settings?.zoom);
+      zoomBoundsRef.current = nextBounds;
+      zoomRef.current = nextBounds.initial;
+      setZoomBounds(nextBounds);
+      setZoom(nextBounds.initial);
+
       streamRef.current = stream;
       setFacingMode(nextFacing);
       setCameraReady(true);
@@ -227,12 +364,12 @@ export function ClipRecorderModal({
       options.mimeType = pickedMime;
     }
 
-    // Bake horizontal mirroring into front-camera recordings so the saved MP4 matches the selfie preview 1:1
+    // Bake horizontal mirroring (front camera) and live digital zoom into recorded MP4s so the saved video matches the preview 1:1
     stopMirrorPipeline();
     let recordStream: MediaStream = streamRef.current;
     const videoEl = previewRef.current;
     if (
-      facingMode === 'user' &&
+      (facingMode === 'user' || zoomBoundsRef.current.mode === 'digital') &&
       videoEl &&
       videoEl.videoWidth > 0 &&
       videoEl.videoHeight > 0 &&
@@ -247,8 +384,14 @@ export function ClipRecorderModal({
           let active = true;
           let rafId = 0;
           const drawFrame = () => {
-            ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
-            ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+            const z = zoomBoundsRef.current.mode === 'digital' ? Math.max(1, zoomRef.current) : 1;
+            const rect = computeDigitalCropRect(videoEl.videoWidth, videoEl.videoHeight, z);
+            if (facingMode === 'user') {
+              ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+            } else {
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+            }
+            ctx.drawImage(videoEl, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, canvas.width, canvas.height);
           };
           drawFrame();
           const tick = () => {
@@ -416,6 +559,15 @@ export function ClipRecorderModal({
   const progressPct = Math.min(100, (elapsedMs / MAX_DURATION_MS) * 100);
   const durationSec = recordedDurationMs / 1000;
   const frontFlashActive = flashOn && facingMode === 'user';
+  const zoomPresets = buildZoomPresets(zoomBounds.min, zoomBounds.max);
+  const activePresetIdx = getActivePresetIndex(zoom, zoomPresets);
+  const previewStyle =
+    zoomBounds.mode === 'digital'
+      ? {
+          transform: facingMode === 'user' ? `scaleX(-1) scale(${zoom})` : `scale(${zoom})`,
+          transition: isPinching ? 'none' : 'transform 0.14s ease-out',
+        }
+      : undefined;
 
   return (
     <IosSheet
@@ -438,13 +590,21 @@ export function ClipRecorderModal({
       {!recordedUrl ? (
         <>
           <div className={`recorder-frame-wrap ${frontFlashActive ? 'screen-flash-active' : ''}`}>
-            <div className="video-frame">
+            <div
+              className="video-frame recorder-video-frame"
+              data-no-edge-swipe="true"
+              onTouchStart={handleViewfinderTouchStart}
+              onTouchMove={handleViewfinderTouchMove}
+              onTouchEnd={handleViewfinderTouchEnd}
+              onTouchCancel={handleViewfinderTouchEnd}
+            >
               <video
                 ref={previewRef}
                 playsInline
                 muted
                 autoPlay
-                className={facingMode === 'user' ? 'mirrored' : undefined}
+                className={zoomBounds.mode === 'hardware' && facingMode === 'user' ? 'mirrored' : undefined}
+                style={previewStyle}
               />
 
               {frontFlashActive && (
@@ -491,6 +651,26 @@ export function ClipRecorderModal({
                   <RefreshCw size={18} strokeWidth={2.1} aria-hidden="true" />
                 </button>
               </div>
+
+              {cameraReady && zoomPresets.length >= 2 && (
+                <div className="recorder-zoom-bar" role="group" aria-label="Camera zoom">
+                  {zoomPresets.map((preset, idx) => {
+                    const active = idx === activePresetIdx;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`recorder-zoom-pill ${active ? 'active' : ''}`}
+                        aria-label={`Zoom ${formatZoomLabel(preset)}`}
+                        aria-pressed={active}
+                        onClick={() => applyCameraZoom(preset)}
+                      >
+                        {active ? formatZoomLabel(zoom, true) : formatZoomLabel(preset, false)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

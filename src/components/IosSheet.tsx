@@ -104,11 +104,15 @@ export function IosSheet({
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!dismissible || closingRef.current || e.touches.length !== 1) return;
+    if (e.touches.length !== 1) {
+      if (edgeSwipeRef.current) edgeSwipeRef.current.cancelled = true;
+      return;
+    }
+    if (!dismissible || closingRef.current) return;
     const touch = e.touches[0];
     if (!touch || touch.clientX > EDGE_START_PX) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('canvas')) return;
+    if (target?.closest('canvas, [data-no-edge-swipe="true"]')) return;
 
     edgeSwipeRef.current = {
       startX: touch.clientX,
@@ -120,8 +124,12 @@ export function IosSheet({
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) {
+      if (edgeSwipeRef.current) edgeSwipeRef.current.cancelled = true;
+      return;
+    }
     const state = edgeSwipeRef.current;
-    if (!state || state.cancelled || e.touches.length !== 1) return;
+    if (!state || state.cancelled) return;
     const touch = e.touches[0];
     if (!touch) return;
     const dx = touch.clientX - state.startX;
