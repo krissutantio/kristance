@@ -105,7 +105,15 @@ export function TodayScreen({
   const [dailyQOpen, setDailyQOpen] = useState(false);
   const [dailyQAnswers, setDailyQAnswers] = useState<DailyQuestionAnswerRow[]>([]);
   const [doodleOpen, setDoodleOpen] = useState(false);
+  const [doodleInitialTab, setDoodleInitialTab] = useState<'draw' | 'board'>('draw');
   const [doodles, setDoodles] = useState<DoodleRow[]>([]);
+  const [seenDoodleId, setSeenDoodleId] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(`kristance_seen_doodle:${couple.id}`);
+    } catch {
+      return null;
+    }
+  });
   const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   const [myStatus, setMyStatus] = useState<string | null>(null);
@@ -738,10 +746,32 @@ export function TodayScreen({
     setRecordHour(currentHour);
   };
 
+  const markLatestDoodleSeen = useCallback(
+    (id: string | undefined) => {
+      if (!id) return;
+      setSeenDoodleId(id);
+      try {
+        window.localStorage.setItem(`kristance_seen_doodle:${couple.id}`, id);
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [couple.id],
+  );
+
+  // Mark the latest doodle seen whenever the Doodle Board is open
+  useEffect(() => {
+    if (!doodleOpen || !doodles[0]) return;
+    if (doodles[0].id !== seenDoodleId) {
+      markLatestDoodleSeen(doodles[0].id);
+    }
+  }, [doodleOpen, doodles, seenDoodleId, markLatestDoodleSeen]);
+
   const hasFreshPartnerDoodle = Boolean(
     doodles[0] &&
       partner &&
       doodles[0].author_id === partner.id &&
+      doodles[0].id !== seenDoodleId &&
       isDoodleFresh(doodles[0].created_at),
   );
 
@@ -795,6 +825,8 @@ export function TodayScreen({
           whileTap={{ scale: 0.985 }}
           className={`doodle-glance-pill ${hasFreshPartnerDoodle ? 'has-fresh' : ''}`}
           onClick={() => {
+            setDoodleInitialTab(hasFreshPartnerDoodle ? 'board' : 'draw');
+            if (doodles[0]) markLatestDoodleSeen(doodles[0].id);
             void refreshDoodles();
             setDoodleOpen(true);
           }}
@@ -1042,6 +1074,7 @@ export function TodayScreen({
           partnerProfile={partner}
           aesKey={aesKey}
           doodles={doodles}
+          initialTab={doodleInitialTab}
           onRefresh={() => void refreshDoodles()}
           onDoodleSaved={(saved) => {
             setDoodles((prev) => {

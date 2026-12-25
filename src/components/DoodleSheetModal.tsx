@@ -39,6 +39,7 @@ interface DoodleSheetModalProps {
   partnerProfile: Profile | null;
   aesKey: CryptoKey;
   doodles: DoodleRow[];
+  initialTab?: 'draw' | 'board';
   onRefresh: () => void;
   onDoodleSaved: (row: DoodleRow) => void;
   onDoodleUpdated: (row: DoodleRow) => void;
@@ -52,6 +53,7 @@ export function DoodleSheetModal({
   partnerProfile,
   aesKey,
   doodles,
+  initialTab,
   onRefresh,
   onDoodleSaved,
   onDoodleUpdated,
@@ -65,8 +67,8 @@ export function DoodleSheetModal({
       isDoodleFresh(doodles[0].created_at),
   );
 
-  const [tab, setTab] = useState<'draw' | 'board'>(() =>
-    newestPartnerFresh ? 'board' : 'draw',
+  const [tab, setTab] = useState<'draw' | 'board'>(
+    () => initialTab ?? (newestPartnerFresh ? 'board' : 'draw'),
   );
 
   // Drawing state
