@@ -12,6 +12,7 @@ import {
 } from '../lib/visitOotd';
 import { MemoryMapPanel } from './MemoryMapPanel';
 import { WatchQueuePanel } from './WatchQueuePanel';
+import { GlidingTabs } from './GlidingTabs';
 
 interface VisitScreenProps {
   profile: Profile;
@@ -284,35 +285,17 @@ export function VisitScreen({
 
   return (
     <>
-      <div className="segmented-3" role="tablist" aria-label="Visit views">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={visitTab === 'countdown'}
-          className={`seg-btn ${visitTab === 'countdown' ? 'active' : ''}`}
-          onClick={() => setVisitTab('countdown')}
-        >
-          Countdown
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={visitTab === 'map'}
-          className={`seg-btn ${visitTab === 'map' ? 'active' : ''}`}
-          onClick={() => setVisitTab('map')}
-        >
-          Map
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={visitTab === 'queue'}
-          className={`seg-btn ${visitTab === 'queue' ? 'active' : ''}`}
-          onClick={() => setVisitTab('queue')}
-        >
-          Queue
-        </button>
-      </div>
+      <GlidingTabs
+        layoutId="visit-tabs"
+        ariaLabel="Visit views"
+        value={visitTab}
+        onChange={setVisitTab}
+        options={[
+          { value: 'countdown', label: 'Countdown' },
+          { value: 'map', label: 'Map' },
+          { value: 'queue', label: 'Queue' },
+        ]}
+      />
 
       {visitTab === 'map' ? (
         <MemoryMapPanel

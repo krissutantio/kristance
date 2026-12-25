@@ -1,4 +1,6 @@
+import { motion } from 'motion/react';
 import { CalendarHeart, PawPrint, Shirt, User, Video } from 'lucide-react';
+import { playCozyTap } from '../lib/cozyAudio';
 
 export type AppTab = 'today' | 'ootd' | 'pets' | 'visit' | 'you';
 
@@ -26,10 +28,26 @@ export function BottomTabBar({ activeTab, onChange }: BottomTabBarProps) {
             type="button"
             className={`tab-item ${active ? 'active' : ''}`}
             aria-current={active ? 'page' : undefined}
-            onClick={() => onChange(id)}
+            onClick={() => {
+              if (!active) {
+                playCozyTap();
+                onChange(id);
+              }
+            }}
           >
             <span className="tab-icon-wrap" aria-hidden="true">
-              <Icon size={21} strokeWidth={active ? 2.25 : 1.85} />
+              {active && (
+                <motion.span
+                  layoutId="bottom-tab-pill"
+                  className="tab-active-pill"
+                  transition={{ type: 'spring', stiffness: 440, damping: 34, mass: 0.78 }}
+                />
+              )}
+              <Icon
+                size={21}
+                strokeWidth={active ? 2.25 : 1.85}
+                style={{ position: 'relative', zIndex: 1 }}
+              />
             </span>
             <span>{label}</span>
           </button>

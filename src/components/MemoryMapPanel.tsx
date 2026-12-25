@@ -46,7 +46,9 @@ import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type MemoryPinRow, type Profile } from '../lib/supabase';
 import { searchCities, type CityOption } from '../lib/weather';
 import { IosSheet } from './IosSheet';
+import { GlidingTabs } from './GlidingTabs';
 import { MemoryMapCanvas, type DecryptedPinItem } from './MemoryMapCanvas';
+import { MemoryMapGlobe } from './MemoryMapGlobe';
 import { ModalHeader } from './ModalHeader';
 import { Portal } from './Portal';
 
@@ -220,6 +222,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
   const [loading, setLoading] = useState(() => !readOfflineCache<MemoryPinRow[]>(cacheKey));
   const [filterKind, setFilterKind] = useState<'all' | MemoryPinKind>('all');
   const [sortMode, setSortMode] = useState<MemorySortMode>('timeline');
+  const [mapViewMode, setMapViewMode] = useState<'globe' | 'atlas'>('globe');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ lat: number; lon: number; key: number } | null>(
@@ -824,20 +827,44 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
           </button>
         </div>
 
-        <MemoryMapCanvas
-          pins={filteredItems}
-          selectedPinId={selectedPinId}
-          onSelectPin={(id) => {
-            setSelectedPinId(id);
-            const found = pinItems.find((p) => p.row.id === id);
-            if (found) {
-              setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
-            }
-          }}
-          myHome={myHome}
-          partnerHome={partnerHome}
-          focusTarget={focusTarget}
+        <GlidingTabs
+          layoutId="map-view-toggle"
+          ariaLabel="Map view mode"
+          value={mapViewMode}
+          onChange={setMapViewMode}
+          columns={2}
+          compact
+          options={[
+            { value: 'globe', label: '3D Globe' },
+            { value: 'atlas', label: '2D Map' },
+          ]}
         />
+
+        {mapViewMode === 'globe' ? (
+          <MemoryMapGlobe
+            pins={filteredItems}
+            selectedPinId={selectedPinId}
+            myHome={myHome}
+            partnerHome={partnerHome}
+            focusTarget={focusTarget}
+            onSwitchTo2d={() => setMapViewMode('atlas')}
+          />
+        ) : (
+          <MemoryMapCanvas
+            pins={filteredItems}
+            selectedPinId={selectedPinId}
+            onSelectPin={(id) => {
+              setSelectedPinId(id);
+              const found = pinItems.find((p) => p.row.id === id);
+              if (found) {
+                setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
+              }
+            }}
+            myHome={myHome}
+            partnerHome={partnerHome}
+            focusTarget={focusTarget}
+          />
+        )}
 
         <AnimatePresence initial={false}>
           {selectedItem && (() => {
@@ -976,24 +1003,17 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
       {/* Card 2: Organized Places Directory */}
       <section className="card" style={{ gap: 12 }}>
-        <div className="segmented-3" role="tablist" aria-label="Filter saved places">
-          {(['all', 'visited', 'dream'] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              role="tab"
-              aria-selected={filterKind === kind}
-              className={`seg-btn ${filterKind === kind ? 'active' : ''}`}
-              onClick={() => setFilterKind(kind)}
-            >
-              {kind === 'all'
-                ? `All (${rows.length})`
-                : kind === 'visited'
-                  ? `Visited (${visitedCount})`
-                  : `Dream (${dreamCount})`}
-            </button>
-          ))}
-        </div>
+        <GlidingTabs
+          layoutId="map-filter-tabs"
+          ariaLabel="Filter saved places"
+          value={filterKind}
+          onChange={setFilterKind}
+          options={[
+            { value: 'all', label: `All (${rows.length})` },
+            { value: 'visited', label: `Visited (${visitedCount})` },
+            { value: 'dream', label: `Dream (${dreamCount})` },
+          ]}
+        />
 
         <div className="map-sort-bar">
           <div className="map-sort-pills" role="group" aria-label="Sort saved places">

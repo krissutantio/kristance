@@ -36,6 +36,13 @@
 
 ## Changelog
 
+### 2026-12-24 — Wave A: Midnight Navy & Theme Picker, Fraunces/Caveat Typography, Gliding Motion & 3D Spinning Globe (`cobe`)
+- **Idea Bank Saved ([IDEA_BANK.md](file:///Users/krissutantio/Documents/ANTIGRAVITY/Kristance/docs/IDEA_BANK.md)):** Documented all brainstormed visual, emotional, and feature-enhancement waves for gradual rollout.
+- **Curated Theme Picker (`src/lib/theme.ts`, `src/styles/tokens.css`, `src/components/SettingsScreen.tsx`):** Added **4 full Light + Dark themes** selectable per iPhone under **You → Appearance & Sound**: **Midnight Navy** *(default — Tiff's #1 favorite: starlight navy, forest sage & champagne gold)*, **Forest Pine** *(her classic favorite)*, **Linen & Rose**, and **Blush & Velvet**. Added `--on-primary` contrast tokens so champagne-gold dark buttons stay crisp and legible.
+- **Self-Hosted Editorial & Handwritten Fonts (`@fontsource/fraunces`, `@fontsource/caveat`):** Bundled locally (works offline!) for warm serif titles, countdown numerals, Daily Question prompts, and `Caveat` handwritten Memory Map notes & doodle captions.
+- **Dynamic Motion & Optional Cozy Audio (`GlidingTabs.tsx`, `BottomTabBar.tsx`, `cozyAudio.ts`):** Added spring-gliding `layoutId` active pills across the bottom dock and every tab switcher, subtle breathing `--ambient-glow`, and a `< 1 KB` procedural Web Audio API sound engine (toggleable in **You → Appearance & Sound**) with soft taps, plushie pops, reveal chimes, and Watch Queue spin ticks.
+- **Interactive 3D Spinning Globe (`src/components/MemoryMapGlobe.tsx`):** Powered by `cobe` v2.2.1 (zero API keys, ~5 KB WebGL) inside **Visit → Map** with **`3D Globe | 2D Map`** toggle, live theme-synced colors, glowing 3D home-city arc, `Us` / `Visited` / `Dream` markers, momentum drag-to-spin, idle auto-rotation, and smooth auto-rotation to any pin tapped in the directory.
+
 ### 2026-12-24 — Watch Queue Spin Spotlight + V2 Step 7: Weekly Cozy Cup Competition
 - **Watch Queue Spin Spotlight Card (`src/components/WatchQueuePanel.tsx`):** Upgraded **Pick for us** so spinning reveals a full **Tonight's Pick** Spotlight Card right above the list (mirroring Memory Map's spotlight UX) with the note/description first, media badge, optional Open Link pill, **Start Watching/Listening** (or **Mark Done**), **Spin Again**, and **Edit** — without auto-expanding a duplicate list row below.
 - **Per-Partner Interaction Counter & Weekly Cozy Cup (`017_v2_weekly_competition.sql`, `weeklyStats.ts`, `weeklyStatsApi.ts`, `WeeklyCompetitionCard.tsx`):**

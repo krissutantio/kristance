@@ -45,6 +45,8 @@ import {
 } from '../lib/watchQueueApi';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { GlidingTabs } from './GlidingTabs';
+import { playCozyChime, playCozyTick } from '../lib/cozyAudio';
 
 interface WatchQueuePanelProps {
   couple: Couple;
@@ -375,6 +377,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
       });
       if (nextStatus === 'done') {
         fireCozyConfetti();
+        playCozyChime();
         if (pickedId === item.row.id) setPickedId(null);
       }
     } catch (err) {
@@ -447,6 +450,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
 
   const handlePickRandom = () => {
     if (spinPool.length < 2) return;
+    playCozyTick();
     const chosen = pickRandomQueueItem(
       spinPool,
       pickedId ?? undefined,
@@ -677,38 +681,20 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           </button>
         </div>
 
-        <div className="segmented-3" role="tablist" aria-label="Queue status filter">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'queue'}
-            className={`seg-btn ${tab === 'queue' ? 'active' : ''}`}
-            onClick={() => setTab('queue')}
-          >
-            Queue ({queueTotalCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'done'}
-            className={`seg-btn ${tab === 'done' ? 'active' : ''}`}
-            onClick={() => {
-              setTab('done');
-              setPickedId(null);
-            }}
-          >
-            Done ({doneCount})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'all'}
-            className={`seg-btn ${tab === 'all' ? 'active' : ''}`}
-            onClick={() => setTab('all')}
-          >
-            All ({rows.length})
-          </button>
-        </div>
+        <GlidingTabs
+          layoutId="queue-status-tabs"
+          ariaLabel="Queue status filter"
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            if (next === 'done') setPickedId(null);
+          }}
+          options={[
+            { value: 'queue', label: `Queue (${queueTotalCount})` },
+            { value: 'done', label: `Done (${doneCount})` },
+            { value: 'all', label: `All (${rows.length})` },
+          ]}
+        />
 
         <div className="queue-media-strip" role="group" aria-label="Media type filter">
           <button

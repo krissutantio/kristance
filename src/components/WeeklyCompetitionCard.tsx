@@ -14,6 +14,7 @@ import {
   sumWeeklyCounts,
 } from '../lib/weeklyStats';
 import { fetchCoupleWeeklyStats } from '../lib/weeklyStatsApi';
+import { GlidingTabs } from './GlidingTabs';
 
 interface WeeklyCompetitionCardProps {
   couple: Couple;
@@ -174,35 +175,17 @@ export function WeeklyCompetitionCard({
         )}
       </div>
 
-      <div className="segmented-3" role="tablist" aria-label="Competition period">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={range === 'this'}
-          className={`seg-btn ${range === 'this' ? 'active' : ''}`}
-          onClick={() => setRange('this')}
-        >
-          This Week
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={range === 'last'}
-          className={`seg-btn ${range === 'last' ? 'active' : ''}`}
-          onClick={() => setRange('last')}
-        >
-          Last Week
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={range === 'all'}
-          className={`seg-btn ${range === 'all' ? 'active' : ''}`}
-          onClick={() => setRange('all')}
-        >
-          All Time
-        </button>
-      </div>
+      <GlidingTabs
+        layoutId="cup-range-tabs"
+        ariaLabel="Competition period"
+        value={range}
+        onChange={setRange}
+        options={[
+          { value: 'this', label: 'This Week' },
+          { value: 'last', label: 'Last Week' },
+          { value: 'all', label: 'All Time' },
+        ]}
+      />
 
       {setupNeeded ? (
         <p className="helper-text" style={{ textAlign: 'center', padding: '8px 0' }}>

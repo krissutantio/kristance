@@ -1,20 +1,32 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
+  Check,
   ChevronRight,
   CloudSun,
   HardDrive,
   KeyRound,
+  Palette,
   ShieldAlert,
   Smartphone,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { clearMemoryMediaCache } from '../lib/clipsApi';
+import { isCozySoundEnabled, playCozyChime, setCozySoundEnabled } from '../lib/cozyAudio';
 import { encodeRecoveryCode } from '../lib/crypto';
 import { formatBytes } from '../lib/media';
 import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
 import { clearOfflineCache } from '../lib/offlineCache';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
+import {
+  APP_THEMES,
+  applyAppTheme,
+  getSavedTheme,
+  getThemeMeta,
+  type AppThemeId,
+} from '../lib/theme';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
@@ -34,7 +46,7 @@ interface SettingsScreenProps {
   onAccountDeleted: () => void;
 }
 
-type SettingsSheetId = null | 'weather' | 'prompts' | 'recovery' | 'cache' | 'account';
+type SettingsSheetId = null | 'appearance' | 'weather' | 'prompts' | 'recovery' | 'cache' | 'account';
 
 export function SettingsScreen({
   profile,
@@ -49,6 +61,8 @@ export function SettingsScreen({
   onAccountDeleted,
 }: SettingsScreenProps) {
   const [activeSheet, setActiveSheet] = useState<SettingsSheetId>(null);
+  const [selectedTheme, setSelectedTheme] = useState<AppThemeId>(() => getSavedTheme());
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isCozySoundEnabled());
   const [revealCode, setRevealCode] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -156,16 +170,20 @@ export function SettingsScreen({
 
   const userInitial = (profile.display_name || 'K').trim().charAt(0).toUpperCase();
 
+  const currentThemeMeta = getThemeMeta(selectedTheme);
+
   const sheetTitle =
-    activeSheet === 'weather'
-      ? 'Weather & City'
-      : activeSheet === 'prompts'
-        ? 'Prompts & Waking Hours'
-        : activeSheet === 'recovery'
-          ? 'Recovery Code'
-          : activeSheet === 'cache'
-            ? 'Local Media Cache'
-            : 'Privacy & Account';
+    activeSheet === 'appearance'
+      ? 'Appearance & Sound'
+      : activeSheet === 'weather'
+        ? 'Weather & City'
+        : activeSheet === 'prompts'
+          ? 'Prompts & Waking Hours'
+          : activeSheet === 'recovery'
+            ? 'Recovery Code'
+            : activeSheet === 'cache'
+              ? 'Local Media Cache'
+              : 'Privacy & Account';
 
   const content = (
     <>
@@ -188,38 +206,53 @@ export function SettingsScreen({
         </div>
       </section>
 
-      {couple?.status === 'paired' && onProfileUpdated && (
-        <div className="ios-group">
-          <div className="ios-group-label">Preferences</div>
-          <div className="ios-group-list">
-            <button
-              type="button"
-              className="ios-group-row"
-              onClick={() => setActiveSheet('weather')}
-            >
-              <span className="ios-group-icon amber" aria-hidden="true">
-                <CloudSun size={18} strokeWidth={2} />
-              </span>
-              <span className="ios-group-main">Weather &amp; City</span>
-              <span className="ios-group-val">{weatherValue}</span>
-              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
-            </button>
+      <div className="ios-group">
+        <div className="ios-group-label">Preferences</div>
+        <div className="ios-group-list">
+          <button
+            type="button"
+            className="ios-group-row"
+            onClick={() => setActiveSheet('appearance')}
+          >
+            <span className="ios-group-icon" aria-hidden="true">
+              <Palette size={18} strokeWidth={2} />
+            </span>
+            <span className="ios-group-main">Appearance &amp; Sound</span>
+            <span className="ios-group-val">{currentThemeMeta.name}</span>
+            <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+          </button>
 
-            <button
-              type="button"
-              className="ios-group-row"
-              onClick={() => setActiveSheet('prompts')}
-            >
-              <span className="ios-group-icon" aria-hidden="true">
-                <Bell size={18} strokeWidth={2} />
-              </span>
-              <span className="ios-group-main">Prompts &amp; Waking Hours</span>
-              <span className="ios-group-val">{promptValue}</span>
-              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
-            </button>
-          </div>
+          {couple?.status === 'paired' && onProfileUpdated && (
+            <>
+              <button
+                type="button"
+                className="ios-group-row"
+                onClick={() => setActiveSheet('weather')}
+              >
+                <span className="ios-group-icon amber" aria-hidden="true">
+                  <CloudSun size={18} strokeWidth={2} />
+                </span>
+                <span className="ios-group-main">Weather &amp; City</span>
+                <span className="ios-group-val">{weatherValue}</span>
+                <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className="ios-group-row"
+                onClick={() => setActiveSheet('prompts')}
+              >
+                <span className="ios-group-icon" aria-hidden="true">
+                  <Bell size={18} strokeWidth={2} />
+                </span>
+                <span className="ios-group-main">Prompts &amp; Waking Hours</span>
+                <span className="ios-group-val">{promptValue}</span>
+                <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="ios-group">
         <div className="ios-group-label">Privacy &amp; Storage</div>
@@ -311,6 +344,91 @@ export function SettingsScreen({
             />
           }
         >
+          {activeSheet === 'appearance' && (
+            <>
+              <section className="card">
+                <div>
+                  <h2 className="card-title">Color Theme</h2>
+                  <p className="card-desc">
+                    Updates this iPhone&apos;s palette, dark mode, 2D map, and 3D globe instantly.
+                  </p>
+                </div>
+                <div className="theme-picker-grid">
+                  {APP_THEMES.map((theme) => {
+                    const active = selectedTheme === theme.id;
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        className={`theme-card ${active ? 'active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSelectedTheme(theme.id);
+                          applyAppTheme(theme.id);
+                          playCozyChime();
+                        }}
+                      >
+                        <div className="theme-card-top">
+                          <span className="theme-dots" aria-hidden="true">
+                            {theme.swatches.map((hex) => (
+                              <span
+                                key={hex}
+                                className="theme-dot"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                          {active && (
+                            <span className="theme-check" aria-hidden="true">
+                              <Check size={13} strokeWidth={2.8} />
+                            </span>
+                          )}
+                        </div>
+                        <span className="theme-card-name">{theme.name}</span>
+                        <span className="theme-card-sub">{theme.tagline}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="toggle-row" style={{ padding: 0, border: 'none' }}>
+                  <div className="inline-icon" style={{ gap: 10 }}>
+                    <span className="ios-group-icon sage" aria-hidden="true">
+                      {soundEnabled ? (
+                        <Volume2 size={18} strokeWidth={2} />
+                      ) : (
+                        <VolumeX size={18} strokeWidth={2} />
+                      )}
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 700 }}>Cozy Sound Effects</div>
+                      <div className="helper-text">
+                        Soft taps, plushie pops &amp; reveal chimes
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={soundEnabled}
+                    aria-label="Toggle cozy sound effects"
+                    className={`ios-switch ${soundEnabled ? 'on' : ''}`}
+                    onClick={() => {
+                      const next = !soundEnabled;
+                      setSoundEnabled(next);
+                      setCozySoundEnabled(next);
+                      if (next) playCozyChime();
+                    }}
+                  >
+                    <span className="ios-switch-thumb" />
+                  </button>
+                </div>
+              </section>
+            </>
+          )}
+
           {activeSheet === 'weather' && onProfileUpdated && (
             <WeatherCityCard profile={profile} onUpdated={onProfileUpdated} />
           )}

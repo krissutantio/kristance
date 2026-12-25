@@ -13,6 +13,7 @@ import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
 import { Portal } from './Portal';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
+import { GlidingTabs } from './GlidingTabs';
 
 interface OotdScreenProps {
   profile: Profile;
@@ -361,37 +362,30 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         }}
       />
 
-      <div className="segmented-3" role="tablist" aria-label="OOTD view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'today'}
-          className={`seg-btn ${mode === 'today' ? 'active' : ''}`}
-          onClick={() => setMode('today')}
-        >
-          Today
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'calendar'}
-          className={`seg-btn ${mode === 'calendar' ? 'active' : ''}`}
-          onClick={() => setMode('calendar')}
-        >
-          Calendar
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'favorites'}
-          className={`seg-btn inline-icon ${mode === 'favorites' ? 'active' : ''}`}
-          style={{ justifyContent: 'center', gap: 4 }}
-          onClick={() => setMode('favorites')}
-        >
-          <Star size={13} fill={mode === 'favorites' ? 'currentColor' : 'none'} strokeWidth={2.2} aria-hidden="true" />
-          <span>({favorites.length})</span>
-        </button>
-      </div>
+      <GlidingTabs
+        layoutId="ootd-tabs"
+        ariaLabel="OOTD view"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'today', label: 'Today' },
+          { value: 'calendar', label: 'Calendar' },
+          {
+            value: 'favorites',
+            label: (
+              <span className="inline-icon" style={{ justifyContent: 'center', gap: 4 }}>
+                <Star
+                  size={13}
+                  fill={mode === 'favorites' ? 'currentColor' : 'none'}
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <span>({favorites.length})</span>
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {error && <div className="notice notice-danger">{error}</div>}
       {rewardToast && (

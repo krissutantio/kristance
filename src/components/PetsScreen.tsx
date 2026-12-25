@@ -65,8 +65,10 @@ import { getLocalDateString } from '../lib/timeline';
 import { PlushieArt } from './PlushieArt';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
+import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
 import { WeeklyCompetitionCard } from './WeeklyCompetitionCard';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
+import { GlidingTabs } from './GlidingTabs';
 
 interface PetsScreenProps {
   couple: Couple;
@@ -293,11 +295,15 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       setFeedBurstKey((k) => k + 1);
       void trackWeeklyStat(couple.id, { feeds: fedCount, cuddles: petDelta });
       if (message) {
+        playCozyChime();
         showToast(`${message} (+${formatHeartCount(heartsEarned)} ❤️)`);
         fireCozyConfetti();
       } else if (!targetKidId && fedCount >= 10) {
+        playCozyChime();
         showToast(`All 10 kids are well fed! (+${formatHeartCount(heartsEarned)} ❤️)`);
         fireCozyConfetti();
+      } else {
+        playCozyPop();
       }
     } catch (err) {
       pendingPetsRef.current += petDelta;
@@ -361,6 +367,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         };
       }
       // Out of snacks → still give a sweet cuddle reward
+      playCozyPop();
       pendingPetsRef.current += 1;
       pendingHeartsRef.current += careStats.heartsPerTap;
       setLocalPetBump((n) => n + 1);
@@ -410,6 +417,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       setLocalHeartsBump(0);
       writeOfflineCache(cacheKey, updated);
       fireCozyConfetti();
+      playCozyChime();
       showToast(`${upgrade.label} upgraded to Lv ${newLevel}!`);
       if (petDelta > 0) void trackWeeklyStat(couple.id, { cuddles: petDelta });
     } catch (err) {
@@ -821,44 +829,19 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         </div>
       </section>
 
-      <div className="segmented-4" role="tablist" aria-label="Plushie room panels">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelTab === 'upgrades'}
-          className={`seg-btn ${panelTab === 'upgrades' ? 'active' : ''}`}
-          onClick={() => setPanelTab('upgrades')}
-        >
-          Upgrades
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelTab === 'wardrobe'}
-          className={`seg-btn ${panelTab === 'wardrobe' ? 'active' : ''}`}
-          onClick={() => setPanelTab('wardrobe')}
-        >
-          Wardrobe
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelTab === 'decor'}
-          className={`seg-btn ${panelTab === 'decor' ? 'active' : ''}`}
-          onClick={() => setPanelTab('decor')}
-        >
-          Decor
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelTab === 'streak'}
-          className={`seg-btn ${panelTab === 'streak' ? 'active' : ''}`}
-          onClick={() => setPanelTab('streak')}
-        >
-          Stats
-        </button>
-      </div>
+      <GlidingTabs
+        layoutId="pets-panel-tabs"
+        ariaLabel="Plushie room panels"
+        value={panelTab}
+        onChange={setPanelTab}
+        columns={4}
+        options={[
+          { value: 'upgrades', label: 'Upgrades' },
+          { value: 'wardrobe', label: 'Wardrobe' },
+          { value: 'decor', label: 'Decor' },
+          { value: 'streak', label: 'Stats' },
+        ]}
+      />
 
       {panelTab === 'upgrades' && (
         <section className="card">

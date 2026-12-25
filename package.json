@@ -14,8 +14,11 @@
     "test": "node scripts/test-crypto.mjs && node scripts/test-timeline.mjs && node scripts/test-schedule.mjs && node scripts/test-visit-ootd.mjs && node scripts/test-pet.mjs && node scripts/test-pulse.mjs && node scripts/test-daily-question.mjs && node scripts/test-doodle.mjs && node scripts/test-memory-map.mjs && node scripts/test-watch-queue.mjs && node scripts/test-weekly-stats.mjs"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.2",
     "@supabase/supabase-js": "^2.47.10",
     "canvas-confetti": "^1.9.4",
+    "cobe": "^2.2.1",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",

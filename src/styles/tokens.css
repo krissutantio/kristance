@@ -1,7 +1,415 @@
+/*
+ * Kristance Multi-Theme Design Tokens
+ * Default: Midnight Navy (Tiff's #1 favorite) + Forest Pine + Linen & Rose + Blush & Velvet
+ * Every theme carries full Light and Dark Mode palettes with WCAG-safe --on-primary contrast.
+ */
+
 :root {
   color-scheme: light dark;
 
-  /* Core warm linen palette */
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-hand: "Caveat", "Snell Roundhand", "Bradley Hand", cursive;
+
+  /* Shared radii */
+  --radius-card: 20px;
+  --radius-media: 14px;
+  --radius-pill: 999px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theme 1 (Default): Midnight Navy — Coastal Navy, Forest Sage & Champagne   */
+/* -------------------------------------------------------------------------- */
+
+:root,
+:root[data-theme="navy"] {
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --surface-soft: #e8eef6;
+  --surface-elevated: #ffffff;
+  --segment-track: rgba(20, 39, 68, 0.075);
+  --border: rgba(20, 39, 68, 0.1);
+  --hairline: rgba(20, 39, 68, 0.08);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(27, 54, 93, 0.14) 0%, rgba(46, 92, 69, 0.06) 46%, rgba(243, 246, 251, 0) 78%);
+
+  --primary: #1b365d;
+  --primary-pressed: #132744;
+  --on-primary: #ffffff;
+  --primary-soft: #e2eaf4;
+  --primary-border: #bfd0e6;
+
+  --sage: #2e5c45;
+  --sage-text: #214533;
+  --sage-soft: #e2eee7;
+  --sage-border: #bfd8c9;
+
+  --amber: #b88435;
+  --amber-text: #734e15;
+  --amber-soft: #fbf2e0;
+  --amber-border: #ead2a0;
+
+  --sky-soft: #e2eef8;
+  --sky-text: #1c4e78;
+
+  --danger: #b4464e;
+  --danger-soft: #fae7e9;
+  --danger-border: #ecc6ca;
+
+  --text: #162235;
+  --text-muted: #586980;
+
+  --mine-bg: #eef3fa;
+  --mine-border: #c5d5ea;
+  --partner-bg: #eef5f1;
+  --partner-border: #c4dbc9;
+  --empty-bg: rgba(232, 238, 246, 0.62);
+  --empty-text: #7c8ca3;
+
+  --topbar-bg: rgba(243, 246, 251, 0.84);
+  --tabbar-bg: rgba(255, 255, 255, 0.88);
+  --toast-bg: #1b365d;
+  --toast-text: #f7f9fc;
+  --media-bg: #0f192b;
+  --backdrop-scrim: rgba(11, 19, 36, 0.58);
+  --grabber: rgba(22, 34, 53, 0.24);
+
+  --shop-bg: #fbf4e4;
+  --shop-border: #dfc088;
+  --shop-text: #6a4712;
+
+  --room-wall-top: #f1f5fb;
+  --room-wall-bot: #e3ebf5;
+  --room-floor-top: #d6cbbd;
+  --room-floor-bot: #c8bba9;
+  --room-border: #d0dce9;
+
+  --room-nap-top: #e2e8f2;
+  --room-nap-bot: #d4dceb;
+  --room-nap-floor-top: #c5c9d2;
+  --room-nap-floor-bot: #b7bcc8;
+  --room-nap-border: #c4cde0;
+  --zzz-color: #5c7192;
+
+  --recovery-bg: #fbf5e7;
+  --recovery-border: #e5cea0;
+
+  --map-ocean-top: #d6e4f2;
+  --map-ocean-bot: #e8f0f8;
+  --map-land: #e6dfd4;
+  --map-land-stroke: #b9c5d4;
+  --map-grid: rgba(27, 54, 93, 0.13);
+  --map-home: #1f5c99;
+  --map-home-halo: rgba(31, 92, 153, 0.24);
+  --map-home-stroke: #ffffff;
+  --map-visited: #d1645c;
+  --map-visited-halo: rgba(209, 100, 92, 0.28);
+  --map-dream: #c48e32;
+  --map-dream-halo: rgba(196, 142, 50, 0.3);
+  --map-ctrl-bg: rgba(255, 255, 255, 0.9);
+  --map-ctrl-border: rgba(22, 34, 53, 0.12);
+  --map-ctrl-text: #162235;
+
+  --switch-track: #cbd6e4;
+  --switch-thumb: #ffffff;
+
+  --shadow-card: 0 1px 2px rgba(17, 32, 58, 0.05), 0 8px 22px rgba(17, 32, 58, 0.045);
+  --shadow-seg: 0 1px 3px rgba(17, 32, 58, 0.11), 0 0 0 0.5px rgba(17, 32, 58, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  :root[data-theme="navy"] {
+    --bg: #0b1324;
+    --surface: #131f38;
+    --surface-soft: #1a2946;
+    --surface-elevated: #223456;
+    --segment-track: rgba(223, 192, 136, 0.09);
+    --border: rgba(190, 210, 240, 0.12);
+    --hairline: rgba(190, 210, 240, 0.09);
+    --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(74, 118, 186, 0.34) 0%, rgba(46, 92, 69, 0.14) 48%, rgba(11, 19, 36, 0) 78%);
+
+    --primary: #dfc088;
+    --primary-pressed: #ecd3a4;
+    --on-primary: #10192b;
+    --primary-soft: rgba(223, 192, 136, 0.16);
+    --primary-border: rgba(223, 192, 136, 0.34);
+
+    --sage: #76c094;
+    --sage-text: #b7e4c9;
+    --sage-soft: rgba(46, 92, 69, 0.38);
+    --sage-border: rgba(118, 192, 148, 0.32);
+
+    --amber: #e6b865;
+    --amber-text: #f6daa2;
+    --amber-soft: rgba(184, 132, 53, 0.22);
+    --amber-border: rgba(230, 184, 101, 0.34);
+
+    --sky-soft: rgba(58, 118, 178, 0.26);
+    --sky-text: #9bcaff;
+
+    --danger: #eb8489;
+    --danger-soft: rgba(180, 70, 78, 0.24);
+    --danger-border: rgba(235, 132, 137, 0.35);
+
+    --text: #eef3fb;
+    --text-muted: #9eb0c9;
+
+    --mine-bg: #182745;
+    --mine-border: #2c436f;
+    --partner-bg: #142a27;
+    --partner-border: #264d42;
+    --empty-bg: rgba(26, 41, 70, 0.56);
+    --empty-text: #7c90ad;
+
+    --topbar-bg: rgba(11, 19, 36, 0.8);
+    --tabbar-bg: rgba(15, 25, 45, 0.88);
+    --toast-bg: #234937;
+    --toast-text: #f2fbf6;
+    --media-bg: #070d1a;
+    --backdrop-scrim: rgba(4, 8, 16, 0.72);
+    --grabber: rgba(238, 243, 251, 0.28);
+
+    --shop-bg: rgba(184, 132, 53, 0.2);
+    --shop-border: rgba(223, 192, 136, 0.38);
+    --shop-text: #f6daa2;
+
+    --room-wall-top: #1c2c4a;
+    --room-wall-bot: #15223b;
+    --room-floor-top: #2b272a;
+    --room-floor-bot: #221e22;
+    --room-border: #2e4268;
+
+    --room-nap-top: #121a2d;
+    --room-nap-bot: #0e1424;
+    --room-nap-floor-top: #1e1e26;
+    --room-nap-floor-bot: #17171f;
+    --room-nap-border: #25324f;
+    --zzz-color: #9bb1d6;
+
+    --recovery-bg: rgba(184, 132, 53, 0.16);
+    --recovery-border: rgba(223, 192, 136, 0.34);
+
+    --map-ocean-top: #0f1d36;
+    --map-ocean-bot: #16294a;
+    --map-land: #2d3e59;
+    --map-land-stroke: #496085;
+    --map-grid: rgba(190, 210, 240, 0.08);
+    --map-home: #76b6fc;
+    --map-home-halo: rgba(118, 182, 252, 0.28);
+    --map-home-stroke: #0f1d36;
+    --map-visited: #ea8880;
+    --map-visited-halo: rgba(234, 136, 128, 0.32);
+    --map-dream: #e6c278;
+    --map-dream-halo: rgba(230, 194, 120, 0.32);
+    --map-ctrl-bg: rgba(19, 31, 56, 0.86);
+    --map-ctrl-border: rgba(190, 210, 240, 0.16);
+    --map-ctrl-text: #eef3fb;
+
+    --switch-track: #2b3f63;
+    --switch-thumb: #eef3fb;
+
+    --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(223, 192, 136, 0.18);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theme 2: Forest Pine — Botanical Evergreen, Navy Accents & Honey Gold      */
+/* -------------------------------------------------------------------------- */
+
+:root[data-theme="forest"] {
+  --bg: #f2f7f4;
+  --surface: #ffffff;
+  --surface-soft: #e5efe9;
+  --surface-elevated: #ffffff;
+  --segment-track: rgba(24, 54, 39, 0.075);
+  --border: rgba(24, 54, 39, 0.1);
+  --hairline: rgba(24, 54, 39, 0.08);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(31, 78, 55, 0.14) 0%, rgba(31, 59, 99, 0.05) 48%, rgba(242, 247, 244, 0) 78%);
+
+  --primary: #1f4e37;
+  --primary-pressed: #163a28;
+  --on-primary: #ffffff;
+  --primary-soft: #dfede5;
+  --primary-border: #bdd6c7;
+
+  --sage: #1f3b63;
+  --sage-text: #1b3457;
+  --sage-soft: #e2ebf5;
+  --sage-border: #c1d1e6;
+
+  --amber: #b98229;
+  --amber-text: #724d10;
+  --amber-soft: #fbf2df;
+  --amber-border: #e9d2a2;
+
+  --sky-soft: #e2eef7;
+  --sky-text: #1e4b73;
+
+  --danger: #b4464b;
+  --danger-soft: #fae7e8;
+  --danger-border: #ecc6c8;
+
+  --text: #15241c;
+  --text-muted: #52695c;
+
+  --mine-bg: #ebf4ee;
+  --mine-border: #c0dacb;
+  --partner-bg: #ecf1f8;
+  --partner-border: #c3d2e6;
+  --empty-bg: rgba(229, 239, 233, 0.62);
+  --empty-text: #768d80;
+
+  --topbar-bg: rgba(242, 247, 244, 0.85);
+  --tabbar-bg: rgba(255, 255, 255, 0.88);
+  --toast-bg: #1f4e37;
+  --toast-text: #f3faf6;
+  --media-bg: #0f1c15;
+  --backdrop-scrim: rgba(13, 24, 19, 0.58);
+  --grabber: rgba(21, 36, 28, 0.24);
+
+  --shop-bg: #fbf4e4;
+  --shop-border: #dfc088;
+  --shop-text: #6a4712;
+
+  --room-wall-top: #f0f6f2;
+  --room-wall-bot: #e2ece6;
+  --room-floor-top: #d6cab8;
+  --room-floor-bot: #c7b9a4;
+  --room-border: #cce0d4;
+
+  --room-nap-top: #dfe8e6;
+  --room-nap-bot: #d1dddb;
+  --room-nap-floor-top: #c2c8c5;
+  --room-nap-floor-bot: #b4bbb8;
+  --room-nap-border: #c0d0cd;
+  --zzz-color: #5b786d;
+
+  --recovery-bg: #fbf5e7;
+  --recovery-border: #e5cea0;
+
+  --map-ocean-top: #d5e6e6;
+  --map-ocean-bot: #e7f1ef;
+  --map-land: #e3dfd2;
+  --map-land-stroke: #b5c6bb;
+  --map-grid: rgba(31, 78, 55, 0.13);
+  --map-home: #24578a;
+  --map-home-halo: rgba(36, 87, 138, 0.24);
+  --map-home-stroke: #ffffff;
+  --map-visited: #cc6056;
+  --map-visited-halo: rgba(204, 96, 86, 0.28);
+  --map-dream: #c48e32;
+  --map-dream-halo: rgba(196, 142, 50, 0.3);
+  --map-ctrl-bg: rgba(255, 255, 255, 0.9);
+  --map-ctrl-border: rgba(21, 36, 28, 0.12);
+  --map-ctrl-text: #15241c;
+
+  --switch-track: #c4d7cb;
+  --switch-thumb: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="forest"] {
+    --bg: #0d1813;
+    --surface: #15251e;
+    --surface-soft: #1d3229;
+    --surface-elevated: #253f34;
+    --segment-track: rgba(122, 196, 152, 0.1);
+    --border: rgba(182, 224, 198, 0.12);
+    --hairline: rgba(182, 224, 198, 0.085);
+    --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(56, 130, 92, 0.3) 0%, rgba(44, 78, 128, 0.14) 48%, rgba(13, 24, 19, 0) 78%);
+
+    --primary: #7ac498;
+    --primary-pressed: #96d4af;
+    --on-primary: #0c1a13;
+    --primary-soft: rgba(122, 196, 152, 0.17);
+    --primary-border: rgba(122, 196, 152, 0.34);
+
+    --sage: #8bb8ee;
+    --sage-text: #c2dcfa;
+    --sage-soft: rgba(45, 84, 135, 0.36);
+    --sage-border: rgba(139, 184, 238, 0.3);
+
+    --amber: #e6b865;
+    --amber-text: #f5d89e;
+    --amber-soft: rgba(184, 132, 53, 0.22);
+    --amber-border: rgba(230, 184, 101, 0.34);
+
+    --sky-soft: rgba(58, 118, 178, 0.25);
+    --sky-text: #a2ccff;
+
+    --danger: #ea8587;
+    --danger-soft: rgba(180, 70, 78, 0.24);
+    --danger-border: rgba(234, 133, 135, 0.35);
+
+    --text: #edf5f0;
+    --text-muted: #9ab5a6;
+
+    --mine-bg: #172d23;
+    --mine-border: #2a4f3d;
+    --partner-bg: #172538;
+    --partner-border: #2a4160;
+    --empty-bg: rgba(29, 50, 41, 0.56);
+    --empty-text: #789485;
+
+    --topbar-bg: rgba(13, 24, 19, 0.8);
+    --tabbar-bg: rgba(17, 30, 24, 0.88);
+    --toast-bg: #265940;
+    --toast-text: #f2fbf6;
+    --media-bg: #08100c;
+    --backdrop-scrim: rgba(4, 10, 7, 0.72);
+    --grabber: rgba(237, 245, 240, 0.28);
+
+    --shop-bg: rgba(184, 132, 53, 0.2);
+    --shop-border: rgba(230, 184, 101, 0.36);
+    --shop-text: #f5d89e;
+
+    --room-wall-top: #1d3229;
+    --room-wall-bot: #162720;
+    --room-floor-top: #2c2824;
+    --room-floor-bot: #221f1c;
+    --room-border: #2c4a3c;
+
+    --room-nap-top: #13201b;
+    --room-nap-bot: #0e1815;
+    --room-nap-floor-top: #1e2220;
+    --room-nap-floor-bot: #161a18;
+    --room-nap-border: #233830;
+    --zzz-color: #8eb2a0;
+
+    --recovery-bg: rgba(184, 132, 53, 0.16);
+    --recovery-border: rgba(230, 184, 101, 0.34);
+
+    --map-ocean-top: #102424;
+    --map-ocean-bot: #173030;
+    --map-land: #2c4438;
+    --map-land-stroke: #496b59;
+    --map-grid: rgba(182, 224, 198, 0.08);
+    --map-home: #74b4f8;
+    --map-home-halo: rgba(116, 180, 248, 0.28);
+    --map-home-stroke: #102424;
+    --map-visited: #e8887f;
+    --map-visited-halo: rgba(232, 136, 127, 0.3);
+    --map-dream: #e6bf70;
+    --map-dream-halo: rgba(230, 191, 112, 0.3);
+    --map-ctrl-bg: rgba(21, 37, 30, 0.86);
+    --map-ctrl-border: rgba(182, 224, 198, 0.16);
+    --map-ctrl-text: #edf5f0;
+
+    --switch-track: #2b473a;
+    --switch-thumb: #edf5f0;
+
+    --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(122, 196, 152, 0.18);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theme 3: Linen & Rose — Classic Warm Scrapbook & Cozy Espresso             */
+/* -------------------------------------------------------------------------- */
+
+:root[data-theme="linen"] {
   --bg: #fbf6f0;
   --surface: #ffffff;
   --surface-soft: #f4ece3;
@@ -9,10 +417,11 @@
   --segment-track: rgba(45, 36, 32, 0.065);
   --border: rgba(45, 36, 32, 0.09);
   --hairline: rgba(45, 36, 32, 0.075);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(214, 110, 99, 0.14) 0%, rgba(201, 142, 50, 0.06) 48%, rgba(251, 246, 240, 0) 78%);
 
-  /* Brand & semantic accents */
   --primary: #d66e63;
   --primary-pressed: #be5b51;
+  --on-primary: #ffffff;
   --primary-soft: #f7e3da;
   --primary-border: #eccfc3;
 
@@ -33,11 +442,9 @@
   --danger-soft: #f9e6e5;
   --danger-border: #edc6c4;
 
-  /* Typography */
   --text: #2d2420;
   --text-muted: #756760;
 
-  /* Two-tone couple & chrome surfaces */
   --mine-bg: #fff4f0;
   --mine-border: #ecd0c5;
   --partner-bg: #f4f8f5;
@@ -53,7 +460,6 @@
   --backdrop-scrim: rgba(29, 22, 19, 0.54);
   --grabber: rgba(45, 36, 32, 0.22);
 
-  /* Shop & plushie stage */
   --shop-bg: #fff9ee;
   --shop-border: #e6c684;
   --shop-text: #6f4708;
@@ -71,11 +477,9 @@
   --room-nap-border: #d6d9e0;
   --zzz-color: #7c8599;
 
-  /* Recovery card highlight */
   --recovery-bg: #fffaf0;
   --recovery-border: #ecd9b2;
 
-  /* Private Memory Map */
   --map-ocean-top: #dfecee;
   --map-ocean-bot: #eef4f2;
   --map-land: #e7ddcf;
@@ -92,21 +496,12 @@
   --map-ctrl-border: rgba(45, 36, 32, 0.12);
   --map-ctrl-text: #2d2420;
 
-  /* Toggle switch */
   --switch-track: #dfd4cb;
   --switch-thumb: #ffffff;
-
-  /* Radii, shadows & type */
-  --radius-card: 20px;
-  --radius-media: 14px;
-  --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(45, 36, 32, 0.04), 0 6px 18px rgba(45, 36, 32, 0.035);
-  --shadow-seg: 0 1px 3px rgba(45, 36, 32, 0.1), 0 0 0 0.5px rgba(45, 36, 32, 0.06);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root[data-theme="linen"] {
     --bg: #14100e;
     --surface: #201916;
     --surface-soft: #2a211d;
@@ -114,9 +509,11 @@
     --segment-track: rgba(255, 244, 236, 0.075);
     --border: rgba(255, 240, 230, 0.095);
     --hairline: rgba(255, 240, 230, 0.075);
+    --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(214, 110, 99, 0.24) 0%, rgba(180, 120, 50, 0.09) 48%, rgba(20, 16, 14, 0) 78%);
 
     --primary: #ea867b;
-    --primary-pressed: #d67065;
+    --primary-pressed: #f09e95;
+    --on-primary: #211210;
     --primary-soft: #3a2622;
     --primary-border: #5a3832;
 
@@ -175,7 +572,6 @@
     --recovery-bg: #332919;
     --recovery-border: #594626;
 
-    /* Private Memory Map */
     --map-ocean-top: #1f2a33;
     --map-ocean-bot: #27333b;
     --map-land: #453c36;
@@ -197,5 +593,196 @@
 
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 22px rgba(0, 0, 0, 0.18);
     --shadow-seg: 0 1px 3px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 240, 230, 0.09);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theme 4: Blush & Velvet — Dusty Rose Silk & Deep Plum Velvet              */
+/* -------------------------------------------------------------------------- */
+
+:root[data-theme="blush"] {
+  --bg: #fcf5f6;
+  --surface: #ffffff;
+  --surface-soft: #f5eaed;
+  --surface-elevated: #ffffff;
+  --segment-track: rgba(94, 42, 58, 0.07);
+  --border: rgba(94, 42, 58, 0.1);
+  --hairline: rgba(94, 42, 58, 0.08);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(184, 86, 107, 0.15) 0%, rgba(212, 160, 98, 0.06) 48%, rgba(252, 245, 246, 0) 78%);
+
+  --primary: #b8566b;
+  --primary-pressed: #9b4356;
+  --on-primary: #ffffff;
+  --primary-soft: #f6e1e6;
+  --primary-border: #e8c3cc;
+
+  --sage: #4c7868;
+  --sage-text: #2e5346;
+  --sage-soft: #e4efeb;
+  --sage-border: #c3d9d1;
+
+  --amber: #c48e44;
+  --amber-text: #754f16;
+  --amber-soft: #fbf2e2;
+  --amber-border: #ebd4ad;
+
+  --sky-soft: #e5eff7;
+  --sky-text: #2c5f87;
+
+  --danger: #b54552;
+  --danger-soft: #fae6e8;
+  --danger-border: #ecc3c8;
+
+  --text: #2f1f24;
+  --text-muted: #765c64;
+
+  --mine-bg: #fcf0f2;
+  --mine-border: #eccad2;
+  --partner-bg: #eff5f3;
+  --partner-border: #c9ddd6;
+  --empty-bg: rgba(245, 234, 237, 0.58);
+  --empty-text: #9d828a;
+
+  --topbar-bg: rgba(252, 245, 246, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.9);
+  --toast-bg: #7a3b4c;
+  --toast-text: #fff7f9;
+  --media-bg: #1e1217;
+  --backdrop-scrim: rgba(26, 16, 21, 0.56);
+  --grabber: rgba(47, 31, 36, 0.22);
+
+  --shop-bg: #fcf5e7;
+  --shop-border: #e5c991;
+  --shop-text: #6e4a12;
+
+  --room-wall-top: #fdf2f4;
+  --room-wall-bot: #f4e2e6;
+  --room-floor-top: #e8d3cb;
+  --room-floor-bot: #dbc1b7;
+  --room-border: #ead2d8;
+
+  --room-nap-top: #eceaf2;
+  --room-nap-bot: #e0dce8;
+  --room-nap-floor-top: #d4cbd0;
+  --room-nap-floor-bot: #c7bcc2;
+  --room-nap-border: #d5cedc;
+  --zzz-color: #7c6f8a;
+
+  --recovery-bg: #fcf6e8;
+  --recovery-border: #e9d2a2;
+
+  --map-ocean-top: #e0e8f0;
+  --map-ocean-bot: #eff0f5;
+  --map-land: #ece0e0;
+  --map-land-stroke: #ccb6ba;
+  --map-grid: rgba(94, 42, 58, 0.11);
+  --map-home: #3f7aa8;
+  --map-home-halo: rgba(63, 122, 168, 0.24);
+  --map-home-stroke: #ffffff;
+  --map-visited: #b8566b;
+  --map-visited-halo: rgba(184, 86, 107, 0.28);
+  --map-dream: #c48e44;
+  --map-dream-halo: rgba(196, 142, 68, 0.3);
+  --map-ctrl-bg: rgba(255, 255, 255, 0.9);
+  --map-ctrl-border: rgba(47, 31, 36, 0.12);
+  --map-ctrl-text: #2f1f24;
+
+  --switch-track: #dfc9cf;
+  --switch-thumb: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="blush"] {
+    --bg: #1a1015;
+    --surface: #261820;
+    --surface-soft: #33202b;
+    --surface-elevated: #3f2835;
+    --segment-track: rgba(232, 149, 168, 0.1);
+    --border: rgba(242, 204, 214, 0.11);
+    --hairline: rgba(242, 204, 214, 0.085);
+    --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(206, 108, 134, 0.28) 0%, rgba(160, 110, 80, 0.1) 48%, rgba(26, 16, 21, 0) 78%);
+
+    --primary: #e895a8;
+    --primary-pressed: #f2b0bf;
+    --on-primary: #241016;
+    --primary-soft: rgba(232, 149, 168, 0.17);
+    --primary-border: rgba(232, 149, 168, 0.34);
+
+    --sage: #80c2a8;
+    --sage-text: #bfe6d7;
+    --sage-soft: rgba(60, 104, 88, 0.34);
+    --sage-border: rgba(128, 194, 168, 0.3);
+
+    --amber: #e6bc70;
+    --amber-text: #f6dcab;
+    --amber-soft: rgba(184, 132, 53, 0.22);
+    --amber-border: rgba(230, 188, 112, 0.34);
+
+    --sky-soft: rgba(64, 116, 164, 0.26);
+    --sky-text: #a5d0ff;
+
+    --danger: #eb848e;
+    --danger-soft: rgba(180, 70, 84, 0.24);
+    --danger-border: rgba(235, 132, 142, 0.35);
+
+    --text: #faeff2;
+    --text-muted: #c0a3ad;
+
+    --mine-bg: #321f29;
+    --mine-border: #5a3648;
+    --partner-bg: #1e2d28;
+    --partner-border: #335046;
+    --empty-bg: rgba(51, 32, 43, 0.56);
+    --empty-text: #977a84;
+
+    --topbar-bg: rgba(26, 16, 21, 0.82);
+    --tabbar-bg: rgba(31, 20, 26, 0.88);
+    --toast-bg: #6f3546;
+    --toast-text: #fff7f9;
+    --media-bg: #120b0f;
+    --backdrop-scrim: rgba(8, 3, 6, 0.72);
+    --grabber: rgba(250, 239, 242, 0.28);
+
+    --shop-bg: rgba(184, 132, 53, 0.2);
+    --shop-border: rgba(230, 188, 112, 0.36);
+    --shop-text: #f6dcab;
+
+    --room-wall-top: #36222d;
+    --room-wall-bot: #2c1b24;
+    --room-floor-top: #3d2c28;
+    --room-floor-bot: #322320;
+    --room-border: #523444;
+
+    --room-nap-top: #261f2e;
+    --room-nap-bot: #1d1824;
+    --room-nap-floor-top: #2a242b;
+    --room-nap-floor-bot: #201b21;
+    --room-nap-border: #3a3046;
+    --zzz-color: #a899bd;
+
+    --recovery-bg: rgba(184, 132, 53, 0.16);
+    --recovery-border: rgba(230, 188, 112, 0.34);
+
+    --map-ocean-top: #221a2d;
+    --map-ocean-bot: #2c2138;
+    --map-land: #4b3441;
+    --map-land-stroke: #6e4f61;
+    --map-grid: rgba(242, 204, 214, 0.08);
+    --map-home: #7bbaf8;
+    --map-home-halo: rgba(123, 186, 248, 0.28);
+    --map-home-stroke: #221a2d;
+    --map-visited: #e895a8;
+    --map-visited-halo: rgba(232, 149, 168, 0.32);
+    --map-dream: #e6bc70;
+    --map-dream-halo: rgba(230, 188, 112, 0.32);
+    --map-ctrl-bg: rgba(38, 24, 32, 0.86);
+    --map-ctrl-border: rgba(242, 204, 214, 0.16);
+    --map-ctrl-text: #faeff2;
+
+    --switch-track: #4f3543;
+    --switch-thumb: #faeff2;
+
+    --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(232, 149, 168, 0.18);
   }
 }

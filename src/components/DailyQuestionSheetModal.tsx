@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Cookie, Lock, Pencil, Send } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyChime } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import {
   computeDailyQuestionState,
@@ -165,12 +166,16 @@ export function DailyQuestionSheetModal({
       if (completingPair || activePair.partner) {
         if (completingPair) {
           fireCozyConfetti();
+          playCozyChime();
         }
         void awardDailyQuestionBothAnswered(coupleId, activeDate)
           .then(({ awarded, message }) => {
             if (awarded && message) {
               onRewardToast(message);
-              if (!completingPair) fireCozyConfetti();
+              if (!completingPair) {
+                fireCozyConfetti();
+                playCozyChime();
+              }
             }
           })
           .catch(() => {});

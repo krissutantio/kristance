@@ -31,6 +31,14 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 - **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
 
+## Wave A visual world architecture: Themes, Fonts, Motion, Audio & 3D Globe
+
+- `src/lib/theme.ts` & `src/styles/tokens.css`: Multi-theme engine supporting `navy` (*Midnight Navy*, default), `forest` (*Forest Pine*), `linen` (*Linen & Rose*), and `blush` (*Blush & Velvet*), persisting locally per phone in `localStorage` (`kristance_theme`), syncing `<meta name="theme-color">` and broadcasting `kristance-theme-change` events to the 3D globe. All `--primary`-filled controls use `--on-primary` for WCAG-safe Light/Dark contrast.
+- `src/main.tsx`: Self-hosts `@fontsource/fraunces` (display serif) and `@fontsource/caveat` (handwritten notes) offline before applying the saved theme.
+- `src/components/GlidingTabs.tsx` & `src/components/BottomTabBar.tsx`: Shared `motion` `layoutId` spring-gliding active pills across the bottom dock and every segmented tab bar.
+- `src/lib/cozyAudio.ts`: Procedural Web Audio API micro-sound engine (zero external audio files, iOS-safe lazy `AudioContext`, toggleable in **You → Appearance & Sound**).
+- `src/components/MemoryMapGlobe.tsx`: Interactive `cobe` v2.2.1 WebGL 3D globe with glowing 3D home-city arc, theme-synced continents & markers, drag momentum, reduced-motion guard, smooth rotation to any tapped pin, and automatic WebGL fallback to the 2D SVG atlas.
+
 ## V2 Step 7 architecture: Per-Partner Interaction Counter & Weekly Cozy Cup
 
 - `supabase/migrations/017_v2_weekly_competition.sql`: Creates `public.partner_weekly_stats` (composite PK `(couple_id, week_key, user_id)` using UTC Monday `YYYY-MM-DD` keys) and `security invoker` RPC `increment_weekly_stat(...)` with explicit `authenticated` + `service_role` grants, self-write RLS (`user_id = auth.uid()`), paired-couple reads, and Realtime sync.
