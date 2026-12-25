@@ -302,7 +302,7 @@ export function MemoryMapCanvas({
           />
         )}
 
-        {/* Home city dots */}
+        {/* Home city dots (distinct sky-blue from Visited & Dream pins) */}
         {[homePoints.mine, homePoints.theirs].map(
           (home, idx) =>
             home && (
@@ -310,9 +310,15 @@ export function MemoryMapCanvas({
                 <circle
                   cx={home.x}
                   cy={home.y}
-                  r={4.6 * pinScale}
+                  r={10.5 * pinScale}
+                  className="map-home-halo"
+                />
+                <circle
+                  cx={home.x}
+                  cy={home.y}
+                  r={5.8 * pinScale}
                   className="map-home-dot"
-                  strokeWidth={1.6 * pinScale}
+                  strokeWidth={2 * pinScale}
                 />
               </g>
             ),
@@ -389,6 +395,11 @@ export function MemoryMapCanvas({
       </div>
 
       <div className="map-legend">
+        {(homePoints.mine || homePoints.theirs) && (
+          <span className="map-legend-item">
+            <span className="map-legend-dot home" /> Us
+          </span>
+        )}
         <span className="map-legend-item">
           <span className="map-legend-dot visited" /> Visited
         </span>

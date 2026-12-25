@@ -97,6 +97,16 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
   );
+  const [selectedPlushieId, setSelectedPlushieId] = useState<PlushieId>(() => {
+    try {
+      const saved = window.localStorage.getItem(`kristance_selected_plushie:${couple.id}`);
+      if (saved && PLUSHIE_ROSTER.some((p) => p.id === saved)) return saved as PlushieId;
+    } catch {
+      // Ignore storage errors
+    }
+    const cached = readOfflineCache<PetStateRow>(cacheKey);
+    return getPlushieInfo(cached?.featured_plushie ?? 'rogers').id;
+  });
   const [loading, setLoading] = useState(() => !readOfflineCache<PetStateRow>(cacheKey));
   const [busy, setBusy] = useState(false);
   const [viewMode, setViewMode] = useState<'group' | 'closeup'>('group');
@@ -313,6 +323,15 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     }
   };
 
+  const persistSelectedPlushie = (id: PlushieId) => {
+    setSelectedPlushieId(id);
+    try {
+      window.localStorage.setItem(`kristance_selected_plushie:${couple.id}`, id);
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const handleCareInteract = ({
     id,
     kind,
@@ -322,13 +341,9 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   }): { heartsAwarded: number; customQuip?: string } => {
     const latest = petStateRef.current;
 
-    if (latest && latest.featured_plushie !== id) {
-      void updatePetLook(couple.id, { featured_plushie: id })
-        .then((updated) => {
-          setPetState(updated);
-          writeOfflineCache(cacheKey, updated);
-        })
-        .catch(() => {});
+    // Keep selected plushie strictly local to this phone so browsing never interrupts partner
+    if (selectedPlushieId !== id) {
+      persistSelectedPlushie(id);
     }
 
     if (kind === 'snack_bubble') {
@@ -438,28 +453,15 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   };
 
   const handleSelectPlushie = (id: PlushieId) => {
-    if (!petState || petState.featured_plushie === id) return;
+    if (selectedPlushieId === id) return;
     setError(null);
-    const optimistic = { ...petState, featured_plushie: id };
-    setPetState(optimistic);
-    writeOfflineCache(cacheKey, optimistic);
-    void updatePetLook(couple.id, { featured_plushie: id })
-      .then((updated) => {
-        setPetState((curr) =>
-          curr && curr.featured_plushie === id ? updated : curr,
-        );
-        writeOfflineCache(cacheKey, updated);
-      })
-      .catch((err) => {
-        setError(formatError(err, 'Could not switch spotlight plushie.'));
-      });
+    persistSelectedPlushie(id);
   };
 
   const handleStepPlushie = (delta: -1 | 1) => {
-    if (!petState) return;
     const currentIdx = Math.max(
       0,
-      PLUSHIE_ROSTER.findIndex((p) => p.id === petState.featured_plushie),
+      PLUSHIE_ROSTER.findIndex((p) => p.id === selectedPlushieId),
     );
     const nextIdx = (currentIdx + delta + PLUSHIE_ROSTER.length) % PLUSHIE_ROSTER.length;
     handleSelectPlushie(PLUSHIE_ROSTER[nextIdx].id);
@@ -480,7 +482,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     if (!petState) return;
     if (!petState.unlocked_outfits.includes(outfitId)) return;
 
-    const featuredId = getPlushieInfo(petState.featured_plushie).id;
+    const featuredId = selectedPlushieId;
     const currentForKid = getPlushieOutfit(petState, featuredId);
     if (currentForKid === outfitId) return;
 
@@ -508,7 +510,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     setBusy(true);
     try {
       const { state: bought, outfit } = await buyPetOutfit(couple.id, outfitId, petState);
-      const featuredId = getPlushieInfo(bought.featured_plushie).id;
+      const featuredId = selectedPlushieId;
       const equipped = await updatePetLook(couple.id, {
         equipped_outfit: outfit.id,
         plushie_outfits: {
@@ -608,7 +610,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     );
   }
 
-  const featured = getPlushieInfo(petState.featured_plushie);
+  const featured = getPlushieInfo(selectedPlushieId);
   const featuredOutfitId = getPlushieOutfit(petState, featured.id);
   const currentOutfit = getOutfitInfo(featuredOutfitId);
   const unlockedSet = new Set(['none', ...(petState.unlocked_outfits ?? [])]);

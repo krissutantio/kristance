@@ -4204,15 +4204,35 @@ details.sub-panel summary {
 
 .map-home-arc {
   fill: none;
-  stroke: var(--primary);
-  opacity: 0.72;
+  stroke: #4a89b8;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.map-home-halo {
+  fill: rgba(74, 137, 184, 0.24);
   pointer-events: none;
 }
 
 .map-home-dot {
-  fill: var(--surface);
-  stroke: var(--primary);
+  fill: #4a89b8;
+  stroke: #ffffff;
   pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-home-arc {
+    stroke: #6ba9d8;
+  }
+
+  .map-home-halo {
+    fill: rgba(107, 169, 216, 0.28);
+  }
+
+  .map-home-dot {
+    fill: #6ba9d8;
+    stroke: #1f2a33;
+  }
 }
 
 .map-pin-group {
@@ -4329,6 +4349,16 @@ details.sub-panel summary {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+.map-legend-dot.home {
+  background: #4a89b8;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-legend-dot.home {
+    background: #6ba9d8;
+  }
 }
 
 .map-legend-dot.visited {
