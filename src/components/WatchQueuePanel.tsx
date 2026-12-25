@@ -440,9 +440,15 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
     }
   };
 
+  const spinPool = useMemo(
+    () => visibleItems.filter((i) => i.row.status !== 'done'),
+    [visibleItems],
+  );
+
   const handlePickRandom = () => {
+    if (spinPool.length < 2) return;
     const chosen = pickRandomQueueItem(
-      visibleItems,
+      spinPool,
       pickedId ?? undefined,
       (item) => item.row.id,
     );
@@ -725,22 +731,26 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           ))}
         </div>
 
-        {tab === 'queue' && visibleItems.length >= 2 && (
+        {tab !== 'done' && (
           <div className="queue-spin-row">
             <button
               type="button"
-              className="map-action-pill"
+              className={`map-action-pill queue-spin-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
               style={{ minHeight: 36, fontSize: 12.5 }}
+              disabled={spinPool.length < 2}
               onClick={handlePickRandom}
             >
               <Shuffle size={13} strokeWidth={2.3} aria-hidden="true" />
               <span>{pickedItem ? 'Spin again' : 'Pick for us'}</span>
             </button>
+            {spinPool.length < 2 && (
+              <span className="helper-text">Add 2+ queued items to spin</span>
+            )}
           </div>
         )}
 
         <AnimatePresence initial={false}>
-          {pickedItem && tab === 'queue' && (
+          {pickedItem && tab !== 'done' && (
             <motion.div
               key={pickedItem.row.id}
               className="queue-pick-banner"

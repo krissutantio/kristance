@@ -5334,7 +5334,15 @@ details.sub-panel summary {
 
 .queue-spin-row {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.queue-spin-btn.ready {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
 }
 
 .queue-pick-banner {
