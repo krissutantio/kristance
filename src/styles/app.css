@@ -1612,6 +1612,7 @@ details.sub-panel summary {
 .todo-check.checked {
   background: var(--sage);
   border-color: var(--sage);
+  color: var(--on-primary);
 }
 
 .todo-text {
@@ -5435,46 +5436,6 @@ details.sub-panel summary {
   color: var(--amber-text);
 }
 
-.queue-pick-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--amber-soft);
-  border: 1px solid var(--amber-border);
-}
-
-.queue-pick-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.queue-pick-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--amber-text);
-}
-
-.queue-pick-title {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.queue-pick-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
 .queue-sections {
   display: flex;
   flex-direction: column;
@@ -5638,7 +5599,7 @@ details.sub-panel summary {
 }
 
 .queue-detail-inner {
-  padding: 2px 4px 12px 45px;
+  padding: 4px 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -5692,8 +5653,10 @@ details.sub-panel summary {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 6px;
-  margin: -2px;
+  width: 38px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
   color: var(--text-muted);
   opacity: 0.55;
   display: inline-flex;
@@ -5754,6 +5717,7 @@ details.sub-panel summary {
   border-radius: 16px;
   border: 1px solid var(--amber-border);
   background: linear-gradient(180deg, var(--amber-soft) 0%, var(--surface) 100%);
+  box-shadow: var(--shadow-polaroid);
   padding: 13px 14px;
   display: flex;
   flex-direction: column;
@@ -9416,5 +9380,138 @@ details.sub-panel summary {
 
   .room-roam-actor {
     transition: none;
+  }
+}
+
+/* ========================================================================== */
+/* Step 3 Refactor: Together Tab (Ticket Countdown & Watch Queue Polish)      */
+/* ========================================================================== */
+
+.countdown-card.hero-ticket {
+  background: var(--paper-chin);
+  border-color: var(--paper-edge);
+  box-shadow: var(--shadow-polaroid);
+}
+
+.countdown-ticket-divider {
+  height: 1px;
+  border-top: 1px dashed var(--border);
+  margin: 0 2px;
+}
+
+.countdown-today-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-pressed);
+}
+
+.countdown-today-heart {
+  display: inline-flex;
+  color: var(--primary);
+}
+
+.countdown-today-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.todo-del-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.todo-confirm-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  position: relative;
+  cursor: pointer;
+}
+
+.todo-confirm-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
+.todo-confirm-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+
+.queue-row:active {
+  transform: scale(0.985);
+}
+
+.queue-action-pill {
+  position: relative;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.queue-action-pill::after,
+.queue-media-strip .map-sort-pill::after,
+.queue-preset-chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
+.queue-media-strip .map-sort-pill,
+.queue-preset-chip {
+  position: relative;
+}
+
+.queue-spotlight-note {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.queue-skel-row {
+  height: 62px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-soft) 0%,
+    var(--surface) 50%,
+    var(--surface-soft) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.4s ease-in-out infinite;
+}
+
+.queue-skel-row:last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queue-skel-row {
+    animation: none;
   }
 }

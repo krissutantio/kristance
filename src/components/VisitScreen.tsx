@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Heart, Plus, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyPop } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
@@ -46,6 +48,7 @@ export function VisitScreen({
   const [visitTab, setVisitTab] = useState<'countdown' | 'queue'>('countdown');
   const [todoDraft, setTodoDraft] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
+  const [confirmDeleteTodoId, setConfirmDeleteTodoId] = useState<string | null>(null);
   const [loadingTodos, setLoadingTodos] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const celebratedRef = useRef(false);
@@ -249,7 +252,9 @@ export function VisitScreen({
 
   const handleToggleTodo = async (item: DecryptedTodo) => {
     setError(null);
+    setConfirmDeleteTodoId(null);
     const nextDone = !item.row.is_done;
+    playCozyPop();
     try {
       const updated = await toggleVisitTodo({
         todoId: item.row.id,
@@ -266,6 +271,7 @@ export function VisitScreen({
     setError(null);
     try {
       await deleteVisitTodo(id);
+      setConfirmDeleteTodoId(null);
       setTodos((prev) => prev.filter((t) => t.row.id !== id));
     } catch (err) {
       setError(formatError(err, 'Could not delete item.'));
@@ -296,6 +302,15 @@ export function VisitScreen({
         ]}
       />
 
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={visitTab}
+          initial={{ opacity: 0.86 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0.86 }}
+          transition={{ duration: 0.14 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
       {visitTab === 'queue' ? (
         <WatchQueuePanel
           couple={couple}
@@ -305,9 +320,13 @@ export function VisitScreen({
         />
       ) : (
         <>
-          {error && <div className="notice notice-danger">{error}</div>}
+          {error && (
+            <div className="notice notice-danger" role="alert">
+              {error}
+            </div>
+          )}
 
-          <section className="card countdown-card">
+          <section className="card countdown-card hero-ticket">
         {!couple.next_visit_at && !editing && (
           <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h2 className="card-title">Plan your next visit</h2>
@@ -327,7 +346,7 @@ export function VisitScreen({
                 <h2 className="card-title">{visitTitle || 'Next Visit Together'}</h2>
                 <p className="card-desc">
                   {countdown.isToday
-                    ? 'It’s visit day!'
+                    ? 'Finally in the same time zone!'
                     : countdown.isPast
                       ? 'Hope your last visit was the best — set the next one anytime!'
                       : 'Counting down the moments'}
@@ -342,13 +361,20 @@ export function VisitScreen({
                   size={44}
                   compact
                 />
-                <button type="button" className="icon-btn" onClick={openEditor}>
+                <button type="button" className="icon-btn" style={{ minHeight: 44 }} onClick={openEditor}>
                   Edit
                 </button>
               </div>
             </div>
 
-            {!countdown.isPast && !countdown.isToday && (
+            {countdown.isToday ? (
+              <div className="countdown-today-hero">
+                <span className="countdown-today-heart" aria-hidden="true">
+                  <Heart size={20} fill="currentColor" strokeWidth={1.8} />
+                </span>
+                <span className="countdown-today-title">Today&apos;s the day!</span>
+              </div>
+            ) : !countdown.isPast ? (
               <div className="countdown-grid">
                 <div className="countdown-box">
                   <span className="countdown-num">{countdown.days}</span>
@@ -363,7 +389,9 @@ export function VisitScreen({
                   <span className="countdown-unit">min</span>
                 </div>
               </div>
-            )}
+            ) : null}
+
+            <div className="countdown-ticket-divider" aria-hidden="true" />
 
             <div className="stats-grid">
               <div className="stat-item">
@@ -390,7 +418,7 @@ export function VisitScreen({
             <h2 className="card-title">{couple.next_visit_at ? 'Update Visit' : 'Set Next Visit'}</h2>
 
             <label className="field-label">
-              Label (optional, encrypted)
+              Trip label (optional)
               <input
                 type="text"
                 className="text-input-plain"
@@ -445,7 +473,7 @@ export function VisitScreen({
         <div className="card-header">
           <div>
             <h2 className="card-title">Things to Do Together</h2>
-            <p className="card-desc">Encrypted shared checklist for your next visit.</p>
+            <p className="card-desc">Shared list for your next visit.</p>
           </div>
           <span className="badge badge-soft">{openTodos.length} left</span>
         </div>
@@ -473,32 +501,79 @@ export function VisitScreen({
           </p>
         ) : (
           <div className="todo-list">
-            {[...openTodos, ...doneTodos].map((item) => (
-              <div key={item.row.id} className={`todo-row ${item.row.is_done ? 'done' : ''}`}>
-                <button
-                  type="button"
-                  className={`todo-check ${item.row.is_done ? 'checked' : ''}`}
-                  aria-label={item.row.is_done ? 'Mark undone' : 'Mark done'}
-                  onClick={() => void handleToggleTodo(item)}
-                >
-                  {item.row.is_done && <Check size={14} strokeWidth={3} aria-hidden="true" />}
-                </button>
-                <span className="todo-text">{item.text}</span>
-                <button
-                  type="button"
-                  className="todo-del"
-                  aria-label="Delete item"
-                  onClick={() => void handleDeleteTodo(item.row.id)}
-                >
-                  <X size={18} strokeWidth={2.1} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
+            <AnimatePresence initial={false}>
+              {[...openTodos, ...doneTodos].map((item) => {
+                const confirming = confirmDeleteTodoId === item.row.id;
+                return (
+                  <motion.div
+                    key={item.row.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className={`todo-row ${item.row.is_done ? 'done' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className={`todo-check ${item.row.is_done ? 'checked' : ''}`}
+                      aria-label={item.row.is_done ? 'Mark undone' : 'Mark done'}
+                      onClick={() => void handleToggleTodo(item)}
+                    >
+                      <AnimatePresence initial={false}>
+                        {item.row.is_done && (
+                          <motion.span
+                            key="chk"
+                            initial={{ scale: 0.4, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.4, opacity: 0 }}
+                            transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+                            style={{ display: 'inline-flex' }}
+                          >
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </button>
+                    <span className="todo-text">{item.text}</span>
+                    {confirming ? (
+                      <div className="todo-del-confirm">
+                        <button
+                          type="button"
+                          className="todo-confirm-btn"
+                          onClick={() => setConfirmDeleteTodoId(null)}
+                        >
+                          Keep
+                        </button>
+                        <button
+                          type="button"
+                          className="todo-confirm-btn danger"
+                          onClick={() => void handleDeleteTodo(item.row.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="todo-del"
+                        aria-label="Delete item"
+                        onClick={() => setConfirmDeleteTodoId(item.row.id)}
+                      >
+                        <X size={18} strokeWidth={2.1} aria-hidden="true" />
+                      </button>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </section>
         </>
       )}
+        </motion.div>
+      </AnimatePresence>
     </>
   );
 }

@@ -557,8 +557,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                       <button
                         key={statusOption}
                         type="button"
-                        className={`map-action-pill ${active ? 'sage' : ''}`}
-                        style={{ minHeight: 34, padding: '0 11px', fontSize: 12 }}
+                        className={`map-action-pill queue-action-pill ${active ? 'sage' : ''}`}
                         disabled={busyId === item.row.id}
                         onClick={() => void handleSetStatus(item, statusOption)}
                       >
@@ -601,8 +600,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                 <div className="map-spotlight-actions">
                   <button
                     type="button"
-                    className="map-action-pill"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5 }}
+                    className="map-action-pill queue-action-pill"
                     disabled={busyId === item.row.id}
                     onClick={() => openEditItem(item)}
                   >
@@ -614,8 +612,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                     <div className="map-spotlight-primary-actions">
                       <button
                         type="button"
-                        className="map-action-pill"
-                        style={{ minHeight: 34, padding: '0 11px', fontSize: 12.5 }}
+                        className="map-action-pill queue-action-pill"
                         disabled={busyId === item.row.id}
                         onClick={() => setConfirmDeleteId(null)}
                       >
@@ -623,8 +620,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                       </button>
                       <button
                         type="button"
-                        className="map-action-pill danger"
-                        style={{ minHeight: 34, padding: '0 11px', fontSize: 12.5 }}
+                        className="map-action-pill queue-action-pill danger"
                         disabled={busyId === item.row.id}
                         onClick={() => void handleDelete(item.row.id)}
                       >
@@ -635,8 +631,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
                   ) : (
                     <button
                       type="button"
-                      className="map-delete-link"
-                      style={{ minHeight: 34, fontSize: 12.5 }}
+                      className="map-delete-link queue-action-pill"
                       disabled={busyId === item.row.id}
                       onClick={() => setConfirmDeleteId(item.row.id)}
                     >
@@ -660,7 +655,11 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
 
   return (
     <>
-      {error && <div className="notice notice-danger">{error}</div>}
+      {error && (
+        <div className="notice notice-danger" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="card" style={{ gap: 12 }}>
         <div className="card-header" style={{ alignItems: 'center' }}>
@@ -672,8 +671,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           </div>
           <button
             type="button"
-            className="record-pill-btn inline-icon"
-            style={{ gap: 4, minHeight: 36, padding: '0 13px', fontSize: 13 }}
+            className="record-pill-btn compact-pill queue-add-btn"
             onClick={openNewItem}
           >
             <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -721,8 +719,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           <div className="queue-spin-row">
             <button
               type="button"
-              className={`map-action-pill queue-spin-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
-              style={{ minHeight: 36, fontSize: 12.5 }}
+              className={`map-action-pill queue-action-pill queue-spin-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
               disabled={spinPool.length < 2}
               onClick={handlePickRandom}
             >
@@ -748,10 +745,10 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
               <motion.div
                 key={pickedItem.row.id}
                 className="queue-spotlight"
-                initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                initial={{ opacity: 0, y: 14, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.985 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 28 }}
               >
                 <div className="map-spotlight-head">
                   <div className="map-spotlight-badges">
@@ -781,7 +778,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
 
                 {/* Note / Description appears first right below the title */}
                 {pickedItem.payload.note ? (
-                  <p className="map-spotlight-note">{pickedItem.payload.note}</p>
+                  <p className="queue-spotlight-note">{pickedItem.payload.note}</p>
                 ) : (
                   <button
                     type="button"
@@ -855,9 +852,11 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
         </AnimatePresence>
 
         {loading ? (
-          <p className="helper-text" style={{ textAlign: 'center', padding: '14px 0' }}>
-            Loading your shared queue...
-          </p>
+          <div className="queue-list" aria-busy="true" aria-label="Loading queue">
+            <div className="queue-skel-row" />
+            <div className="queue-skel-row" />
+            <div className="queue-skel-row" />
+          </div>
         ) : visibleItems.length === 0 ? (
           <p className="helper-text" style={{ textAlign: 'center', padding: '14px 6px' }}>
             {tab === 'done'
@@ -880,6 +879,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
         )}
       </section>
 
+      <AnimatePresence>
       {sheetOpen && (
         <IosSheet
           ariaLabel={editingRow ? 'Edit queue item' : 'Add to watch & listen queue'}
@@ -887,14 +887,18 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           header={
             <ModalHeader
               title={editingRow ? 'Edit Item' : 'Add to Queue'}
-              subtitle="Encrypted end to end"
+              subtitle="Private & synced"
               leftLabel="Cancel"
               leftIcon="close"
               onLeftClick={() => setSheetOpen(false)}
             />
           }
         >
-          {sheetError && <div className="notice notice-danger">{sheetError}</div>}
+          {sheetError && (
+            <div className="notice notice-danger" role="alert">
+              {sheetError}
+            </div>
+          )}
 
           <section className="card">
             <div className="queue-media-strip" role="group" aria-label="Media type">
@@ -912,7 +916,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
             </div>
 
             <label className="field-label">
-              Title (encrypted)
+              Title
               <input
                 type="text"
                 className="text-input-plain"
@@ -931,24 +935,18 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
 
             <div className="field-label">
               Status
-              <div className="segmented-3" role="tablist" aria-label="Initial status">
-                {(['queued', 'in_progress', 'done'] as const).map((statusOpt) => (
-                  <button
-                    key={statusOpt}
-                    type="button"
-                    role="tab"
-                    aria-selected={draftStatus === statusOpt}
-                    className={`seg-btn ${draftStatus === statusOpt ? 'active' : ''}`}
-                    onClick={() => setDraftStatus(statusOpt)}
-                  >
-                    {statusOpt === 'queued'
-                      ? 'Up Next'
-                      : statusOpt === 'in_progress'
-                        ? 'In Progress'
-                        : 'Done'}
-                  </button>
-                ))}
-              </div>
+              <GlidingTabs
+                layoutId="queue-draft-status"
+                ariaLabel="Initial status"
+                columns={3}
+                value={draftStatus}
+                onChange={setDraftStatus}
+                options={[
+                  { value: 'queued', label: 'Up Next' },
+                  { value: 'in_progress', label: 'In Progress' },
+                  { value: 'done', label: 'Done' },
+                ]}
+              />
             </div>
 
             <label className="field-label">
@@ -1007,7 +1005,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
             </label>
 
             <label className="field-label">
-              Note (optional, encrypted)
+              Note (optional)
               <textarea
                 className="text-input-plain"
                 rows={2}
@@ -1029,6 +1027,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           </section>
         </IosSheet>
       )}
+      </AnimatePresence>
     </>
   );
 }
