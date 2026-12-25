@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CARE_UPGRADES,
   PLUSHIE_QUIPS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
@@ -10,13 +11,18 @@ import {
   buildClipClaimKey,
   buildOotdClaimKey,
   checkMilestoneUnlocks,
+  computeAwayHearts,
+  computeCareStats,
+  computeCareUpgradePurchase,
   computeClipReward,
   computeDecorPurchase,
   computeOotdReward,
   computePetMood,
   computeShopPurchase,
   computeThemePurchase,
+  formatHeartCount,
   getActiveStreakDays,
+  getCareUpgradeCost,
   getNextStreakOutfit,
   getPartnerDailyProgress,
   getPlushieOutfit,
@@ -360,4 +366,86 @@ test('room theme and decor purchases & toggles validate eligibility cleanly', ()
     toggleActiveDecor(['fairy_lights'], ['fairy_lights'], 'record_player'),
     ['fairy_lights'],
   );
+});
+
+test('Cozy Care stats scale cleanly with levels and Snuggle Pile multiplier', () => {
+  assert.equal(CARE_UPGRADES.length, 5);
+  const base = computeCareStats({});
+  assert.equal(base.multiplier, 1);
+  assert.equal(base.heartsPerTap, 1);
+  assert.equal(base.heartsPerCuddleBubble, 6);
+  assert.equal(base.heartsPerSnack, 15);
+  assert.equal(base.passiveHeartsPerMin, 0);
+
+  const upgraded = computeCareStats({
+    soft_paws: 3, // base tap 4
+    cozy_blanket: 2, // base bubble 4 + 5 + 10 = 19
+    snack_crumb_joy: 1, // base snack 30
+    lullaby_box: 4, // base passive 8
+    snuggle_pile: 2, // 1.5x multiplier
+  });
+  assert.equal(upgraded.multiplier, 1.5);
+  assert.equal(upgraded.heartsPerTap, 6);
+  assert.equal(upgraded.heartsPerCuddleBubble, 29);
+  assert.equal(upgraded.heartsPerSnack, 45);
+  assert.equal(upgraded.passiveHeartsPerMin, 12);
+});
+
+test('computeCareUpgradePurchase validates cost scaling, max level, and insufficient hearts', () => {
+  const lvl0Cost = getCareUpgradeCost('soft_paws', 0);
+  const lvl1Cost = getCareUpgradeCost('soft_paws', 1);
+  assert.equal(lvl0Cost, 15);
+  assert.ok(lvl1Cost > lvl0Cost);
+
+  const buy = computeCareUpgradePurchase({
+    heartsCount: 50,
+    upgrades: { soft_paws: 0 },
+    upgradeId: 'soft_paws',
+  });
+  assert.equal(buy.nextHeartsCount, 35);
+  assert.equal(buy.newLevel, 1);
+  assert.equal(buy.nextUpgrades.soft_paws, 1);
+
+  assert.throws(
+    () => computeCareUpgradePurchase({ heartsCount: 10, upgrades: {}, upgradeId: 'soft_paws' }),
+    /Need 15/,
+  );
+
+  assert.throws(
+    () =>
+      computeCareUpgradePurchase({
+        heartsCount: 999999,
+        upgrades: { snuggle_pile: 10 },
+        upgradeId: 'snuggle_pile',
+      }),
+    /max level/,
+  );
+});
+
+test('computeAwayHearts respects Music Box level and caps at 12 hours', () => {
+  const nowMs = Date.parse('2026-12-24T12:00:00Z');
+  const twoHoursAgo = '2026-12-24T10:00:00Z';
+  const twoDaysAgo = '2026-12-22T12:00:00Z';
+
+  assert.equal(
+    computeAwayHearts({ upgrades: {}, lastCollectedAt: twoHoursAgo, nowMs }),
+    0,
+  );
+  assert.equal(
+    computeAwayHearts({ upgrades: { lullaby_box: 1 }, lastCollectedAt: twoHoursAgo, nowMs }),
+    240, // 120m * 2
+  );
+  assert.equal(
+    computeAwayHearts({ upgrades: { lullaby_box: 1 }, lastCollectedAt: twoDaysAgo, nowMs }),
+    1440, // capped at 720m * 2
+  );
+});
+
+test('formatHeartCount formats compact Cozy Care numbers', () => {
+  assert.equal(formatHeartCount(0), '0');
+  assert.equal(formatHeartCount(42), '42');
+  assert.equal(formatHeartCount(1000), '1K');
+  assert.equal(formatHeartCount(1450), '1.4K');
+  assert.equal(formatHeartCount(12400), '12.4K');
+  assert.equal(formatHeartCount(1200000), '1.2M');
 });

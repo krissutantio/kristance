@@ -5,6 +5,8 @@ import {
   buildClipClaimKey,
   buildOotdClaimKey,
   checkMilestoneUnlocks,
+  computeCareStats,
+  computeCareUpgradePurchase,
   computeClipReward,
   computeDecorPurchase,
   computeOotdReward,
@@ -12,6 +14,8 @@ import {
   computeThemePurchase,
   getOutfitInfo,
   toggleActiveDecor,
+  type CareUpgradeId,
+  type CareUpgradeItem,
   type PetOutfit,
   type PlushieId,
   type RoomDecorItem,
@@ -267,7 +271,9 @@ export async function feedPetCrew(
   partnerIds: string[],
   localDate: string,
   current: PetStateRow,
-): Promise<{ state: PetStateRow; message: string | null }> {
+  pendingPets = 0,
+  pendingHearts = 0,
+): Promise<{ state: PetStateRow; message: string | null; heartsEarned: number }> {
   if (!supabase) throw new Error('Supabase is not configured.');
   if (current.food_count <= 0) {
     throw new Error('No snacks left right now — post a clip or OOTD to earn more!');
@@ -298,6 +304,9 @@ export async function feedPetCrew(
 
   const mergedUnlocked = [...new Set([...baseUnlocked, ...taskRes.newlyUnlockedIds])];
   const allNewUnlocks = [...new Set([...milestoneUnlocks, ...taskRes.newlyUnlockedIds])];
+  const heartsEarned = computeCareStats(current.care_upgrades).heartsPerSnack;
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
 
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
@@ -305,6 +314,9 @@ export async function feedPetCrew(
     .update({
       food_count: Math.max(0, current.food_count - 1),
       total_fed: nextTotalFed,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
+      hearts_count: (current.hearts_count ?? 0) + safePendingHearts + heartsEarned,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts + heartsEarned,
       unlocked_outfits: mergedUnlocked,
       daily_tasks: taskRes.nextDailyTasks,
       streak_days: taskRes.nextStreakDays,
@@ -327,7 +339,7 @@ export async function feedPetCrew(
     message = `Crew milestone!${formatUnlockSuffix(allNewUnlocks)}`;
   }
 
-  return { state: data as PetStateRow, message };
+  return { state: data as PetStateRow, message, heartsEarned };
 }
 
 export async function awardDailyQuestionBothAnswered(
@@ -512,18 +524,101 @@ export async function toggleRoomDecorItem(
   return data as PetStateRow;
 }
 
+export async function recordPlushieCare(
+  coupleId: string,
+  petDelta: number,
+  heartsDelta: number,
+  current: PetStateRow,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const safePetDelta = Math.max(0, Math.floor(petDelta));
+  const safeHeartsDelta = Math.max(0, Math.floor(heartsDelta));
+  const nowIso = new Date().toISOString();
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      total_pets: (current.total_pets ?? 0) + safePetDelta,
+      hearts_count: (current.hearts_count ?? 0) + safeHeartsDelta,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safeHeartsDelta,
+      last_activity_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as PetStateRow;
+}
+
 export async function recordPlushiePets(
   coupleId: string,
   petDelta: number,
   current: PetStateRow,
 ): Promise<PetStateRow> {
+  return recordPlushieCare(coupleId, Math.max(1, Math.floor(petDelta)), 0, current);
+}
+
+export async function buyCareUpgrade(
+  coupleId: string,
+  upgradeId: CareUpgradeId,
+  current: PetStateRow,
+  pendingPets = 0,
+  pendingHearts = 0,
+): Promise<{ state: PetStateRow; upgrade: CareUpgradeItem; newLevel: number; cost: number }> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const safeDelta = Math.max(1, Math.floor(petDelta));
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
+  const baseHearts = (current.hearts_count ?? 0) + safePendingHearts;
+
+  const purchase = computeCareUpgradePurchase({
+    heartsCount: baseHearts,
+    upgrades: current.care_upgrades ?? {},
+    upgradeId,
+  });
+
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from('pet_state')
     .update({
-      total_pets: (current.total_pets ?? 0) + safeDelta,
+      hearts_count: purchase.nextHeartsCount,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
+      care_upgrades: purchase.nextUpgrades,
+      updated_at: nowIso,
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return {
+    state: data as PetStateRow,
+    upgrade: purchase.upgrade,
+    newLevel: purchase.newLevel,
+    cost: purchase.cost,
+  };
+}
+
+export async function collectAwayHearts(
+  coupleId: string,
+  amount: number,
+  current: PetStateRow,
+  pendingPets = 0,
+  pendingHearts = 0,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const safeAmount = Math.max(0, Math.floor(amount));
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
+  const totalAdd = safeAmount + safePendingHearts;
+  const nowIso = new Date().toISOString();
+
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      hearts_count: (current.hearts_count ?? 0) + totalAdd,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + totalAdd,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
+      last_hearts_collected_at: nowIso,
       last_activity_at: nowIso,
       updated_at: nowIso,
     })

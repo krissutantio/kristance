@@ -4,6 +4,27 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Phase B: Interactive Cozy Care Plushie Room Setup (1 minute)
+
+No new environment variables or Edge Function redeploys needed!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Phase B database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/012_v2_cozy_care_upgrades.sql](../supabase/migrations/012_v2_cozy_care_upgrades.sql) and click **Run**.
+   *(Adds `hearts_count`, `total_hearts_earned`, `care_upgrades`, and `last_hearts_collected_at` on `pet_state`, with explicit `authenticated` + `service_role` grants.)*
+
+### 3. Test Phase B on both iPhones
+1. Open the **Pets** tab — watch all 10 kids **roam around the couch and rug** with gentle waddle animations and floating **`❤️` (cuddle)** & **`🍪` (snack)** request bubbles.
+2. Tap a kid with a **`❤️`** bubble to collect bonus Hearts, tap a kid with a **`🍪`** bubble to feed the crew for big Hearts, and cuddle anyone else to earn tap Hearts.
+3. Open **Upgrades** to level up *Fluffier Hugs*, *Heart Magnet*, *Happy Tummies*, *Music Box* (passive Hearts while away, up to 12h), and *Snuggle Pile* (+25% multiplier) — confirm Hearts and levels sync live on both phones!
+
+---
+
 ## V2 Step 3: Immersive Plushie Room Setup (1 minute)
 
 No new environment variables or Edge Function redeploys needed!

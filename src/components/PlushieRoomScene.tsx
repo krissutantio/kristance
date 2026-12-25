@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Cookie, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  PLUSHIE_ROSTER,
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
@@ -13,6 +14,8 @@ import {
 import type { PetStateRow } from '../lib/supabase';
 import { PlushieArt, SuitcaseArt } from './PlushieArt';
 
+export type CareInteractKind = 'cuddle' | 'cuddle_bubble' | 'snack_bubble';
+
 interface PlushieRoomSceneProps {
   petState: PetStateRow;
   mood: 'happy' | 'napping' | 'packing';
@@ -20,17 +23,54 @@ interface PlushieRoomSceneProps {
   viewMode: 'group' | 'closeup';
   selectedId: PlushieId;
   feedBurstKey: number;
-  onTapPlushie: (id: PlushieId) => void;
+  heartsPerTap: number;
+  heartsPerCuddleBubble: number;
+  heartsPerSnack: number;
+  hasSnacks: boolean;
+  onCareInteract: (event: {
+    id: PlushieId;
+    kind: CareInteractKind;
+  }) => { heartsAwarded: number; customQuip?: string } | void;
 }
 
-const BACK_ROW: PlushieId[] = ['rogers', 'charles', 'ella', 'lanabelle', 'miffy'];
-const FRONT_ROW: PlushieId[] = ['ellie', 'pammy', 'bows', 'chubs', 'snowy'];
+interface RoamActor {
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  walking: boolean;
+  moveDuration: number;
+}
+
+interface HeartPopup {
+  key: number;
+  id: PlushieId;
+  amount: number;
+  kind: CareInteractKind;
+}
+
+const INITIAL_ACTORS: Record<PlushieId, RoamActor> = {
+  rogers: { x: 19, y: 60, facing: 1, walking: false, moveDuration: 2 },
+  charles: { x: 39, y: 59, facing: 1, walking: false, moveDuration: 2 },
+  lanabelle: { x: 61, y: 60, facing: -1, walking: false, moveDuration: 2 },
+  miffy: { x: 81, y: 59, facing: -1, walking: false, moveDuration: 2 },
+  ellie: { x: 15, y: 81, facing: 1, walking: false, moveDuration: 2 },
+  ella: { x: 31, y: 76, facing: 1, walking: false, moveDuration: 2 },
+  pammy: { x: 46, y: 86, facing: 1, walking: false, moveDuration: 2 },
+  bows: { x: 61, y: 78, facing: -1, walking: false, moveDuration: 2 },
+  chubs: { x: 75, y: 86, facing: -1, walking: false, moveDuration: 2 },
+  snowy: { x: 86, y: 77, facing: -1, walking: false, moveDuration: 2 },
+};
 
 function skyGradient(tod: TimeOfDayBucket, sleeping: boolean): { top: string; bot: string } {
   if (sleeping || tod === 'night') return { top: '#1E2744', bot: '#3A4670' };
   if (tod === 'morning') return { top: '#9AD0EC', bot: '#FCE4B8' };
   if (tod === 'evening') return { top: '#E99B87', bot: '#F8D49B' };
   return { top: '#8EC5EA', bot: '#D7EDF9' };
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function PlushieRoomScene({
@@ -40,16 +80,25 @@ export function PlushieRoomScene({
   viewMode,
   selectedId,
   feedBurstKey,
-  onTapPlushie,
+  heartsPerTap,
+  hasSnacks,
+  onCareInteract,
 }: PlushieRoomSceneProps) {
+  const [actors, setActors] = useState<Record<PlushieId, RoamActor>>(INITIAL_ACTORS);
+  const [needs, setNeeds] = useState<Partial<Record<PlushieId, 'cuddle' | 'snack'>>>({});
   const [hopCounts, setHopCounts] = useState<Partial<Record<PlushieId, number>>>({});
+  const [popups, setPopups] = useState<HeartPopup[]>([]);
   const [activeQuip, setActiveQuip] = useState<{ id: PlushieId; text: string; key: number } | null>(
     null,
   );
-  const [burstHeart, setBurstHeart] = useState<{ id: PlushieId; key: number } | null>(null);
   const [showFeedBurst, setShowFeedBurst] = useState(false);
+
   const quipTimerRef = useRef<number | null>(null);
   const feedTimerRef = useRef<number | null>(null);
+  const walkTimersRef = useRef<Partial<Record<PlushieId, number>>>({});
+  const popupTimersRef = useRef<number[]>([]);
+  const hasSnacksRef = useRef(hasSnacks);
+  hasSnacksRef.current = hasSnacks;
   const tapSeqRef = useRef(0);
 
   const sleeping = mood === 'napping';
@@ -60,9 +109,17 @@ export function PlushieRoomScene({
   const isDarkTheme = theme.id === 'starlight_attic' || sleeping;
 
   useEffect(() => {
+    const walkTimers = walkTimersRef.current;
+    const popupTimers = popupTimersRef.current;
     return () => {
       if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
       if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
+      for (const timer of Object.values(walkTimers)) {
+        if (typeof timer === 'number') window.clearTimeout(timer);
+      }
+      for (const timer of popupTimers) {
+        window.clearTimeout(timer);
+      }
     };
   }, []);
 
@@ -73,39 +130,177 @@ export function PlushieRoomScene({
     feedTimerRef.current = window.setTimeout(() => setShowFeedBurst(false), 1200);
   }, [feedBurstKey]);
 
+  // Autonomous roaming engine (paused when napping, in Close-Up, or reduced-motion)
+  useEffect(() => {
+    if (viewMode !== 'group' || sleeping || prefersReducedMotion()) return;
+
+    const interval = window.setInterval(() => {
+      setActors((prev) => {
+        const idleIds = PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !prev[id].walking);
+        if (idleIds.length === 0) return prev;
+
+        const moveCount = Math.random() < 0.45 && idleIds.length >= 2 ? 2 : 1;
+        const next: Record<PlushieId, RoamActor> = { ...prev };
+
+        for (let m = 0; m < moveCount; m += 1) {
+          const pickIdx = Math.floor(Math.random() * idleIds.length);
+          const id = idleIds.splice(pickIdx, 1)[0];
+          const curr = next[id];
+          if (!curr) continue;
+
+          // Try up to 10 spots to keep natural personal space
+          let chosenX = curr.x;
+          let chosenY = curr.y;
+          let found = false;
+
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            const onCouch = Math.random() < 0.34;
+            const nx = onCouch ? 16 + Math.random() * 68 : 12 + Math.random() * 76;
+            const ny = onCouch ? 58 + Math.random() * 3.5 : 72 + Math.random() * 17;
+
+            const tooClose = PLUSHIE_ROSTER.some((other) => {
+              if (other.id === id) return false;
+              const o = next[other.id];
+              return Math.hypot((nx - o.x) * 0.9, (ny - o.y) * 1.4) < 13;
+            });
+            if (!tooClose) {
+              chosenX = nx;
+              chosenY = ny;
+              found = true;
+              break;
+            }
+          }
+
+          if (!found) continue;
+          const dist = Math.hypot(chosenX - curr.x, chosenY - curr.y);
+          const duration = Math.min(3.1, Math.max(1.6, 1.3 + dist * 0.04));
+
+          next[id] = {
+            x: chosenX,
+            y: chosenY,
+            facing: chosenX < curr.x ? -1 : 1,
+            walking: true,
+            moveDuration: duration,
+          };
+
+          const existingTimer = walkTimersRef.current[id];
+          if (typeof existingTimer === 'number') window.clearTimeout(existingTimer);
+          walkTimersRef.current[id] = window.setTimeout(() => {
+            setActors((latest) => ({
+              ...latest,
+              [id]: { ...latest[id], walking: false },
+            }));
+          }, Math.round(duration * 1000) + 60);
+        }
+
+        return next;
+      });
+    }, 2100);
+
+    return () => window.clearInterval(interval);
+  }, [viewMode, sleeping]);
+
+  // Spawn floating ❤️ (cuddle) & 🍪 (snack) request bubbles gently
+  useEffect(() => {
+    if (sleeping) {
+      setNeeds({});
+      return;
+    }
+
+    const seedTimer = window.setTimeout(() => {
+      setNeeds((prev) => {
+        if (Object.keys(prev).length > 0) return prev;
+        const pool = [...PLUSHIE_ROSTER.map((p) => p.id)].sort(() => Math.random() - 0.5);
+        const first = pool[0];
+        const second = pool[1];
+        const seeded: Partial<Record<PlushieId, 'cuddle' | 'snack'>> = {};
+        if (first) seeded[first] = 'cuddle';
+        if (second) seeded[second] = hasSnacksRef.current ? 'snack' : 'cuddle';
+        return seeded;
+      });
+    }, 900);
+
+    const spawner = window.setInterval(() => {
+      setNeeds((prev) => {
+        const activeCount = Object.keys(prev).length;
+        if (activeCount >= 3) return prev;
+        const candidates = PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !prev[id]);
+        if (candidates.length === 0) return prev;
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        const cuddleChance = hasSnacksRef.current ? 0.65 : 0.85;
+        return {
+          ...prev,
+          [pick]: Math.random() < cuddleChance ? 'cuddle' : 'snack',
+        };
+      });
+    }, 4200);
+
+    return () => {
+      window.clearTimeout(seedTimer);
+      window.clearInterval(spawner);
+    };
+  }, [sleeping]);
+
   const handleKidTap = (id: PlushieId) => {
     tapSeqRef.current += 1;
     const seq = tapSeqRef.current;
 
-    setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
-    setBurstHeart({ id, key: seq });
-    setActiveQuip({
-      id,
-      text: pickPlushieQuip(id, seq),
-      key: seq,
-    });
+    const activeNeed = needs[id];
+    const kind: CareInteractKind =
+      activeNeed === 'cuddle'
+        ? 'cuddle_bubble'
+        : activeNeed === 'snack'
+          ? 'snack_bubble'
+          : 'cuddle';
 
+    if (activeNeed) {
+      setNeeds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
+
+    const result = onCareInteract({ id, kind });
+    const awarded = result?.heartsAwarded ?? heartsPerTap;
+    const quipText = result?.customQuip ?? pickPlushieQuip(id, seq);
+
+    setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+    setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind }]);
+
+    const popTimer = window.setTimeout(() => {
+      setPopups((curr) => curr.filter((p) => p.key !== seq));
+    }, 960);
+    popupTimersRef.current.push(popTimer);
+
+    setActiveQuip({ id, text: quipText, key: seq });
     if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
     quipTimerRef.current = window.setTimeout(() => {
       setActiveQuip((curr) => (curr?.key === seq ? null : curr));
     }, 2400);
-
-    onTapPlushie(id);
   };
 
-  const renderPlushieActor = (id: PlushieId, size: number, staggerIdx: number) => {
+  const renderPlushieContent = (id: PlushieId, size: number, staggerIdx: number) => {
     const isSelected = id === selectedId;
     const hopCount = hopCounts[id] ?? 0;
     const outfitId = getPlushieOutfit(petState, id);
     const info = getPlushieInfo(id);
-    const hasHeart = burstHeart?.id === id;
+    const actor = actors[id];
+    const activeNeed = needs[id];
+    const kidPopups = popups.filter((p) => p.id === id);
 
     return (
       <motion.button
         key={`${id}-${hopCount}-${showFeedBurst ? feedBurstKey : 0}`}
         type="button"
         className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'}`}
-        aria-label={`Pet ${info.name}`}
+        aria-label={
+          activeNeed === 'cuddle'
+            ? `Cuddle ${info.name} for bonus hearts`
+            : activeNeed === 'snack'
+              ? `Feed ${info.name}`
+              : `Pet ${info.name}`
+        }
         initial={false}
         animate={
           showFeedBurst
@@ -122,22 +317,46 @@ export function PlushieRoomScene({
         whileTap={{ scale: 0.9 }}
         onClick={() => handleKidTap(id)}
       >
+        {/* Floating request bubble (never flipped with sprite) */}
+        {!sleeping && activeNeed && (
+          <span
+            className={`room-need-bubble ${activeNeed}`}
+            aria-hidden="true"
+          >
+            {activeNeed === 'cuddle' ? (
+              <Heart size={12} fill="currentColor" strokeWidth={2.2} />
+            ) : (
+              <Cookie size={12} strokeWidth={2.2} />
+            )}
+          </span>
+        )}
+
+        {/* Rising +N ❤️ popups (never flipped with sprite) */}
         <AnimatePresence>
-          {hasHeart && (
+          {kidPopups.map((popup) => (
             <motion.span
-              key={burstHeart!.key}
-              className="room-mini-heart"
-              initial={{ opacity: 0, y: 6, scale: 0.6 }}
-              animate={{ opacity: [0, 1, 0], y: -22, scale: 1.1 }}
+              key={popup.key}
+              className={`room-heart-float ${popup.kind !== 'cuddle' ? 'bonus' : ''}`}
+              initial={{ opacity: 0, y: 4, scale: 0.7 }}
+              animate={{ opacity: [0, 1, 1, 0], y: -28, scale: 1.06 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.85, ease: 'easeOut' }}
+              transition={{ duration: 0.92, ease: 'easeOut' }}
               aria-hidden="true"
             >
-              <Heart size={15} fill="currentColor" strokeWidth={2} />
+              +{popup.amount} <Heart size={10} fill="currentColor" strokeWidth={2} />
             </motion.span>
-          )}
+          ))}
         </AnimatePresence>
-        <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
+
+        {/* Inner sprite handles facing flip & waddle walk animation */}
+        <span
+          className={`room-plushie-sprite ${actor?.walking && viewMode === 'group' && !sleeping ? 'is-walking' : ''}`}
+          style={{
+            transform: viewMode === 'group' ? `scaleX(${actor?.facing ?? 1})` : 'none',
+          }}
+        >
+          <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
+        </span>
       </motion.button>
     );
   };
@@ -153,10 +372,10 @@ export function PlushieRoomScene({
       {/* Dim cozy overlay when napping */}
       {sleeping && <div className="room-nap-tint" aria-hidden="true" />}
 
-      {/* Back-wall SVG architecture & decor props */}
+      {/* Back-wall SVG architecture & decor props (matched 360x272 aspect so nothing crops) */}
       <svg
         className="room-backdrop-svg"
-        viewBox="0 0 360 236"
+        viewBox="0 0 360 272"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
@@ -168,10 +387,10 @@ export function PlushieRoomScene({
         </defs>
 
         {/* Baseboard molding */}
-        <rect x="0" y="138" width="360" height="7" fill={theme.palette.benchEdge} opacity="0.28" />
+        <rect x="0" y="159" width="360" height="7" fill={theme.palette.benchEdge} opacity="0.28" />
 
         {/* Window centered on back wall */}
-        <g transform="translate(136, 26)">
+        <g transform="translate(136, 28)">
           <rect
             x="0"
             y="0"
@@ -203,24 +422,8 @@ export function PlushieRoomScene({
               <ellipse cx="44" cy="42" rx="9.5" ry="5.5" fill="#FFFFFF" opacity="0.65" />
             </g>
           )}
-          {/* Window panes */}
-          <line
-            x1="44"
-            y1="2"
-            x2="44"
-            y2="66"
-            stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'}
-            strokeWidth="2.5"
-          />
-          <line
-            x1="2"
-            y1="35"
-            x2="86"
-            y2="35"
-            stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'}
-            strokeWidth="2.5"
-          />
-          {/* Window sill */}
+          <line x1="44" y1="2" x2="44" y2="66" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
+          <line x1="2" y1="35" x2="86" y2="35" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
           <rect x="-5" y="66" width="98" height="6" rx="3" fill={isDarkTheme ? '#6B6275' : '#DEC8B6'} />
         </g>
 
@@ -228,11 +431,9 @@ export function PlushieRoomScene({
         {activeDecor.has('bookshelf') && (
           <g transform="translate(246, 30)">
             <rect x="0" y="26" width="74" height="6" rx="3" fill="#B68B6B" />
-            {/* Tiny books */}
             <rect x="8" y="10" width="8" height="16" rx="1.5" fill="#D66E63" />
             <rect x="17" y="6" width="7" height="20" rx="1.5" fill="#5F8D6E" />
             <rect x="25" y="12" width="9" height="14" rx="1.5" fill="#E3AA4B" />
-            {/* Tiny framed Polaroid */}
             <rect x="44" y="3" width="20" height="23" rx="2" fill="#FFFFFF" stroke="#E0D2C5" strokeWidth="1" />
             <rect x="47" y="6" width="14" height="14" rx="1" fill="#F2CFC6" />
           </g>
@@ -240,17 +441,13 @@ export function PlushieRoomScene({
 
         {/* Record player on right wall floating vinyl shelf */}
         {activeDecor.has('record_player') && (
-          <g transform="translate(242, 72)">
-            {/* Floating oak vinyl shelf */}
+          <g transform="translate(242, 78)">
             <rect x="0" y="22" width="68" height="7" rx="3" fill="#B88E6F" />
-            {/* Turntable body */}
             <rect x="9" y="8" width="50" height="14" rx="3.5" fill="#E7C8B5" stroke="#B68B6B" strokeWidth="1.5" />
             <ellipse cx="28" cy="11" rx="13" ry="4.5" fill="#2A2422" />
             <ellipse cx="28" cy="11" rx="3.5" ry="1.4" fill="#D66E63" />
-            {/* Tonearm & knob */}
             <line x1="48" y1="9" x2="38" y2="12" stroke="#6F564A" strokeWidth="1.4" strokeLinecap="round" />
             <circle cx="51" cy="16" r="2.2" fill="#6F564A" />
-            {/* Floating music note */}
             {!sleeping && (
               <g className="room-music-note" fill={isDarkTheme ? '#F6D48A' : '#B9645B'}>
                 <text x="58" y="10" fontSize="13" fontWeight="700">♪</text>
@@ -261,21 +458,16 @@ export function PlushieRoomScene({
 
         {/* Potted monstera plant on a tall mid-century oak stand */}
         {activeDecor.has('potted_plant') && (
-          <g transform="translate(28, 48)">
-            {/* Splayed oak stand legs (rest on floor in closeup, tuck behind couch in group) */}
-            <line x1="15" y1="64" x2="10" y2="98" stroke="#9E7454" strokeWidth="3.2" strokeLinecap="round" />
-            <line x1="41" y1="64" x2="46" y2="98" stroke="#9E7454" strokeWidth="3.2" strokeLinecap="round" />
-            {/* Monstera fronds */}
+          <g transform="translate(28, 60)">
+            <line x1="15" y1="64" x2="10" y2="104" stroke="#9E7454" strokeWidth="3.2" strokeLinecap="round" />
+            <line x1="41" y1="64" x2="46" y2="104" stroke="#9E7454" strokeWidth="3.2" strokeLinecap="round" />
             <path d="M26 37 C22 18 12 8 6 12 C4 20 14 31 24 37 Z" fill="#528258" />
             <path d="M27 37 C24 14 24 4 32 5 C37 12 34 25 29 37 Z" fill="#6A9A6E" />
             <path d="M30 37 C36 18 46 9 52 14 C53 23 43 32 32 37 Z" fill="#528258" />
             <path d="M24 38 C12 28 2 24 2 30 C4 36 14 39 23 40 Z" fill="#7AAE7E" />
-            {/* Subtle monstera veins/cutouts */}
             <path d="M12 16 L22 31 M30 11 L28 32 M46 18 L34 32" stroke="#9EC7A0" strokeWidth="1" strokeLinecap="round" opacity="0.55" />
-            {/* Terracotta pot & rim */}
             <path d="M12 38 L44 38 L40 62 L16 62 Z" fill="#C97E67" />
             <rect x="10" y="35" width="36" height="6" rx="2.5" fill="#B56A54" />
-            {/* Wooden plant stand cradle */}
             <rect x="10" y="60" width="36" height="5" rx="2" fill="#B88E6F" />
           </g>
         )}
@@ -306,14 +498,14 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Cozy bench behind back plushie row (group mode only) */}
+        {/* Cozy bench behind roaming couch sitters (group mode only) */}
         {viewMode === 'group' && (
           <g>
             <rect
               x="28"
-              y="118"
+              y="136"
               width="304"
-              height="40"
+              height="42"
               rx="14"
               fill={theme.palette.bench}
               stroke={theme.palette.benchEdge}
@@ -321,9 +513,9 @@ export function PlushieRoomScene({
             />
             <rect
               x="22"
-              y="140"
+              y="160"
               width="316"
-              height="16"
+              height="18"
               rx="8"
               fill={theme.palette.bench}
               stroke={theme.palette.benchEdge}
@@ -337,16 +529,16 @@ export function PlushieRoomScene({
           <g>
             <ellipse
               cx="180"
-              cy="200"
+              cy="228"
               rx={viewMode === 'group' ? 148 : 96}
-              ry={viewMode === 'group' ? 25 : 18}
+              ry={viewMode === 'group' ? 28 : 20}
               fill={theme.palette.rugRim}
             />
             <ellipse
               cx="180"
-              cy="200"
+              cy="228"
               rx={viewMode === 'group' ? 138 : 86}
-              ry={viewMode === 'group' ? 19 : 13}
+              ry={viewMode === 'group' ? 21 : 14}
               fill={theme.palette.rug}
             />
           </g>
@@ -398,38 +590,45 @@ export function PlushieRoomScene({
         </AnimatePresence>
       </div>
 
-      {/* Plushie actors */}
+      {/* Roaming Plushie Actors */}
       {viewMode === 'group' ? (
-        <div className="room-crew-layers">
-          <div className="room-row back">
-            {BACK_ROW.map((id, idx) => renderPlushieActor(id, 54, idx))}
-          </div>
-          <div className="room-row front">
-            {FRONT_ROW.map((id, idx) => renderPlushieActor(id, 58, idx + 5))}
-          </div>
+        <div className="room-roam-layer">
+          {PLUSHIE_ROSTER.map((kid, idx) => {
+            const actor = actors[kid.id];
+            const size = actor.y < 68 ? 50 : 54;
+            return (
+              <div
+                key={kid.id}
+                className="room-roam-actor"
+                style={{
+                  left: `${actor.x}%`,
+                  top: `${actor.y}%`,
+                  zIndex: Math.round(actor.y),
+                  transitionDuration: `${actor.moveDuration}s`,
+                }}
+              >
+                {renderPlushieContent(kid.id, size, idx)}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="room-closeup-layer">
-          {renderPlushieActor(selectedId, 146, 0)}
+          {renderPlushieContent(selectedId, 146, 0)}
         </div>
       )}
 
       {/* Low wooden tea table with two steaming mugs (foreground center) */}
       {activeDecor.has('tea_table') && viewMode === 'group' && (
         <svg className="room-tea-foreground" viewBox="0 0 84 30" aria-hidden="true">
-          {/* Tiny wooden legs */}
           <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
           <line x1="62" y1="21" x2="65" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
-          {/* Table edge & top */}
           <ellipse cx="42" cy="20" rx="34" ry="7.2" fill="#B58B69" />
           <ellipse cx="42" cy="17" rx="34" ry="6.8" fill="#CFA581" />
-          {/* White mug */}
           <rect x="26" y="9" width="10" height="8.5" rx="2.2" fill="#FFFFFF" stroke="#E0CFC1" strokeWidth="1" />
           <path d="M36 11 C39 11 39 15 36 15" fill="none" stroke="#E0CFC1" strokeWidth="1.2" />
-          {/* Dusty rose mug */}
           <rect x="48" y="9" width="10" height="8.5" rx="2.2" fill="#F2CFC6" stroke="#D39D92" strokeWidth="1" />
           <path d="M58 11 C61 11 61 15 58 15" fill="none" stroke="#D39D92" strokeWidth="1.2" />
-          {/* Gentle steam wisps */}
           {!sleeping && (
             <g fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.72">
               <path d="M30 7 C29 5 32 4 30 2" />

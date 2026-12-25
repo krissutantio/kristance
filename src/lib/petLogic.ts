@@ -700,3 +700,175 @@ export function toggleActiveDecor(
   else active.add(decorId);
   return [...active];
 }
+
+// ---------------------------------------------------------------------------
+// Phase B: Interactive Cozy Care Economy (Hearts & Cuddle Power Upgrades)
+// ---------------------------------------------------------------------------
+
+export type CareUpgradeId =
+  | 'soft_paws'
+  | 'cozy_blanket'
+  | 'snack_crumb_joy'
+  | 'lullaby_box'
+  | 'snuggle_pile';
+
+export interface CareUpgradeItem {
+  id: CareUpgradeId;
+  label: string;
+  subtitle: string;
+  effectLabel: string;
+  baseCost: number;
+  costGrowth: number;
+  maxLevel: number;
+}
+
+export const CARE_UPGRADES: CareUpgradeItem[] = [
+  {
+    id: 'soft_paws',
+    label: 'Fluffier Hugs',
+    subtitle: 'Every tap gives extra cozy warmth',
+    effectLabel: '+1 ❤️ per cuddle tap',
+    baseCost: 15,
+    costGrowth: 1.65,
+    maxLevel: 25,
+  },
+  {
+    id: 'cozy_blanket',
+    label: 'Heart Magnet',
+    subtitle: 'Answering ❤️ requests pays huge',
+    effectLabel: '+5 ❤️ per ❤️ request bubble',
+    baseCost: 30,
+    costGrowth: 1.7,
+    maxLevel: 20,
+  },
+  {
+    id: 'snack_crumb_joy',
+    label: 'Happy Tummies',
+    subtitle: 'Bigger joy every time you share a snack',
+    effectLabel: '+15 ❤️ per snack fed',
+    baseCost: 45,
+    costGrowth: 1.75,
+    maxLevel: 15,
+  },
+  {
+    id: 'lullaby_box',
+    label: 'Music Box',
+    subtitle: 'Crew gathers ❤️ while you are away (12h cap)',
+    effectLabel: '+2 ❤️/min while away',
+    baseCost: 60,
+    costGrowth: 1.8,
+    maxLevel: 20,
+  },
+  {
+    id: 'snuggle_pile',
+    label: 'Snuggle Pile',
+    subtitle: 'All 10 kids multiply every ❤️ together',
+    effectLabel: '+25% to all ❤️ earned',
+    baseCost: 180,
+    costGrowth: 2.1,
+    maxLevel: 10,
+  },
+];
+
+export function getCareUpgradeLevel(
+  upgrades: Record<string, number> | null | undefined,
+  id: CareUpgradeId,
+): number {
+  const item = CARE_UPGRADES.find((u) => u.id === id);
+  if (!item || !upgrades) return 0;
+  const raw = upgrades[id];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(item.maxLevel, Math.floor(raw)));
+}
+
+export function getCareUpgradeCost(id: CareUpgradeId, currentLevel: number): number {
+  const item = CARE_UPGRADES.find((u) => u.id === id);
+  if (!item) return 0;
+  const safeLevel = Math.max(0, Math.floor(currentLevel));
+  return Math.round(item.baseCost * Math.pow(item.costGrowth, safeLevel));
+}
+
+export interface CareStats {
+  multiplier: number;
+  heartsPerTap: number;
+  heartsPerCuddleBubble: number;
+  heartsPerSnack: number;
+  passiveHeartsPerMin: number;
+}
+
+export function computeCareStats(
+  upgrades: Record<string, number> | null | undefined,
+): CareStats {
+  const softPaws = getCareUpgradeLevel(upgrades, 'soft_paws');
+  const blanket = getCareUpgradeLevel(upgrades, 'cozy_blanket');
+  const snackJoy = getCareUpgradeLevel(upgrades, 'snack_crumb_joy');
+  const lullaby = getCareUpgradeLevel(upgrades, 'lullaby_box');
+  const snuggle = getCareUpgradeLevel(upgrades, 'snuggle_pile');
+
+  const multiplier = 1 + 0.25 * snuggle;
+  return {
+    multiplier,
+    heartsPerTap: Math.max(1, Math.round((1 + softPaws) * multiplier)),
+    heartsPerCuddleBubble: Math.max(1, Math.round((1 + softPaws + 5 + 5 * blanket) * multiplier)),
+    heartsPerSnack: Math.max(1, Math.round((15 + 15 * snackJoy) * multiplier)),
+    passiveHeartsPerMin: Math.round(2 * lullaby * multiplier),
+  };
+}
+
+export function computeAwayHearts(params: {
+  upgrades: Record<string, number> | null | undefined;
+  lastCollectedAt: string | null | undefined;
+  nowMs?: number;
+}): number {
+  const stats = computeCareStats(params.upgrades);
+  if (stats.passiveHeartsPerMin <= 0 || !params.lastCollectedAt) return 0;
+  const lastMs = Date.parse(params.lastCollectedAt);
+  if (!Number.isFinite(lastMs)) return 0;
+  const nowMs = params.nowMs ?? Date.now();
+  const elapsedMin = Math.max(0, Math.min(720, (nowMs - lastMs) / 60_000));
+  return Math.floor(elapsedMin * stats.passiveHeartsPerMin);
+}
+
+export function computeCareUpgradePurchase(params: {
+  heartsCount: number;
+  upgrades: Record<string, number> | null | undefined;
+  upgradeId: CareUpgradeId;
+}): {
+  nextHeartsCount: number;
+  nextUpgrades: Record<string, number>;
+  upgrade: CareUpgradeItem;
+  newLevel: number;
+  cost: number;
+} {
+  const upgrade = CARE_UPGRADES.find((u) => u.id === params.upgradeId);
+  if (!upgrade) throw new Error('Upgrade not found.');
+  const currentLevel = getCareUpgradeLevel(params.upgrades, upgrade.id);
+  if (currentLevel >= upgrade.maxLevel) {
+    throw new Error(`${upgrade.label} is already at max level.`);
+  }
+  const cost = getCareUpgradeCost(upgrade.id, currentLevel);
+  if (params.heartsCount < cost) {
+    throw new Error(
+      `Need ${formatHeartCount(cost)} ❤️ for ${upgrade.label} (${formatHeartCount(params.heartsCount)} available).`,
+    );
+  }
+  const newLevel = currentLevel + 1;
+  return {
+    nextHeartsCount: params.heartsCount - cost,
+    nextUpgrades: {
+      ...(params.upgrades ?? {}),
+      [upgrade.id]: newLevel,
+    },
+    upgrade,
+    newLevel,
+    cost,
+  };
+}
+
+export function formatHeartCount(n: number): string {
+  const safe = Math.max(0, Math.floor(n));
+  if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (safe >= 10_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  if (safe >= 1_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(safe);
+}

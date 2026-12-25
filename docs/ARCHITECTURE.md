@@ -29,6 +29,15 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Phase B architecture: Interactive Cozy Care Plushie Room
+
+- `supabase/migrations/012_v2_cozy_care_upgrades.sql`: Adds `hearts_count`, `total_hearts_earned`, `care_upgrades` (JSONB level map), and `last_hearts_collected_at` on `public.pet_state` with explicit least-privilege grants for `authenticated` and `service_role`.
+- **Two-currency economy (`src/lib/petLogic.ts`):**
+  - **Hearts (❤️):** Earned by cuddling kids, popping floating `❤️` request bubbles, feeding snacks, and passive *Music Box* generation while away (12-hour cap). Spent on 5 Cookie-Clicker-style upgrades (`soft_paws`, `cozy_blanket`, `snack_crumb_joy`, `lullaby_box`, `snuggle_pile`).
+  - **Snacks (🍪):** Earned exclusively from real-world couple moments (hourly clips, once-a-day OOTD, Daily Question) and spent on feeding the crew, Snack Shop outfits, room themes, and decor.
+- `src/lib/petApi.ts`: Adds batched `recordPlushieCare`, atomic `buyCareUpgrade` (folding any pending optimistic tap deltas before deducting), `collectAwayHearts`, and snack feeding Heart rewards.
+- `src/components/PlushieRoomScene.tsx`: Autonomous roaming engine (personal-space checks, facing flip isolated from bubbles/popups, z-index depth sorting by `y`), floating `❤️` / `🍪` request bubbles (max 3 active), rising `+N ❤️` heart popups, and matched `360×272` backdrop SVG preventing edge cropping on narrow iPhones.
+
 ## V2 Step 3 architecture: Immersive Plushie Room
 
 - `supabase/migrations/011_v2_plushie_room.sql`: Adds `room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, and `total_pets` on `public.pet_state` with explicit least-privilege grants for `authenticated` and `service_role`.

@@ -1,41 +1,61 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Cookie, Flame, Lock, Sparkles, Trophy, X } from 'lucide-react';
+import {
+  Check,
+  Cookie,
+  Flame,
+  Heart,
+  Lock,
+  Music,
+  Sparkles,
+  Trophy,
+  Users,
+  X,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import {
+  buyCareUpgrade,
   buyPetOutfit,
   buyRoomDecor,
   buyRoomTheme,
+  collectAwayHearts,
   ensurePetState,
   feedPetCrew,
-  recordPlushiePets,
+  recordPlushieCare,
   selectRoomTheme,
   toggleRoomDecorItem,
   updatePetLook,
 } from '../lib/petApi';
 import {
+  CARE_UPGRADES,
   DAILY_TASK_TARGETS,
   PET_OUTFITS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
   ROOM_THEMES,
   STREAK_MILESTONES,
+  computeAwayHearts,
+  computeCareStats,
   computePetMood,
+  formatHeartCount,
   getActiveStreakDays,
+  getCareUpgradeCost,
+  getCareUpgradeLevel,
   getNextStreakOutfit,
   getOutfitInfo,
   getPartnerDailyProgress,
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
+  type CareUpgradeId,
   type PlushieId,
   type RoomThemeId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
 import { getLocalDateString } from '../lib/timeline';
 import { PlushieArt } from './PlushieArt';
-import { PlushieRoomScene } from './PlushieRoomScene';
+import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
 
 interface PetsScreenProps {
@@ -44,25 +64,44 @@ interface PetsScreenProps {
   partner: Profile | null;
 }
 
-type PetsPanelTab = 'wardrobe' | 'decor' | 'streak';
+type PetsPanelTab = 'upgrades' | 'wardrobe' | 'decor' | 'streak';
+
+function UpgradeGlyph({ id }: { id: CareUpgradeId }) {
+  const props = { size: 17, strokeWidth: 2.1, 'aria-hidden': true as const };
+  switch (id) {
+    case 'soft_paws':
+      return <Heart {...props} />;
+    case 'cozy_blanket':
+      return <Sparkles {...props} />;
+    case 'snack_crumb_joy':
+      return <Cookie {...props} />;
+    case 'lullaby_box':
+      return <Music {...props} />;
+    case 'snuggle_pile':
+      return <Users {...props} />;
+  }
+}
 
 export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
   const [todayDate] = useState(() => getLocalDateString());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
   );
   const [loading, setLoading] = useState(() => !readOfflineCache<PetStateRow>(cacheKey));
   const [busy, setBusy] = useState(false);
   const [viewMode, setViewMode] = useState<'group' | 'closeup'>('group');
-  const [panelTab, setPanelTab] = useState<PetsPanelTab>('wardrobe');
+  const [panelTab, setPanelTab] = useState<PetsPanelTab>('upgrades');
   const [feedBurstKey, setFeedBurstKey] = useState(0);
   const [localPetBump, setLocalPetBump] = useState(0);
+  const [localHeartsBump, setLocalHeartsBump] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pendingPetsRef = useRef(0);
-  const petFlushTimerRef = useRef<number | null>(null);
+  const pendingHeartsRef = useRef(0);
+  const careFlushTimerRef = useRef<number | null>(null);
   const petStateRef = useRef<PetStateRow | null>(petState);
   petStateRef.current = petState;
 
@@ -76,6 +115,33 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
     }, 4800);
+  };
+
+  // Tick clock every 30s so passive Music Box hearts update live
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const flushPendingCare = () => {
+    const petDelta = pendingPetsRef.current;
+    const heartDelta = pendingHeartsRef.current;
+    const latest = petStateRef.current;
+    if ((petDelta <= 0 && heartDelta <= 0) || !latest) return;
+    pendingPetsRef.current = 0;
+    pendingHeartsRef.current = 0;
+    void recordPlushieCare(couple.id, petDelta, heartDelta, latest)
+      .then((updated) => {
+        setPetState(updated);
+        setLocalPetBump(0);
+        setLocalHeartsBump(0);
+        writeOfflineCache(cacheKey, updated);
+      })
+      .catch(() => {
+        // Restore pending counts on transient failure so taps aren't lost
+        pendingPetsRef.current += petDelta;
+        pendingHeartsRef.current += heartDelta;
+      });
   };
 
   useEffect(() => {
@@ -127,7 +193,16 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
     return () => {
       active = false;
-      if (petFlushTimerRef.current !== null) window.clearTimeout(petFlushTimerRef.current);
+      if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+      // Best-effort flush when leaving the Pets tab
+      const petDelta = pendingPetsRef.current;
+      const heartDelta = pendingHeartsRef.current;
+      const latest = petStateRef.current;
+      if ((petDelta > 0 || heartDelta > 0) && latest) {
+        pendingPetsRef.current = 0;
+        pendingHeartsRef.current = 0;
+        void recordPlushieCare(couple.id, petDelta, heartDelta, latest).catch(() => {});
+      }
       void supabase?.removeChannel(channel);
     };
   }, [couple.id, cacheKey]);
@@ -141,31 +216,79 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     [petState?.last_activity_at, couple.next_visit_at],
   );
 
-  const flushPendingPets = () => {
-    const delta = pendingPetsRef.current;
-    const latest = petStateRef.current;
-    if (delta <= 0 || !latest) return;
-    pendingPetsRef.current = 0;
-    void recordPlushiePets(couple.id, delta, latest)
-      .then((updated) => {
-        setPetState(updated);
-        setLocalPetBump(0);
-        writeOfflineCache(cacheKey, updated);
-      })
-      .catch(() => {});
+  const careStats = useMemo(
+    () => computeCareStats(petState?.care_upgrades),
+    [petState?.care_upgrades],
+  );
+
+  const awayHearts = useMemo(
+    () =>
+      computeAwayHearts({
+        upgrades: petState?.care_upgrades,
+        lastCollectedAt: petState?.last_hearts_collected_at,
+        nowMs,
+      }),
+    [petState?.care_upgrades, petState?.last_hearts_collected_at, nowMs],
+  );
+
+  const scheduleCareFlush = () => {
+    if (careFlushTimerRef.current !== null) {
+      window.clearTimeout(careFlushTimerRef.current);
+    }
+    careFlushTimerRef.current = window.setTimeout(flushPendingCare, 1400);
   };
 
-  const handleTapPlushieInRoom = (id: PlushieId) => {
-    pendingPetsRef.current += 1;
-    setLocalPetBump((n) => n + 1);
-
-    if (petFlushTimerRef.current !== null) {
-      window.clearTimeout(petFlushTimerRef.current);
+  const handleFeed = async () => {
+    if (!petState || petState.food_count <= 0 || busy) return;
+    setError(null);
+    setBusy(true);
+    if (careFlushTimerRef.current !== null) {
+      window.clearTimeout(careFlushTimerRef.current);
+      careFlushTimerRef.current = null;
     }
-    petFlushTimerRef.current = window.setTimeout(flushPendingPets, 1400);
+    const petDelta = pendingPetsRef.current;
+    const heartDelta = pendingHeartsRef.current;
+    pendingPetsRef.current = 0;
+    pendingHeartsRef.current = 0;
 
-    // Also update spotlight plushie quietly when tapping a different kid
-    if (petState && petState.featured_plushie !== id) {
+    try {
+      const { state: updated, message, heartsEarned } = await feedPetCrew(
+        couple.id,
+        profile.id,
+        partnerIds,
+        todayDate,
+        petState,
+        petDelta,
+        heartDelta,
+      );
+      setPetState(updated);
+      setLocalPetBump(0);
+      setLocalHeartsBump(0);
+      writeOfflineCache(cacheKey, updated);
+      setFeedBurstKey((k) => k + 1);
+      if (message) {
+        showToast(`${message} (+${formatHeartCount(heartsEarned)} ❤️)`);
+        fireCozyConfetti();
+      }
+    } catch (err) {
+      pendingPetsRef.current += petDelta;
+      pendingHeartsRef.current += heartDelta;
+      setError(formatError(err, 'Could not feed the crew.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCareInteract = ({
+    id,
+    kind,
+  }: {
+    id: PlushieId;
+    kind: CareInteractKind;
+  }): { heartsAwarded: number; customQuip?: string } => {
+    const latest = petStateRef.current;
+
+    if (latest && latest.featured_plushie !== id) {
       void updatePetLook(couple.id, { featured_plushie: id })
         .then((updated) => {
           setPetState(updated);
@@ -173,29 +296,108 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         })
         .catch(() => {});
     }
+
+    if (kind === 'snack_bubble') {
+      if (latest && latest.food_count > 0 && !busy) {
+        void handleFeed();
+        return {
+          heartsAwarded: careStats.heartsPerSnack,
+          customQuip: `Yum! +${formatHeartCount(careStats.heartsPerSnack)} ❤️`,
+        };
+      }
+      // Out of snacks → still give a sweet cuddle reward
+      pendingPetsRef.current += 1;
+      pendingHeartsRef.current += careStats.heartsPerTap;
+      setLocalPetBump((n) => n + 1);
+      setLocalHeartsBump((n) => n + careStats.heartsPerTap);
+      scheduleCareFlush();
+      return {
+        heartsAwarded: careStats.heartsPerTap,
+        customQuip: 'Out of snacks — post a clip or OOTD!',
+      };
+    }
+
+    const awarded =
+      kind === 'cuddle_bubble' ? careStats.heartsPerCuddleBubble : careStats.heartsPerTap;
+
+    pendingPetsRef.current += 1;
+    pendingHeartsRef.current += awarded;
+    setLocalPetBump((n) => n + 1);
+    setLocalHeartsBump((n) => n + awarded);
+    scheduleCareFlush();
+
+    return { heartsAwarded: awarded };
   };
 
-  const handleFeed = async () => {
-    if (!petState || petState.food_count <= 0) return;
+  const handleBuyUpgrade = async (upgradeId: CareUpgradeId) => {
+    if (!petState || busy) return;
     setError(null);
     setBusy(true);
+    if (careFlushTimerRef.current !== null) {
+      window.clearTimeout(careFlushTimerRef.current);
+      careFlushTimerRef.current = null;
+    }
+    const petDelta = pendingPetsRef.current;
+    const heartDelta = pendingHeartsRef.current;
+    pendingPetsRef.current = 0;
+    pendingHeartsRef.current = 0;
+
     try {
-      const { state: updated, message } = await feedPetCrew(
+      const { state: updated, upgrade, newLevel } = await buyCareUpgrade(
         couple.id,
-        profile.id,
-        partnerIds,
-        todayDate,
+        upgradeId,
         petState,
+        petDelta,
+        heartDelta,
       );
       setPetState(updated);
+      setLocalPetBump(0);
+      setLocalHeartsBump(0);
       writeOfflineCache(cacheKey, updated);
-      setFeedBurstKey((k) => k + 1);
-      if (message) {
-        showToast(message);
-        fireCozyConfetti();
-      }
+      fireCozyConfetti();
+      showToast(`${upgrade.label} upgraded to Lv ${newLevel}!`);
     } catch (err) {
-      setError(formatError(err, 'Could not feed the crew.'));
+      pendingPetsRef.current += petDelta;
+      pendingHeartsRef.current += heartDelta;
+      setError(formatError(err, 'Could not buy upgrade.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCollectAway = async () => {
+    if (!petState || awayHearts <= 0 || busy) return;
+    setError(null);
+    setBusy(true);
+    if (careFlushTimerRef.current !== null) {
+      window.clearTimeout(careFlushTimerRef.current);
+      careFlushTimerRef.current = null;
+    }
+    const petDelta = pendingPetsRef.current;
+    const heartDelta = pendingHeartsRef.current;
+    pendingPetsRef.current = 0;
+    pendingHeartsRef.current = 0;
+    const collected = awayHearts;
+
+    try {
+      const updated = await collectAwayHearts(
+        couple.id,
+        collected,
+        petState,
+        petDelta,
+        heartDelta,
+      );
+      setPetState(updated);
+      setLocalPetBump(0);
+      setLocalHeartsBump(0);
+      writeOfflineCache(cacheKey, updated);
+      setNowMs(Date.now());
+      fireCozyConfetti();
+      showToast(`Collected +${formatHeartCount(collected)} ❤️ from Music Box!`);
+    } catch (err) {
+      pendingPetsRef.current += petDelta;
+      pendingHeartsRef.current += heartDelta;
+      setError(formatError(err, 'Could not collect Music Box hearts.'));
     } finally {
       setBusy(false);
     }
@@ -357,6 +559,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   ]);
   const activeDecorSet = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
   const currentTheme = getRoomThemeInfo(petState.room_theme);
+  const displayedHearts = (petState.hearts_count ?? 0) + localHeartsBump;
 
   const activeStreak = getActiveStreakDays(
     petState.streak_days ?? 0,
@@ -390,13 +593,21 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       )}
 
       <section className="card pet-stage-card">
-        <div className="card-header" style={{ alignItems: 'center' }}>
-          <div style={{ minWidth: 0 }}>
-            <h2 className="card-title">{currentTheme.label}</h2>
-            <p className="card-desc">
-              {featured.name} ({featured.species}) · {currentOutfit.label}
-            </p>
+        <div className="card-header" style={{ alignItems: 'center', gap: 8 }}>
+          <div className="currency-pills">
+            <span className="currency-pill hearts">
+              <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+              <span>{formatHeartCount(displayedHearts)}</span>
+              {careStats.passiveHeartsPerMin > 0 && (
+                <span className="currency-rate">+{careStats.passiveHeartsPerMin}/m</span>
+              )}
+            </span>
+            <span className="currency-pill snacks">
+              <Cookie size={13} strokeWidth={2.2} aria-hidden="true" />
+              <span>{petState.food_count}</span>
+            </span>
           </div>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <button
               type="button"
@@ -426,8 +637,28 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           viewMode={viewMode}
           selectedId={featured.id}
           feedBurstKey={feedBurstKey}
-          onTapPlushie={handleTapPlushieInRoom}
+          heartsPerTap={careStats.heartsPerTap}
+          heartsPerCuddleBubble={careStats.heartsPerCuddleBubble}
+          heartsPerSnack={careStats.heartsPerSnack}
+          hasSnacks={petState.food_count > 0}
+          onCareInteract={handleCareInteract}
         />
+
+        {awayHearts > 0 && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.985 }}
+            className="away-collect-btn"
+            disabled={busy}
+            onClick={() => void handleCollectAway()}
+          >
+            <span className="inline-icon">
+              <Music size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span>Collect +{formatHeartCount(awayHearts)} hearts from Music Box</span>
+            </span>
+            <Heart size={14} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+          </motion.button>
+        )}
 
         <button
           type="button"
@@ -438,7 +669,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
           <span>
             {petState.food_count > 0
-              ? `Feed All 10 (${petState.food_count} snacks)`
+              ? `Feed All 10 (+${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
               : 'No snacks yet — post a clip or OOTD!'}
           </span>
         </button>
@@ -450,7 +681,16 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         </div>
       </section>
 
-      <div className="segmented-3" role="tablist" aria-label="Plushie room panels">
+      <div className="segmented-4" role="tablist" aria-label="Plushie room panels">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelTab === 'upgrades'}
+          className={`seg-btn ${panelTab === 'upgrades' ? 'active' : ''}`}
+          onClick={() => setPanelTab('upgrades')}
+        >
+          Upgrades
+        </button>
         <button
           type="button"
           role="tab"
@@ -467,20 +707,68 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           className={`seg-btn ${panelTab === 'decor' ? 'active' : ''}`}
           onClick={() => setPanelTab('decor')}
         >
-          Room Decor
+          Decor
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={panelTab === 'streak'}
-          className={`seg-btn inline-icon ${panelTab === 'streak' ? 'active' : ''}`}
-          style={{ justifyContent: 'center', gap: 4 }}
+          className={`seg-btn ${panelTab === 'streak' ? 'active' : ''}`}
           onClick={() => setPanelTab('streak')}
         >
-          <Flame size={13} strokeWidth={2.2} aria-hidden="true" />
-          <span>Streak ({activeStreak}d)</span>
+          Streak
         </button>
       </div>
+
+      {panelTab === 'upgrades' && (
+        <section className="card">
+          <div className="care-rate-strip">
+            <span>Tap: <strong>+{formatHeartCount(careStats.heartsPerTap)}</strong></span>
+            <span>Bubble: <strong>+{formatHeartCount(careStats.heartsPerCuddleBubble)}</strong></span>
+            <span>Away: <strong>+{careStats.passiveHeartsPerMin}/m</strong></span>
+          </div>
+
+          <div className="upgrade-list">
+            {CARE_UPGRADES.map((item) => {
+              const level = getCareUpgradeLevel(petState.care_upgrades, item.id);
+              const isMax = level >= item.maxLevel;
+              const cost = getCareUpgradeCost(item.id, level);
+              const canAfford = !isMax && displayedHearts >= cost;
+
+              return (
+                <div key={item.id} className="upgrade-row">
+                  <span className="upgrade-icon" aria-hidden="true">
+                    <UpgradeGlyph id={item.id} />
+                  </span>
+                  <div className="upgrade-meta">
+                    <div className="upgrade-title-row">
+                      <span className="upgrade-title">{item.label}</span>
+                      <span className="upgrade-level">Lv {level}</span>
+                    </div>
+                    <div className="upgrade-sub">{item.effectLabel}</div>
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={canAfford ? { scale: 0.94 } : undefined}
+                    className={`upgrade-buy-btn ${isMax ? 'maxed' : canAfford ? 'ready' : ''}`}
+                    disabled={busy || !canAfford}
+                    onClick={() => void handleBuyUpgrade(item.id)}
+                  >
+                    {isMax ? (
+                      <span>Max</span>
+                    ) : (
+                      <>
+                        <Heart size={11} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                        <span>{formatHeartCount(cost)}</span>
+                      </>
+                    )}
+                  </motion.button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {panelTab === 'wardrobe' && (
         <section className="card">
@@ -488,7 +776,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             <div>
               <h2 className="card-title">{featured.name}&apos;s Wardrobe</h2>
               <p className="card-desc">
-                Tap a kid to dress them — each keeps their own outfit.
+                {featured.species} · Wearing {currentOutfit.label}
               </p>
             </div>
             <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>

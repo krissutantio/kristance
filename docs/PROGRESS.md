@@ -37,6 +37,14 @@
 
 ## Changelog
 
+### 2026-12-24 — Phase B: Interactive Cozy Care Plushie Room & Upgrades
+- Added `supabase/migrations/012_v2_cozy_care_upgrades.sql` (`hearts_count`, `total_hearts_earned`, `care_upgrades`, `last_hearts_collected_at` on `pet_state` with explicit `authenticated` + `service_role` grants).
+- Extended `src/lib/petLogic.ts` & `scripts/test-pet.mjs` with the two-currency Cozy Care economy (**Hearts** from cuddling/bubbles/feeding/away Music Box + **Snacks** from real-world posts), 5 upgradable items (*Fluffier Hugs, Heart Magnet, Happy Tummies, Music Box, Snuggle Pile*), 12-hour capped passive hearts math, and compact number formatting.
+- Added `recordPlushieCare`, atomic `buyCareUpgrade`, `collectAwayHearts`, and feeding Heart rewards in `src/lib/petApi.ts`.
+- Upgraded `src/components/PlushieRoomScene.tsx` with autonomous roaming across couch & floor (depth-sorted, facing flip isolated from overlays), floating `❤️` / `🍪` request bubbles, rising `+N ❤️` heart popups, and matched `360×272` backdrop SVG coordinates.
+- Upgraded `src/components/PetsScreen.tsx` with live dual currency pills, Music Box away-hearts collect banner, debounced + unmount-flushed care syncing, and a 4-tab switcher (`Upgrades | Wardrobe | Decor | Streak`).
+- Updated `README.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`.
+
 ### 2026-12-24 — Phase A: Setlog-Style Synchronized Today Deck & Full-App Tab Declutter
 - Added DST-safe cross-timezone moment helpers in `src/lib/timeline.ts` (`getUtcHourBucket`, `getDayUtcBounds`, `formatHourInTimezone`, `formatSyncedHourBadge`, `buildSyncedMomentSlots`, and true-UTC `sortClipsChronologically`) with 4 new unit tests in `scripts/test-timeline.mjs`.
 - Created `src/components/MomentDeck.tsx`: stacked dual-video hourly viewer (Partner on top, You on bottom) starting at the earliest recorded hour of the day, matching both partners by real-world UTC hour (e.g. `7 AM PST · 10 AM EST`), with segmented hour progress bar, `< / >` arrows, swipe/edge-tap navigation, inline looping preview with per-pane mute toggles, neighbor pre-decryption, and `Play All` Day Vlog shortcut.
