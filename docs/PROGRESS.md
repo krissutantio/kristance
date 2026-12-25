@@ -33,6 +33,7 @@
 ## Post-v1 wishlist (do not build until requested)
 
 - Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue** → **Idea #5 Keepsake Visit Video** → **Idea #1 Open-When Capsules**.
+- **Per-partner interaction counter & weekly competition** — Track how much each person interacts with the plushie kiddos (cuddles, feeds, bubbles, etc.) and other app moments, with a cozy weekly head-to-head leaderboard.
 
 ## Changelog
 
