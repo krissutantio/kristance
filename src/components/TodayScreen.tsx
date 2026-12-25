@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, PenTool, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { PenTool, Shirt, X } from 'lucide-react';
 import { sendEmojiReaction, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
-import {
-  computeDailyQuestionState,
-  pickDailyQuestion,
-} from '../lib/dailyQuestion';
+import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
 import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
 import { isDoodleFresh } from '../lib/doodle';
 import { fetchDoodles } from '../lib/doodleApi';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
-import { awardClipPosted } from '../lib/petApi';
+import { awardClipPosted, awardOotdPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import {
@@ -30,6 +27,8 @@ import {
   type Couple,
   type DailyQuestionAnswerRow,
   type DoodleRow,
+  type OotdPostRow,
+  type OotdReactionRow,
   type PartnerCheckinRow,
   type Profile,
 } from '../lib/supabase';
@@ -43,19 +42,20 @@ import {
   sortClipsChronologically,
 } from '../lib/timeline';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
+import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
-import { DailyQuestionFlyer } from './DailyQuestionFlyer';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
 import { DatePickerModal } from './DatePickerModal';
 import { DoodleSheetModal } from './DoodleSheetModal';
+import type { MemoriesSubTab } from './MemoriesScreen';
 import { MomentDeck } from './MomentDeck';
+import { OotdComposerModal } from './OotdComposerModal';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
 import { PulseSheetModal } from './PulseSheetModal';
-import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 
 interface TodayScreenProps {
   profile: Profile;
@@ -63,8 +63,10 @@ interface TodayScreenProps {
   couple: Couple;
   storedKey: StoredCoupleKey;
   aesKey: CryptoKey;
+  isActiveTab?: boolean;
   onRecoverySaved: () => void;
   onProfileUpdated: () => void;
+  onOpenMemories?: (tab: MemoriesSubTab) => void;
 }
 
 export function TodayScreen({
@@ -73,8 +75,10 @@ export function TodayScreen({
   couple,
   storedKey,
   aesKey,
+  isActiveTab = true,
   onRecoverySaved,
   onProfileUpdated,
+  onOpenMemories,
 }: TodayScreenProps) {
   const [todayDate] = useState(() => getLocalDateString());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
@@ -85,6 +89,7 @@ export function TodayScreen({
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const jumpToBucketRef = useRef<number | null>(null);
   const didAutoSelectDateRef = useRef<string | null>(null);
+  const ootdInputRef = useRef<HTMLInputElement | null>(null);
 
   const myTz = useMemo(
     () => profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -114,13 +119,14 @@ export function TodayScreen({
   const [doodleOpen, setDoodleOpen] = useState(false);
   const [doodleInitialTab, setDoodleInitialTab] = useState<'draw' | 'board'>('draw');
   const [doodles, setDoodles] = useState<DoodleRow[]>([]);
-  const [dismissedFlyerKey, setDismissedFlyerKey] = useState<string | null>(() => {
-    try {
-      return window.sessionStorage.getItem(`kristance_dq_flyer_dismissed:${couple.id}`);
-    } catch {
-      return null;
-    }
+  const [ootdPosts, setOotdPosts] = useState<OotdPostRow[]>(() => {
+    const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+      `ootd:${couple.id}`,
+    );
+    return cached?.posts ?? [];
   });
+  const [pendingOotdFile, setPendingOotdFile] = useState<File | null>(null);
+
   const [seenDoodleId, setSeenDoodleId] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem(`kristance_seen_doodle:${couple.id}`);
@@ -152,6 +158,7 @@ export function TodayScreen({
     () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
     [couple.partner_a_id, couple.partner_b_id],
   );
+  const partnerName = partner?.display_name ?? 'Partner';
 
   // Refresh current hour every minute while app stays open
   useEffect(() => {
@@ -162,6 +169,15 @@ export function TodayScreen({
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Sync today's OOTD status from shared offline cache when returning to Today
+  useEffect(() => {
+    if (!isActiveTab) return;
+    const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+      `ootd:${couple.id}`,
+    );
+    if (cached?.posts) setOotdPosts(cached.posts);
+  }, [isActiveTab, couple.id]);
 
   useEffect(() => {
     let active = true;
@@ -433,7 +449,7 @@ export function TodayScreen({
           iv: clip.caption_iv,
         });
       } catch {
-        return 'Locked';
+        return 'Unavailable on this phone';
       }
     },
     [aesKey],
@@ -549,7 +565,6 @@ export function TodayScreen({
     void fetchDay(selectedDate);
   }, [selectedDate, fetchDay]);
 
-  // Keep offline metadata cache synced on local mutations & Realtime updates
   useEffect(() => {
     if (hydratedDateRef.current !== selectedDate) return;
     const rawRows = Object.values(reactions).flat().map((item) => item.row);
@@ -711,6 +726,15 @@ export function TodayScreen({
     return computeDailyQuestionState({ myAnswer: mine, partnerAnswer: theirs }).state;
   }, [dailyQAnswers, todayDate, profile.id]);
 
+  const myTodayOotd = useMemo(
+    () => ootdPosts.find((p) => p.local_date === todayDate && p.user_id === profile.id),
+    [ootdPosts, todayDate, profile.id],
+  );
+  const partnerTodayOotd = useMemo(
+    () => ootdPosts.find((p) => p.local_date === todayDate && p.user_id !== profile.id),
+    [ootdPosts, todayDate, profile.id],
+  );
+
   const promptsPaused = isCurrentlyPaused({
     prompts_paused: profile.prompts_paused ?? false,
     prompts_paused_until: profile.prompts_paused_until ?? null,
@@ -718,11 +742,16 @@ export function TodayScreen({
 
   const handleResumePrompts = async () => {
     if (!supabase) return;
+    setError(null);
     const { error: updErr } = await supabase
       .from('profiles')
       .update({ prompts_paused: false, prompts_paused_until: null })
       .eq('id', profile.id);
-    if (!updErr) onProfileUpdated();
+    if (updErr) {
+      setError(formatError(updErr, 'Could not resume prompts right now.'));
+      return;
+    }
+    onProfileUpdated();
   };
 
   const myCurrentClip = useMemo(
@@ -750,9 +779,7 @@ export function TodayScreen({
   };
 
   const handleRecordNow = () => {
-    if (!isToday) {
-      setSelectedDate(todayDate);
-    }
+    if (!isToday) setSelectedDate(todayDate);
     if (myCurrentClip) {
       setViewingClip({ clip: myCurrentClip });
       return;
@@ -824,7 +851,6 @@ export function TodayScreen({
     [couple.id],
   );
 
-  // Mark the latest doodle seen whenever the Doodle Board is open
   useEffect(() => {
     if (!doodleOpen || !doodles[0]) return;
     if (doodles[0].id !== seenDoodleId) {
@@ -840,7 +866,6 @@ export function TodayScreen({
       isDoodleFresh(doodles[0].created_at),
   );
 
-  const flyerKey = `${todayDate}:${todayDailyQState}`;
   const anyModalOpen = Boolean(
     viewingClip ||
       playingDay ||
@@ -848,22 +873,49 @@ export function TodayScreen({
       pulseOpen ||
       dailyQOpen ||
       doodleOpen ||
-      calendarOpen,
+      calendarOpen ||
+      pendingOotdFile,
   );
-  const showDailyQFlyer =
-    !loading &&
-    !anyModalOpen &&
-    (todayDailyQState === 'partner_only' || todayDailyQState === 'neither') &&
-    dismissedFlyerKey !== flyerKey;
+
+  const handleOotdTileClick = () => {
+    if (!myTodayOotd) {
+      if (ootdInputRef.current) {
+        ootdInputRef.current.value = '';
+        ootdInputRef.current.click();
+      }
+      return;
+    }
+    onOpenMemories?.('outfits');
+  };
+
+  const ootdSubtext =
+    myTodayOotd && partnerTodayOotd
+      ? 'Both posted · View'
+      : myTodayOotd
+        ? `Waiting for ${partnerName}`
+        : partnerTodayOotd
+          ? `${partnerName} posted · Add yours`
+          : "Snap today's fit";
 
   return (
     <>
+      <input
+        ref={ootdInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) setPendingOotdFile(picked);
+        }}
+      />
+
       {!storedKey.recoverySaved && recoveryCode && (
-        <section className="card" style={{ borderColor: 'var(--recovery-border)', background: 'var(--recovery-bg)' }}>
+        <section className="card recovery-callout">
           <div>
-            <h2 className="card-title" style={{ fontSize: 16 }}>Save your recovery code</h2>
+            <h2 className="card-title" style={{ fontSize: 17 }}>Save your recovery code</h2>
             <p className="card-desc">
-              Store this in Apple Passwords — if you ever switch phones or iOS clears data, this unlocks your encrypted clips.
+              Store this in Apple Passwords — if you ever switch phones or iOS clears data, this unlocks your encrypted scrapbook.
             </p>
           </div>
           <div className="mono-box">{recoveryCode}</div>
@@ -878,108 +930,26 @@ export function TodayScreen({
         </section>
       )}
 
-      <div className={`today-glance-row ${partner ? 'three-col' : 'two-col'}`}>
-        {partner && (
-          <PartnerPulseStrip
-            myProfile={profile}
-            partner={partner}
-            partnerStatus={partnerStatus}
-            myStatus={myStatus}
-            freshPartnerCheckin={freshPartnerCheckin}
-            compact
-            onOpen={() => setPulseOpen(true)}
-          />
-        )}
-
-        <DailyQuestionStrip
-          prompt={todayPrompt}
-          state={todayDailyQState}
-          compact
-          onOpen={() => {
-            void refreshDailyQuestions();
-            setDailyQOpen(true);
-          }}
+      {/* 1. Full-Width Atmospheric Partner Sky Postcard */}
+      {partner && (
+        <PartnerPulseStrip
+          myProfile={profile}
+          partner={partner}
+          partnerStatus={partnerStatus}
+          myStatus={myStatus}
+          freshPartnerCheckin={freshPartnerCheckin}
+          onOpen={() => setPulseOpen(true)}
         />
+      )}
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.985 }}
-          className={`doodle-glance-pill ${hasFreshPartnerDoodle ? 'has-fresh' : ''}`}
-          onClick={() => {
-            setDoodleInitialTab(hasFreshPartnerDoodle ? 'board' : 'draw');
-            if (doodles[0]) markLatestDoodleSeen(doodles[0].id);
-            void refreshDoodles();
-            setDoodleOpen(true);
-          }}
-        >
-          <div className="doodle-glance-top">
-            <PenTool size={12} strokeWidth={2.2} aria-hidden="true" />
-            <span>Doodle</span>
-          </div>
-          <div className="doodle-glance-sub">
-            {hasFreshPartnerDoodle
-              ? 'New!'
-              : doodles.length > 0
-                ? `${doodles.length} saved`
-                : 'Draw'}
-          </div>
-        </motion.button>
-      </div>
-
-      <div className="date-strip">
-        <div className="date-nav">
-          <button
-            type="button"
-            className="date-arrow"
-            aria-label="Previous day"
-            onClick={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
-          >
-            <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="date-label-btn"
-            aria-label="Open calendar to switch date"
-            onClick={() => setCalendarOpen(true)}
-          >
-            <CalendarDays size={13} strokeWidth={2.2} aria-hidden="true" />
-            <span>{formatDateHeader(selectedDate, todayDate)}</span>
-          </button>
-          <button
-            type="button"
-            className="date-arrow"
-            aria-label="Next day"
-            disabled={isToday}
-            onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
-          >
-            <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
-          </button>
+      {error && (
+        <div className="notice notice-danger" role="alert">
+          {error}
         </div>
-
-        <button type="button" className="record-pill-btn" onClick={handleRecordNow}>
-          {myCurrentClip ? 'My Clip' : '+ Record'}
-        </button>
-      </div>
-
-      {error && <div className="notice notice-danger">{error}</div>}
-      {rewardToast && (
-        <Portal>
-          <div className="floating-toast" role="status">
-            <span>{rewardToast}</span>
-            <button
-              type="button"
-              className="toast-close"
-              aria-label="Dismiss"
-              onClick={() => setRewardToast(null)}
-            >
-              <X size={16} strokeWidth={2.4} aria-hidden="true" />
-            </button>
-          </div>
-        </Portal>
       )}
 
       {promptsPaused && (
-        <div className="pause-banner">
+        <div className="pause-banner" role="status">
           <span>Prompts are paused</span>
           <button type="button" className="link-btn" onClick={() => void handleResumePrompts()}>
             Resume
@@ -987,238 +957,351 @@ export function TodayScreen({
         </div>
       )}
 
-      {loading ? (
-        <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '32px 16px' }}>
-          Loading moments...
-        </div>
-      ) : (
-        <MomentDeck
-          coupleId={couple.id}
-          slots={momentSlots}
-          activeIndex={activeSlotIndex}
-          onChangeIndex={setActiveSlotIndex}
-          myName={profile.display_name}
-          partnerName={partner?.display_name ?? 'Partner'}
-          myTz={myTz}
-          partnerTz={partner?.timezone}
-          isToday={isToday}
-          currentUtcBucket={currentUtcBucket}
-          captions={captions}
-          reactions={reactions}
-          aesKey={aesKey}
-          paused={Boolean(
-            viewingClip || playingDay || recordHour !== null || doodleOpen || calendarOpen,
-          )}
-          totalClipsCount={chronologicalClips.length}
-          onOpenClip={(clip, initialPanel) => setViewingClip({ clip, initialPanel })}
-          onQuickReact={handleQuickReact}
-          onRecordCurrentHour={handleRecordNow}
-          onPlayDayVlog={() => setPlayingDay(true)}
-        />
-      )}
-
-      {recordHour !== null && (
-        <ClipRecorderModal
-          coupleId={couple.id}
-          userId={profile.id}
-          aesKey={aesKey}
-          localDate={todayDate}
-          hourSlot={recordHour}
-          onUploaded={(newClip) => {
-            setRecordHour(null);
-            jumpToBucketRef.current = getUtcHourBucket(newClip.recorded_at);
-            setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [...prev, newClip]));
-            void decryptCaption(newClip).then((text) => {
-              if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
-            });
-            void awardClipPosted(couple.id, profile.id, partnerIds, todayDate, newClip.hour_slot)
-              .then(({ message }) => {
-                setRewardToast(message);
-                if (/streak|unlocked/i.test(message)) fireCozyConfetti();
-                setTimeout(() => setRewardToast(null), 5000);
-              })
-              .catch(() => {});
-            void notifyPartnerActivity('new_clip');
-            void trackWeeklyStat(couple.id, { clips: 1 });
-          }}
-          onClose={() => setRecordHour(null)}
-        />
-      )}
-
-      {viewingClip && (
-        <ClipViewerModal
-          clip={viewingClip.clip}
-          captionText={captions[viewingClip.clip.id] ?? null}
-          reactions={reactions[viewingClip.clip.id] ?? []}
-          posterName={
-            viewingClip.clip.user_id === profile.id
-              ? profile.display_name
-              : partner?.display_name ?? 'Partner'
-          }
-          myProfile={profile}
-          partnerProfile={partner}
-          coupleId={couple.id}
-          aesKey={aesKey}
-          initialPanel={viewingClip.initialPanel}
-          onReactionAdded={(row) => void handleReactionAdded(row)}
-          onReactionDeleted={handleReactionDeleted}
-          onClipDeleted={handleClipDeleted}
-          onClose={() => setViewingClip(null)}
-        />
-      )}
-
-      {playingDay && (
-        <DailyVlogPlayerModal
-          clips={chronologicalClips}
-          captions={captions}
-          reactions={reactions}
-          myProfile={profile}
-          partnerProfile={partner}
-          coupleId={couple.id}
-          aesKey={aesKey}
-          onReactionAdded={(row) => void handleReactionAdded(row)}
-          onReactionDeleted={handleReactionDeleted}
-          onClipDeleted={handleClipDeleted}
-          onClose={() => setPlayingDay(false)}
-        />
-      )}
-
-      {calendarOpen && (
-        <DatePickerModal
-          coupleId={couple.id}
-          myTz={myTz}
-          selectedDate={selectedDate}
-          todayDate={todayDate}
-          onSelectDate={(dateStr) => setSelectedDate(dateStr)}
-          onClose={() => setCalendarOpen(false)}
-        />
-      )}
-
-      <DailyQuestionFlyer
-        visible={showDailyQFlyer}
-        state={todayDailyQState}
-        partnerName={partner?.display_name ?? 'Partner'}
-        onOpen={() => {
-          void refreshDailyQuestions();
-          setDailyQOpen(true);
-        }}
-        onDismiss={() => {
-          setDismissedFlyerKey(flyerKey);
-          try {
-            window.sessionStorage.setItem(`kristance_dq_flyer_dismissed:${couple.id}`, flyerKey);
-          } catch {
-            // Ignore storage errors
-          }
-        }}
+      {/* 2. Hero Side-by-Side Portrait Polaroid Spread */}
+      <MomentDeck
+        coupleId={couple.id}
+        slots={momentSlots}
+        activeIndex={activeSlotIndex}
+        onChangeIndex={setActiveSlotIndex}
+        myName={profile.display_name}
+        partnerName={partnerName}
+        myTz={myTz}
+        partnerTz={partner?.timezone}
+        dateLabel={formatDateHeader(selectedDate, todayDate)}
+        isToday={isToday}
+        onPrevDay={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
+        onNextDay={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
+        onOpenCalendar={() => setCalendarOpen(true)}
+        hasCurrentClip={Boolean(myCurrentClip)}
+        loading={loading}
+        currentUtcBucket={currentUtcBucket}
+        captions={captions}
+        reactions={reactions}
+        aesKey={aesKey}
+        paused={anyModalOpen || !isActiveTab}
+        totalClipsCount={chronologicalClips.length}
+        onOpenClip={(clip, initialPanel) => setViewingClip({ clip, initialPanel })}
+        onQuickReact={handleQuickReact}
+        onRecordCurrentHour={handleRecordNow}
+        onPlayDayVlog={() => setPlayingDay(true)}
       />
 
-      {pulseOpen && partner && (
-        <PulseSheetModal
-          myProfile={profile}
-          partner={partner}
-          coupleId={couple.id}
-          aesKey={aesKey}
-          myStatus={myStatus}
-          partnerStatus={partnerStatus}
-          freshPartnerCheckin={freshPartnerCheckin}
-          myFreshCheckinKind={myFreshCheckinKind}
-          onAcknowledgeIncoming={() => {
-            if (!freshPartnerCheckin) return;
-            setAckCheckinId(freshPartnerCheckin.id);
-            setFreshPartnerCheckin(null);
-            try {
-              window.localStorage.setItem(
-                `kristance_ack_checkin:${couple.id}`,
-                freshPartnerCheckin.id,
+      {/* 3. Daily Keepsakes Shelf (Inline Wax-Seal Envelope + Fit & Doodle Pair) */}
+      <section className="today-keepsakes-shelf" aria-label="Daily keepsakes">
+        <DailyQuestionStrip
+          prompt={todayPrompt}
+          state={todayDailyQState}
+          partnerName={partnerName}
+          onOpen={() => {
+            void refreshDailyQuestions();
+            setDailyQOpen(true);
+          }}
+        />
+
+        <div className="today-keepsakes-pair">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            className={`keepsake-mini-card ootd ${partnerTodayOotd && !myTodayOotd ? 'is-ready' : ''}`}
+            onClick={handleOotdTileClick}
+          >
+            <span className="keepsake-mini-icon" aria-hidden="true">
+              <Shirt size={17} strokeWidth={2} />
+            </span>
+            <span className="keepsake-mini-body">
+              <span className="keepsake-mini-title">Today&apos;s Fit</span>
+              <span className="keepsake-mini-sub">{ootdSubtext}</span>
+            </span>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            className={`keepsake-mini-card doodle ${hasFreshPartnerDoodle ? 'is-ready' : ''}`}
+            onClick={() => {
+              setDoodleInitialTab(hasFreshPartnerDoodle ? 'board' : 'draw');
+              if (doodles[0]) markLatestDoodleSeen(doodles[0].id);
+              void refreshDoodles();
+              setDoodleOpen(true);
+            }}
+          >
+            <span className="keepsake-mini-icon" aria-hidden="true">
+              <PenTool size={17} strokeWidth={2} />
+            </span>
+            <span className="keepsake-mini-body">
+              <span className="keepsake-mini-title">Doodle</span>
+              <span className="keepsake-mini-sub">
+                {hasFreshPartnerDoodle
+                  ? `New from ${partnerName}!`
+                  : doodles.length > 0
+                    ? `${doodles.length} saved · Draw`
+                    : 'Leave a note'}
+              </span>
+            </span>
+          </motion.button>
+        </div>
+      </section>
+
+      <Portal>
+        <AnimatePresence>
+          {rewardToast && (
+            <motion.div
+              className="floating-toast"
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: -16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+            >
+              <span>{rewardToast}</span>
+              <button
+                type="button"
+                className="toast-close"
+                aria-label="Dismiss"
+                onClick={() => setRewardToast(null)}
+              >
+                <X size={16} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
+
+      <AnimatePresence>
+        {recordHour !== null && (
+          <ClipRecorderModal
+            coupleId={couple.id}
+            userId={profile.id}
+            aesKey={aesKey}
+            localDate={todayDate}
+            hourSlot={recordHour}
+            onUploaded={(newClip) => {
+              setRecordHour(null);
+              jumpToBucketRef.current = getUtcHourBucket(newClip.recorded_at);
+              setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [...prev, newClip]));
+              void decryptCaption(newClip).then((text) => {
+                if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
+              });
+              void awardClipPosted(couple.id, profile.id, partnerIds, todayDate, newClip.hour_slot)
+                .then(({ message }) => {
+                  setRewardToast(message);
+                  if (/streak|unlocked/i.test(message)) fireCozyConfetti();
+                  setTimeout(() => setRewardToast(null), 5000);
+                })
+                .catch(() => {});
+              void notifyPartnerActivity('new_clip');
+              void trackWeeklyStat(couple.id, { clips: 1 });
+            }}
+            onClose={() => setRecordHour(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pendingOotdFile && (
+          <OotdComposerModal
+            file={pendingOotdFile}
+            coupleId={couple.id}
+            userId={profile.id}
+            aesKey={aesKey}
+            localDate={todayDate}
+            onPosted={(post) => {
+              setPendingOotdFile(null);
+              setOotdPosts((prev) => {
+                const next = [post, ...prev.filter((p) => p.id !== post.id)];
+                const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+                  `ootd:${couple.id}`,
+                );
+                writeOfflineCache(`ootd:${couple.id}`, {
+                  posts: next,
+                  reactions: cached?.reactions ?? [],
+                });
+                return next;
+              });
+              void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
+                .then(({ message }) => {
+                  setRewardToast(message);
+                  if (/streak|unlocked/i.test(message)) fireCozyConfetti();
+                  setTimeout(() => setRewardToast(null), 5000);
+                })
+                .catch(() => {});
+              void notifyPartnerActivity('new_ootd');
+              void trackWeeklyStat(couple.id, { ootds: 1 });
+            }}
+            onClose={() => setPendingOotdFile(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewingClip && (
+          <ClipViewerModal
+            clip={viewingClip.clip}
+            captionText={captions[viewingClip.clip.id] ?? null}
+            reactions={reactions[viewingClip.clip.id] ?? []}
+            posterName={
+              viewingClip.clip.user_id === profile.id
+                ? profile.display_name
+                : partnerName
+            }
+            myProfile={profile}
+            partnerProfile={partner}
+            coupleId={couple.id}
+            aesKey={aesKey}
+            initialPanel={viewingClip.initialPanel}
+            onReactionAdded={(row) => void handleReactionAdded(row)}
+            onReactionDeleted={handleReactionDeleted}
+            onClipDeleted={handleClipDeleted}
+            onClose={() => setViewingClip(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {playingDay && (
+          <DailyVlogPlayerModal
+            clips={chronologicalClips}
+            captions={captions}
+            reactions={reactions}
+            myProfile={profile}
+            partnerProfile={partner}
+            coupleId={couple.id}
+            aesKey={aesKey}
+            onReactionAdded={(row) => void handleReactionAdded(row)}
+            onReactionDeleted={handleReactionDeleted}
+            onClipDeleted={handleClipDeleted}
+            onClose={() => setPlayingDay(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {calendarOpen && (
+          <DatePickerModal
+            coupleId={couple.id}
+            myTz={myTz}
+            selectedDate={selectedDate}
+            todayDate={todayDate}
+            onSelectDate={(dateStr) => setSelectedDate(dateStr)}
+            onClose={() => setCalendarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pulseOpen && partner && (
+          <PulseSheetModal
+            myProfile={profile}
+            partner={partner}
+            coupleId={couple.id}
+            aesKey={aesKey}
+            myStatus={myStatus}
+            partnerStatus={partnerStatus}
+            freshPartnerCheckin={freshPartnerCheckin}
+            myFreshCheckinKind={myFreshCheckinKind}
+            onAcknowledgeIncoming={() => {
+              if (!freshPartnerCheckin) return;
+              setAckCheckinId(freshPartnerCheckin.id);
+              setFreshPartnerCheckin(null);
+              try {
+                window.localStorage.setItem(
+                  `kristance_ack_checkin:${couple.id}`,
+                  freshPartnerCheckin.id,
+                );
+              } catch {
+                // Ignore storage quota errors
+              }
+            }}
+            onStatusUpdated={() => {
+              onProfileUpdated();
+            }}
+            onCheckinSent={(row, kind) => {
+              setMyFreshCheckinKind(kind);
+              const prev = readOfflineCache<PartnerCheckinRow[]>(`checkins:${couple.id}`) ?? [];
+              writeOfflineCache(`checkins:${couple.id}`, [row, ...prev.filter((r) => r.id !== row.id)].slice(0, 10));
+              void trackWeeklyStat(couple.id, { checkins: 1 });
+            }}
+            onClose={() => setPulseOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {dailyQOpen && (
+          <DailyQuestionSheetModal
+            todayDate={todayDate}
+            coupleId={couple.id}
+            myProfile={profile}
+            partnerProfile={partner}
+            aesKey={aesKey}
+            answers={dailyQAnswers}
+            onRefresh={() => void refreshDailyQuestions()}
+            onAnswerSaved={(saved) => {
+              const alreadyAnswered = dailyQAnswers.some(
+                (r) => r.question_date === saved.question_date && r.user_id === saved.user_id,
               );
-            } catch {
-              // Ignore storage quota errors
-            }
-          }}
-          onStatusUpdated={() => {
-            onProfileUpdated();
-          }}
-          onCheckinSent={(row, kind) => {
-            setMyFreshCheckinKind(kind);
-            const prev = readOfflineCache<PartnerCheckinRow[]>(`checkins:${couple.id}`) ?? [];
-            writeOfflineCache(`checkins:${couple.id}`, [row, ...prev.filter((r) => r.id !== row.id)].slice(0, 10));
-            void trackWeeklyStat(couple.id, { checkins: 1 });
-          }}
-          onClose={() => setPulseOpen(false)}
-        />
-      )}
+              setDailyQAnswers((prev) => {
+                const next = [
+                  saved,
+                  ...prev.filter(
+                    (r) =>
+                      r.id !== saved.id &&
+                      !(r.question_date === saved.question_date && r.user_id === saved.user_id),
+                  ),
+                ];
+                writeOfflineCache(`daily_questions:${couple.id}`, next);
+                return next;
+              });
+              if (!alreadyAnswered) {
+                void trackWeeklyStat(couple.id, { questions: 1 });
+              }
+            }}
+            onRewardToast={(msg) => {
+              setRewardToast(msg);
+              setTimeout(() => setRewardToast(null), 5000);
+            }}
+            onClose={() => setDailyQOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
-      {dailyQOpen && (
-        <DailyQuestionSheetModal
-          todayDate={todayDate}
-          coupleId={couple.id}
-          myProfile={profile}
-          partnerProfile={partner}
-          aesKey={aesKey}
-          answers={dailyQAnswers}
-          onRefresh={() => void refreshDailyQuestions()}
-          onAnswerSaved={(saved) => {
-            const alreadyAnswered = dailyQAnswers.some(
-              (r) => r.question_date === saved.question_date && r.user_id === saved.user_id,
-            );
-            setDailyQAnswers((prev) => {
-              const next = [
-                saved,
-                ...prev.filter(
-                  (r) =>
-                    r.id !== saved.id &&
-                    !(r.question_date === saved.question_date && r.user_id === saved.user_id),
-                ),
-              ];
-              writeOfflineCache(`daily_questions:${couple.id}`, next);
-              return next;
-            });
-            if (!alreadyAnswered) {
-              void trackWeeklyStat(couple.id, { questions: 1 });
-            }
-          }}
-          onRewardToast={(msg) => {
-            setRewardToast(msg);
-            setTimeout(() => setRewardToast(null), 5000);
-          }}
-          onClose={() => setDailyQOpen(false)}
-        />
-      )}
-
-      {doodleOpen && (
-        <DoodleSheetModal
-          coupleId={couple.id}
-          myProfile={profile}
-          partnerProfile={partner}
-          aesKey={aesKey}
-          doodles={doodles}
-          initialTab={doodleInitialTab}
-          onRefresh={() => void refreshDoodles()}
-          onDoodleSaved={(saved) => {
-            setDoodles((prev) => {
-              const next = [saved, ...prev.filter((d) => d.id !== saved.id)];
-              writeOfflineCache(`doodles:${couple.id}`, next);
-              return next;
-            });
-            void trackWeeklyStat(couple.id, { doodles: 1 });
-          }}
-          onDoodleUpdated={(updated) => {
-            setDoodles((prev) => {
-              const next = prev.map((d) => (d.id === updated.id ? updated : d));
-              writeOfflineCache(`doodles:${couple.id}`, next);
-              return next;
-            });
-          }}
-          onDoodleDeleted={(id) => {
-            setDoodles((prev) => {
-              const next = prev.filter((d) => d.id !== id);
-              writeOfflineCache(`doodles:${couple.id}`, next);
-              return next;
-            });
-          }}
-          onClose={() => setDoodleOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {doodleOpen && (
+          <DoodleSheetModal
+            coupleId={couple.id}
+            myProfile={profile}
+            partnerProfile={partner}
+            aesKey={aesKey}
+            doodles={doodles}
+            initialTab={doodleInitialTab}
+            onRefresh={() => void refreshDoodles()}
+            onDoodleSaved={(saved) => {
+              setDoodles((prev) => {
+                const next = [saved, ...prev.filter((d) => d.id !== saved.id)];
+                writeOfflineCache(`doodles:${couple.id}`, next);
+                return next;
+              });
+              void trackWeeklyStat(couple.id, { doodles: 1 });
+            }}
+            onDoodleUpdated={(updated) => {
+              setDoodles((prev) => {
+                const next = prev.map((d) => (d.id === updated.id ? updated : d));
+                writeOfflineCache(`doodles:${couple.id}`, next);
+                return next;
+              });
+            }}
+            onDoodleDeleted={(id) => {
+              setDoodles((prev) => {
+                const next = prev.filter((d) => d.id !== id);
+                writeOfflineCache(`doodles:${couple.id}`, next);
+                return next;
+              });
+            }}
+            onClose={() => setDoodleOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { playCozyPop } from '../lib/cozyAudio';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
@@ -58,6 +58,33 @@ export function DatePickerModal({
     );
     return new Set(cached ?? []);
   });
+
+  const dragY = useMotionValue(0);
+  const scrimOpacity = useTransform(dragY, [0, 340], [1, 0.2]);
+  const closingRef = useRef(false);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const prevFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheetRef.current?.focus({ preventScroll: true });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !closingRef.current) {
+        closingRef.current = true;
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (prevFocused && document.contains(prevFocused)) {
+        prevFocused.focus({ preventScroll: true });
+      }
+    };
+  }, []);
 
   const isAtCurrentMonth =
     view.year > todayYm.year || (view.year === todayYm.year && view.month >= todayYm.month);
@@ -132,19 +159,42 @@ export function DatePickerModal({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
+        transition={{ duration: 0.16 }}
         onClick={onClose}
       >
         <motion.div
+          className="sheet-backdrop-scrim"
+          aria-hidden="true"
+          style={{ opacity: scrimOpacity }}
+        />
+
+        <motion.div
+          ref={sheetRef}
+          tabIndex={-1}
           className="cal-sheet"
-          initial={{ y: 40, opacity: 0.96 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+          style={{ y: dragY }}
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%', transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
+          transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.88 }}
           drag="y"
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0, bottom: 0.45 }}
+          dragConstraints={{ top: 0 }}
+          dragElastic={{ top: 0.04, bottom: 0.92 }}
           onDragEnd={(_, info) => {
-            if (info.offset.y > 90 || info.velocity.y > 420) onClose();
+            if (closingRef.current) return;
+            if (info.offset.y > 90 || info.velocity.y > 420) {
+              closingRef.current = true;
+              void animate(dragY, 460, {
+                duration: 0.18,
+                ease: [0.32, 0.72, 0, 1],
+              }).then(() => onCloseRef.current());
+            } else {
+              void animate(dragY, 0, {
+                type: 'spring',
+                stiffness: 420,
+                damping: 36,
+              });
+            }
           }}
           onClick={(e) => e.stopPropagation()}
         >

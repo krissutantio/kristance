@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -10,7 +11,9 @@ import {
   Moon,
   Play,
   Plus,
+  RotateCcw,
   SmilePlus,
+  Sparkles,
   Volume2,
   VolumeX,
   WifiOff,
@@ -31,7 +34,7 @@ import type { DecryptedReaction } from './ClipViewerModal';
 import { PlushieArt } from './PlushieArt';
 import { PlushieCameo } from './PlushieCameo';
 
-const QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥', '🫂', '✨'];
+const CORE_QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥'];
 
 interface MomentDeckProps {
   coupleId: string;
@@ -42,7 +45,13 @@ interface MomentDeckProps {
   partnerName: string;
   myTz: string;
   partnerTz?: string | null;
+  dateLabel: string;
   isToday: boolean;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onOpenCalendar: () => void;
+  hasCurrentClip: boolean;
+  loading?: boolean;
   currentUtcBucket: number;
   captions: Record<string, string>;
   reactions: Record<string, DecryptedReaction[]>;
@@ -58,8 +67,6 @@ interface MomentDeckProps {
 interface BurstHeart {
   id: number;
   clipId: string;
-  x: number;
-  y: number;
   dx: number;
 }
 
@@ -87,7 +94,13 @@ export function MomentDeck({
   partnerName,
   myTz,
   partnerTz,
+  dateLabel,
   isToday,
+  onPrevDay,
+  onNextDay,
+  onOpenCalendar,
+  hasCurrentClip,
+  loading = false,
   currentUtcBucket,
   captions,
   reactions,
@@ -102,32 +115,31 @@ export function MomentDeck({
   const safeIndex = Math.max(0, Math.min(activeIndex, Math.max(0, slots.length - 1)));
   const activeSlot = slots[safeIndex] ?? null;
 
+  const prevIndexRef = useRef(safeIndex);
+  const directionRef = useRef(1);
+  if (safeIndex !== prevIndexRef.current) {
+    directionRef.current = safeIndex > prevIndexRef.current ? 1 : -1;
+    prevIndexRef.current = safeIndex;
+  }
+
   const urlCacheRef = useRef<Map<string, string>>(new Map());
   const loadingIdsRef = useRef<Set<string>>(new Set());
   const partnerVideoRef = useRef<HTMLVideoElement | null>(null);
   const myVideoRef = useRef<HTMLVideoElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const lastTapRef = useRef<{ clipId: string; time: number; x: number; y: number } | null>(null);
-  const singleTapTimerRef = useRef<number | null>(null);
 
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [retryTick, setRetryTick] = useState(0);
   const [unmutedClipId, setUnmutedClipId] = useState<string | null>(null);
   const [reactMenuClipId, setReactMenuClipId] = useState<string | null>(null);
+  const [showStickersInMenu, setShowStickersInMenu] = useState(false);
   const [burstHearts, setBurstHearts] = useState<BurstHeart[]>([]);
-
-  const clearSingleTapTimer = () => {
-    if (singleTapTimerRef.current !== null) {
-      window.clearTimeout(singleTapTimerRef.current);
-      singleTapTimerRef.current = null;
-    }
-  };
 
   // Revoke all object URLs on unmount or when key changes
   useEffect(() => {
     const cache = urlCacheRef.current;
     return () => {
-      clearSingleTapTimer();
       for (const url of cache.values()) {
         URL.revokeObjectURL(url);
       }
@@ -140,10 +152,10 @@ export function MomentDeck({
   useEffect(() => {
     setUnmutedClipId(null);
     setReactMenuClipId(null);
-    clearSingleTapTimer();
+    setShowStickersInMenu(false);
   }, [safeIndex, paused]);
 
-  // Pause/play underlying looping videos cleanly when modals open/close
+  // Pause/play underlying looping videos cleanly when modals open/close or tab hidden
   useEffect(() => {
     const videos = [partnerVideoRef.current, myVideoRef.current];
     for (const v of videos) {
@@ -211,7 +223,7 @@ export function MomentDeck({
       void loadOne(clip);
     }
 
-    // Warm neighbor slots in memoryBlobCache without creating extra object URLs
+    // Warm neighbor slots without creating extra object URLs
     const neighborSlots = [slots[safeIndex + 1], slots[safeIndex - 1]].filter(Boolean);
     for (const slot of neighborSlots) {
       for (const clip of [slot.partner, slot.mine]) {
@@ -228,42 +240,32 @@ export function MomentDeck({
     return () => {
       active = false;
     };
-  }, [activeSlot, safeIndex, slots, aesKey]);
+  }, [activeSlot, safeIndex, slots, aesKey, retryTick]);
 
   const syncedBadge = useMemo(() => {
     if (!activeSlot) return null;
     return formatSyncedHourBadge(activeSlot.utcHourBucket, myTz, partnerTz);
   }, [activeSlot, myTz, partnerTz]);
 
-  const spawnHearts = (clipId: string, x: number, y: number) => {
+  const spawnHearts = (clipId: string) => {
     const baseId = Date.now();
     const spawned: BurstHeart[] = [
-      { id: baseId, clipId, x, y, dx: 0 },
-      { id: baseId + 1, clipId, x: x - 18, y: y + 8, dx: -16 },
-      { id: baseId + 2, clipId, x: x + 18, y: y + 8, dx: 16 },
+      { id: baseId, clipId, dx: 0 },
+      { id: baseId + 1, clipId, dx: -18 },
+      { id: baseId + 2, clipId, dx: 18 },
     ];
     setBurstHearts((curr) => [...curr, ...spawned]);
     window.setTimeout(() => {
       setBurstHearts((curr) => curr.filter((h) => h.id < baseId || h.id > baseId + 2));
-    }, 860);
+    }, 820);
   };
-
-  if (!activeSlot) {
-    return (
-      <div className="moment-deck">
-        <div className="moment-empty-day">
-          <Moon size={22} strokeWidth={1.9} aria-hidden="true" />
-          <div className="moment-empty-title">Quiet day</div>
-          <p className="helper-text" style={{ textAlign: 'center' }}>
-            No moments recorded on this day.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   const canGoPrev = safeIndex > 0;
   const canGoNext = safeIndex < slots.length - 1;
+  const isViewingCurrentHour = Boolean(
+    isToday && activeSlot && activeSlot.utcHourBucket === currentUtcBucket,
+  );
+  const showHeaderRecordPill = isToday && !hasCurrentClip && !isViewingCurrentHour;
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
@@ -278,129 +280,129 @@ export function MomentDeck({
     if (!start || !touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
       if (dx < 0 && canGoNext) onChangeIndex(safeIndex + 1);
       else if (dx > 0 && canGoPrev) onChangeIndex(safeIndex - 1);
     }
   };
 
-  const renderEdgeZones = () => {
-    if (slots.length <= 1) return null;
-    return (
-      <>
-        {canGoPrev && (
-          <button
-            type="button"
-            className="moment-edge-zone left"
-            aria-label="Previous hour"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReactMenuClipId(null);
-              onChangeIndex(safeIndex - 1);
-            }}
-          />
-        )}
-        {canGoNext && (
-          <button
-            type="button"
-            className="moment-edge-zone right"
-            aria-label="Next hour"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReactMenuClipId(null);
-              onChangeIndex(safeIndex + 1);
-            }}
-          />
-        )}
-      </>
-    );
+  const handleRetryClip = (clipId: string) => {
+    setFailedIds((prev) => {
+      const next = { ...prev };
+      delete next[clipId];
+      return next;
+    });
+    setRetryTick((t) => t + 1);
   };
 
-  const handlePaneClick = (clip: ClipRow, e: React.MouseEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement | null;
-    if (
-      target?.closest(
-        '.moment-pane-top, .moment-edge-zone, .moment-pane-scrim, .moment-quick-popover',
-      )
-    ) {
-      return;
-    }
+  const renderHeader = () => (
+    <div className="moment-date-bar">
+      <div className="moment-date-nav">
+        <button
+          type="button"
+          className="date-arrow"
+          aria-label="Previous day"
+          onClick={onPrevDay}
+        >
+          <ChevronLeft size={19} strokeWidth={2.2} aria-hidden="true" />
+        </button>
 
-    if (reactMenuClipId !== null) {
-      setReactMenuClipId(null);
-      clearSingleTapTimer();
-      lastTapRef.current = null;
-      return;
-    }
+        <button
+          type="button"
+          className="date-label-btn"
+          aria-label="Open calendar to switch date"
+          onClick={onOpenCalendar}
+        >
+          <CalendarDays size={13} strokeWidth={2.1} aria-hidden="true" />
+          <span className="date-label-text">{dateLabel}</span>
+        </button>
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = e.clientX - rect.left;
-    const relY = e.clientY - rect.top;
-    const now = Date.now();
-    const prev = lastTapRef.current;
+        <button
+          type="button"
+          className="date-arrow"
+          aria-label="Next day"
+          disabled={isToday}
+          onClick={onNextDay}
+        >
+          <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </div>
 
-    if (
-      prev &&
-      prev.clipId === clip.id &&
-      now - prev.time < 260 &&
-      Math.hypot(relX - prev.x, relY - prev.y) < 64
-    ) {
-      clearSingleTapTimer();
-      lastTapRef.current = null;
-      spawnHearts(clip.id, relX, relY);
-      playCozyPop();
-      void onQuickReact(clip, '❤️');
-      return;
-    }
+      <div className="moment-date-actions">
+        {showHeaderRecordPill && (
+          <button
+            type="button"
+            className="record-pill-btn compact-pill"
+            onClick={onRecordCurrentHour}
+          >
+            <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+            <span>Record</span>
+          </button>
+        )}
 
-    lastTapRef.current = { clipId: clip.id, time: now, x: relX, y: relY };
-    clearSingleTapTimer();
-    singleTapTimerRef.current = window.setTimeout(() => {
-      singleTapTimerRef.current = null;
-      lastTapRef.current = null;
-      onOpenClip(clip, 'none');
-    }, 260);
-  };
+        {totalClipsCount > 0 && (
+          <button
+            type="button"
+            className="moment-play-all"
+            onClick={onPlayDayVlog}
+          >
+            <Play size={12} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+            <span>Play All</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
-  const renderPane = (
+  const renderPolaroid = (
     clip: ClipRow | undefined,
     isMine: boolean,
     videoRef: React.RefObject<HTMLVideoElement | null>,
   ) => {
     const ownerName = isMine ? myName : partnerName;
     const ownerTz = isMine ? myTz : partnerTz || myTz;
+    const tiltClass = isMine ? 'tilt-right' : 'tilt-left';
 
     if (!clip) {
-      if (isMine && isToday && activeSlot.utcHourBucket === currentUtcBucket) {
+      if (isMine && isToday && activeSlot?.utcHourBucket === currentUtcBucket) {
         return (
-          <div className="moment-pane record-cta-wrap">
+          <div className={`moment-polaroid is-record ${tiltClass}`}>
             <button
               type="button"
-              className="moment-record-btn"
+              className="moment-polaroid-record-btn"
               onClick={onRecordCurrentHour}
             >
-              <Plus size={24} strokeWidth={2.2} aria-hidden="true" />
+              <span className="moment-record-medallion" aria-hidden="true">
+                <Plus size={22} strokeWidth={2.3} />
+              </span>
               <span className="moment-record-title">Record 2–4s</span>
-              <span className="moment-record-sub">Add your moment for this hour</span>
+              <span className="moment-record-sub">Add your hour</span>
             </button>
-            {renderEdgeZones()}
+            <div className="moment-polaroid-chin">
+              <span className="moment-chin-owner">{myName}</span>
+              <span className="moment-chin-hand">right now</span>
+            </div>
           </div>
         );
       }
 
       return (
-        <div className="moment-pane empty">
-          <div className="moment-empty-cameo" onClick={(e) => e.stopPropagation()}>
-            <PlushieCameo
-              coupleId={coupleId}
-              context="today_empty"
-              partnerName={ownerName}
-              size={52}
-            />
+        <div className={`moment-polaroid is-empty ${isMine ? 'mine' : 'partner'} ${tiltClass}`}>
+          <div className="moment-polaroid-empty-window">
+            <div className="moment-empty-cameo">
+              <PlushieCameo
+                coupleId={coupleId}
+                context="today_empty"
+                partnerName={ownerName}
+                size={54}
+              />
+            </div>
+            <span className="moment-empty-sub">busy or asleep</span>
           </div>
-          <span className="moment-empty-name">{ownerName}</span>
-          <span className="moment-empty-sub">busy or asleep</span>
-          {renderEdgeZones()}
+          <div className="moment-polaroid-chin">
+            <span className="moment-chin-owner">{ownerName}</span>
+            <span className="moment-chin-hint">tap plushie</span>
+          </div>
         </div>
       );
     }
@@ -423,13 +425,9 @@ export function MomentDeck({
         continue;
       }
       const classified = classifyTextReaction(r.emoji);
-      if (classified.kind === 'reply') {
-        replyCount += 1;
-      } else if (classified.kind === 'sticker') {
-        badgeItems.push({ id: r.row.id, sticker: classified.sticker });
-      } else {
-        badgeItems.push({ id: r.row.id, emoji: classified.emoji || undefined });
-      }
+      if (classified.kind === 'reply') replyCount += 1;
+      else if (classified.kind === 'sticker') badgeItems.push({ id: r.row.id, sticker: classified.sticker });
+      else badgeItems.push({ id: r.row.id, emoji: classified.emoji || undefined });
     }
 
     const totalReactionsCount = badgeItems.length + replyCount + voiceCount;
@@ -440,298 +438,336 @@ export function MomentDeck({
     const paneHearts = burstHearts.filter((h) => h.clipId === clip.id);
 
     return (
-      <div
-        className={`moment-pane has-video ${isMine ? 'mine' : 'partner'}`}
-        role="button"
-        tabIndex={0}
-        aria-label={`Open ${ownerName}'s clip from ${timeLabel}`}
-        onClick={(e) => handlePaneClick(clip, e)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpenClip(clip, 'none');
-          }
-        }}
-      >
-        {url ? (
-          <video
-            ref={videoRef}
-            className="moment-video"
-            src={url}
-            playsInline
-            autoPlay={!paused}
-            loop
-            muted={!isUnmuted}
-          />
-        ) : failed ? (
-          <div className="moment-pane-status">
-            <WifiOff size={18} strokeWidth={2} aria-hidden="true" />
-            <span>{offline ? 'Not cached offline' : 'Could not load video'}</span>
-          </div>
-        ) : (
-          <div className="moment-pane-status">
-            <span>Loading clip...</span>
-          </div>
-        )}
+      <article className={`moment-polaroid has-video ${isMine ? 'mine' : 'partner'} ${tiltClass}`}>
+        <div className="moment-polaroid-media">
+          {url ? (
+            <video
+              ref={videoRef}
+              className="moment-video"
+              src={url}
+              playsInline
+              autoPlay={!paused}
+              loop
+              muted={!isUnmuted}
+            />
+          ) : failed ? (
+            <div className="moment-pane-status">
+              <WifiOff size={18} strokeWidth={1.9} aria-hidden="true" />
+              <span>{offline ? 'Not cached' : 'Could not load'}</span>
+              {!offline && (
+                <button
+                  type="button"
+                  className="moment-retry-btn"
+                  onClick={() => handleRetryClip(clip.id)}
+                >
+                  <RotateCcw size={12} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="moment-pane-skeleton" aria-label="Loading clip" />
+          )}
 
-        {renderEdgeZones()}
-
-        <AnimatePresence>
-          {paneHearts.map((h) => (
-            <motion.span
-              key={h.id}
-              className="clip-heart-burst"
-              style={{ left: h.x, top: h.y }}
-              initial={{ opacity: 1, scale: 0.4, x: '-50%', y: '-50%' }}
-              animate={{
-                opacity: 0,
-                scale: 1.25,
-                x: `calc(-50% + ${h.dx}px)`,
-                y: 'calc(-50% - 76px)',
-              }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
-              aria-hidden="true"
-            >
-              <Heart size={36} fill="currentColor" strokeWidth={1.5} />
-            </motion.span>
-          ))}
-        </AnimatePresence>
-
-        <div className="moment-pane-top">
-          <span className="moment-pane-pill">
-            <strong>{ownerName}</strong>
-            <span aria-hidden="true">·</span>
-            <span>{timeLabel}</span>
-          </span>
-
+          {/* Sibling full-bleed open button — avoids invalid nested buttons inside role="button" */}
           {url && (
             <button
               type="button"
-              className="moment-sound-btn"
-              aria-label={isUnmuted ? 'Mute clip' : 'Unmute clip'}
-              onClick={(e) => {
-                e.stopPropagation();
-                setUnmutedClipId((curr) => (curr === clip.id ? null : clip.id));
+              className="moment-pane-open-btn"
+              aria-label={`Open ${ownerName}'s clip from ${timeLabel}`}
+              onClick={() => {
+                if (reactMenuClipId !== null) {
+                  setReactMenuClipId(null);
+                  setShowStickersInMenu(false);
+                  return;
+                }
+                onOpenClip(clip, 'none');
               }}
-            >
-              {isUnmuted ? (
-                <Volume2 size={16} strokeWidth={2.2} aria-hidden="true" />
-              ) : (
-                <VolumeX size={16} strokeWidth={2.2} aria-hidden="true" />
-              )}
-            </button>
+            />
           )}
-        </div>
 
-        <AnimatePresence>
-          {isReactOpen && (
-            <motion.div
-              className="moment-quick-popover"
-              role="group"
-              aria-label="Quick reactions"
-              initial={{ opacity: 0, y: 8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.96 }}
-              transition={{ duration: 0.14 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="moment-quick-emojis">
-                {QUICK_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    className="moment-quick-emoji"
-                    aria-label={`React with ${emoji}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playCozyPop();
-                      setReactMenuClipId(null);
-                      spawnHearts(clip.id, 210, 120);
-                      void onQuickReact(clip, emoji);
-                    }}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="moment-quick-reply"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setReactMenuClipId(null);
-                    onOpenClip(clip, 'reply');
-                  }}
-                >
-                  <MessageCircle size={13} strokeWidth={2.2} aria-hidden="true" />
-                  <span>Reply</span>
-                </button>
-              </div>
-              <div className="moment-quick-stickers">
-                {PLUSHIE_STICKER_REACTIONS.map((sticker) => (
-                  <button
-                    key={sticker.token}
-                    type="button"
-                    className="moment-quick-sticker"
-                    aria-label={`${sticker.label} sticker`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playCozyPop();
-                      setReactMenuClipId(null);
-                      void onQuickReact(clip, sticker.token);
-                    }}
-                  >
-                    <PlushieArt id={sticker.plushieId} size={22} />
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div className="moment-pane-scrim">
-          <div className="moment-pane-meta">
-            {caption ? (
-              <div className="moment-pane-caption">{caption}</div>
-            ) : totalReactionsCount === 0 ? (
-              <div className="moment-pane-caption">
-                <span className="muted">Double-tap ❤️</span>
-              </div>
-            ) : null}
-
-            {totalReactionsCount > 0 && (
+          <div className="moment-pane-top">
+            <span className="moment-pane-pill">{timeLabel}</span>
+            {url && (
               <button
                 type="button"
-                className="moment-reactions-pill"
-                aria-label="View reactions and replies"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setReactMenuClipId(null);
-                  onOpenClip(clip, 'reactions');
-                }}
+                className="moment-sound-btn"
+                aria-label={isUnmuted ? 'Mute clip' : 'Unmute clip'}
+                onClick={() => setUnmutedClipId((curr) => (curr === clip.id ? null : clip.id))}
               >
-                {badgeItems.slice(0, 3).map((item) =>
-                  item.sticker ? (
-                    <PlushieArt key={item.id} id={item.sticker.plushieId} size={17} />
-                  ) : (
-                    <span key={item.id}>{item.emoji ?? <Lock size={11} aria-hidden="true" />}</span>
-                  ),
-                )}
-                {badgeItems.length > 3 && (
-                  <span className="moment-reactions-more">+{badgeItems.length - 3}</span>
-                )}
-                {replyCount > 0 && (
-                  <span className="inline-icon" style={{ gap: 2 }}>
-                    <MessageCircle size={11} strokeWidth={2.2} aria-hidden="true" />
-                    {replyCount}
-                  </span>
-                )}
-                {voiceCount > 0 && (
-                  <span className="inline-icon" style={{ gap: 2 }}>
-                    <Mic size={11} strokeWidth={2.2} aria-hidden="true" />
-                    {voiceCount}
-                  </span>
+                {isUnmuted ? (
+                  <Volume2 size={15} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <VolumeX size={15} strokeWidth={2.2} aria-hidden="true" />
                 )}
               </button>
             )}
           </div>
 
-          <button
-            type="button"
-            className={`moment-react-btn ${isReactOpen ? 'active' : ''}`}
-            aria-label={isReactOpen ? 'Close reactions' : 'React to clip'}
-            aria-expanded={isReactOpen}
-            onClick={(e) => {
-              e.stopPropagation();
-              setReactMenuClipId((curr) => (curr === clip.id ? null : clip.id));
-            }}
-          >
-            <SmilePlus size={17} strokeWidth={2.1} aria-hidden="true" />
-          </button>
+          <AnimatePresence>
+            {paneHearts.map((h) => (
+              <motion.span
+                key={h.id}
+                className="clip-heart-burst"
+                style={{ left: '50%', top: '46%' }}
+                initial={{ opacity: 1, scale: 0.4, x: '-50%', y: '-50%' }}
+                animate={{
+                  opacity: 0,
+                  scale: 1.25,
+                  x: `calc(-50% + ${h.dx}px)`,
+                  y: 'calc(-50% - 68px)',
+                }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
+                aria-hidden="true"
+              >
+                <Heart size={32} fill="currentColor" strokeWidth={1.5} />
+              </motion.span>
+            ))}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {isReactOpen && (
+              <motion.div
+                className="moment-quick-popover polaroid-popover"
+                role="group"
+                aria-label="Quick reactions"
+                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                transition={{ duration: 0.14 }}
+              >
+                {!showStickersInMenu ? (
+                  <div className="moment-quick-emojis">
+                    {CORE_QUICK_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        className="moment-quick-emoji"
+                        aria-label={`React with ${emoji}`}
+                        onClick={() => {
+                          playCozyPop();
+                          setReactMenuClipId(null);
+                          spawnHearts(clip.id);
+                          void onQuickReact(clip, emoji);
+                        }}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="moment-quick-stickers">
+                    {PLUSHIE_STICKER_REACTIONS.map((sticker) => (
+                      <button
+                        key={sticker.token}
+                        type="button"
+                        className="moment-quick-sticker"
+                        aria-label={`${sticker.label} sticker`}
+                        onClick={() => {
+                          playCozyPop();
+                          setReactMenuClipId(null);
+                          setShowStickersInMenu(false);
+                          spawnHearts(clip.id);
+                          void onQuickReact(clip, sticker.token);
+                        }}
+                      >
+                        <PlushieArt id={sticker.plushieId} size={22} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="moment-quick-footer">
+                  <button
+                    type="button"
+                    className="moment-quick-toggle"
+                    onClick={() => setShowStickersInMenu((v) => !v)}
+                  >
+                    <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span>{showStickersInMenu ? 'Emoji' : 'Stickers'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="moment-quick-reply"
+                    onClick={() => {
+                      setReactMenuClipId(null);
+                      setShowStickersInMenu(false);
+                      onOpenClip(clip, 'reply');
+                    }}
+                  >
+                    <MessageCircle size={12} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Reply</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      </div>
-    );
-  };
 
-  return (
-    <section className="moment-deck" aria-label="Hourly moments">
-      {slots.length > 1 && (
-        <div className="moment-progress-row" role="tablist" aria-label="Hours of the day">
-          {slots.map((slot, idx) => (
-            <button
-              key={slot.utcHourBucket}
-              type="button"
-              role="tab"
-              aria-selected={idx === safeIndex}
-              aria-label={`Hour ${idx + 1} of ${slots.length}`}
-              className={`moment-progress-seg ${idx === safeIndex ? 'active' : idx < safeIndex ? 'past' : ''}`}
-              onClick={() => onChangeIndex(idx)}
-            />
-          ))}
-        </div>
-      )}
+        <div className="moment-polaroid-chin">
+          <div className="moment-chin-top">
+            <span className="moment-chin-owner">{ownerName}</span>
 
-      <div className="moment-header-row">
-        <div className="moment-time-nav">
-          <button
-            type="button"
-            className="moment-nav-arrow"
-            aria-label="Previous hour"
-            disabled={!canGoPrev}
-            onClick={() => onChangeIndex(safeIndex - 1)}
-          >
-            <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-
-          {syncedBadge && (
-            <div className="moment-time-badge">
-              <span className="moment-time-primary">{syncedBadge.primary}</span>
-              {syncedBadge.secondary && (
-                <>
-                  <span className="moment-time-sep" aria-hidden="true">·</span>
-                  <span className="moment-time-secondary">{syncedBadge.secondary}</span>
-                </>
+            <div className="moment-chin-actions">
+              {totalReactionsCount > 0 && (
+                <button
+                  type="button"
+                  className="moment-chin-badge"
+                  aria-label="View reactions and replies"
+                  onClick={() => {
+                    setReactMenuClipId(null);
+                    onOpenClip(clip, 'reactions');
+                  }}
+                >
+                  {badgeItems.slice(0, 2).map((item) =>
+                    item.sticker ? (
+                      <PlushieArt key={item.id} id={item.sticker.plushieId} size={14} />
+                    ) : (
+                      <span key={item.id}>{item.emoji ?? <Lock size={10} aria-hidden="true" />}</span>
+                    ),
+                  )}
+                  {(replyCount > 0 || voiceCount > 0) && (
+                    <span className="inline-icon" style={{ gap: 2 }}>
+                      {replyCount > 0 ? (
+                        <MessageCircle size={10} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <Mic size={10} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      {replyCount + voiceCount}
+                    </span>
+                  )}
+                </button>
               )}
+
+              <button
+                type="button"
+                className={`moment-chin-react ${isReactOpen ? 'active' : ''}`}
+                aria-label={isReactOpen ? 'Close reactions' : `React to ${ownerName}'s clip`}
+                aria-expanded={isReactOpen}
+                onClick={() => {
+                  setShowStickersInMenu(false);
+                  setReactMenuClipId((curr) => (curr === clip.id ? null : clip.id));
+                }}
+              >
+                <SmilePlus size={15} strokeWidth={2.1} aria-hidden="true" />
+              </button>
             </div>
-          )}
+          </div>
 
-          <button
-            type="button"
-            className="moment-nav-arrow"
-            aria-label="Next hour"
-            disabled={!canGoNext}
-            onClick={() => onChangeIndex(safeIndex + 1)}
-          >
-            <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-
-          {slots.length > 1 && (
-            <span className="moment-counter">
-              {safeIndex + 1}/{slots.length}
+          {caption ? (
+            <p className="moment-chin-caption">{caption}</p>
+          ) : (
+            <span className="moment-chin-hand">
+              {totalReactionsCount === 0 ? 'tap to watch' : 'sweet moment'}
             </span>
           )}
         </div>
+      </article>
+    );
+  };
 
-        {totalClipsCount > 0 && (
-          <button
-            type="button"
-            className="moment-play-all"
-            onClick={onPlayDayVlog}
+  const dir = directionRef.current;
+
+  return (
+    <section className="moment-deck polaroid-deck" aria-label="Hourly moments">
+      {renderHeader()}
+
+      {loading ? (
+        <div className="moment-polaroid-spread" aria-busy="true" aria-label="Loading moments">
+          <div className="moment-polaroid is-skeleton tilt-left">
+            <div className="moment-pane-skeleton" />
+            <div className="moment-chin-skeleton" />
+          </div>
+          <div className="moment-polaroid is-skeleton tilt-right">
+            <div className="moment-pane-skeleton" />
+            <div className="moment-chin-skeleton" />
+          </div>
+        </div>
+      ) : !activeSlot ? (
+        <div className="moment-empty-day">
+          <Moon size={22} strokeWidth={1.8} aria-hidden="true" />
+          <div className="moment-empty-title">Quiet day</div>
+          <p className="helper-text" style={{ textAlign: 'center' }}>
+            No moments tucked into this page yet.
+          </p>
+        </div>
+      ) : (
+        <>
+          {slots.length > 1 && (
+            <div className="moment-progress-row" aria-hidden="true">
+              {slots.map((slot, idx) => (
+                <span
+                  key={slot.utcHourBucket}
+                  className={`moment-progress-seg ${
+                    idx === safeIndex ? 'active' : idx < safeIndex ? 'past' : ''
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          <div
+            className="moment-spread-viewport"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
           >
-            <Play size={12} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-            <span>Play All</span>
-          </button>
-        )}
-      </div>
+            <AnimatePresence mode="wait" custom={dir}>
+              <motion.div
+                key={activeSlot.utcHourBucket}
+                className="moment-polaroid-spread"
+                initial={{ opacity: 0.35, x: dir * 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0.3, x: -dir * 16 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {renderPolaroid(activeSlot.partner, false, partnerVideoRef)}
+                {renderPolaroid(activeSlot.mine, true, myVideoRef)}
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
-      <div
-        className="moment-stack"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {renderPane(activeSlot.partner, false, partnerVideoRef)}
-        {renderPane(activeSlot.mine, true, myVideoRef)}
-      </div>
+          {(slots.length > 1 || syncedBadge) && (
+            <div className="moment-footer-nav">
+              <button
+                type="button"
+                className="moment-nav-arrow"
+                aria-label="Previous hour"
+                disabled={!canGoPrev}
+                onClick={() => onChangeIndex(safeIndex - 1)}
+              >
+                <ChevronLeft size={17} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+
+              {syncedBadge && (
+                <div className="moment-time-badge">
+                  <span className="moment-time-primary">{syncedBadge.primary}</span>
+                  {syncedBadge.secondary && (
+                    <>
+                      <span className="moment-time-sep" aria-hidden="true">·</span>
+                      <span className="moment-time-secondary">{syncedBadge.secondary}</span>
+                    </>
+                  )}
+                  {slots.length > 1 && (
+                    <span className="moment-counter">
+                      {safeIndex + 1}/{slots.length}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="moment-nav-arrow"
+                aria-label="Next hour"
+                disabled={!canGoNext}
+                onClick={() => onChangeIndex(safeIndex + 1)}
+              >
+                <ChevronRight size={17} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }

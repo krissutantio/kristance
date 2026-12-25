@@ -37,7 +37,7 @@ interface PartnerPulseStripProps {
 }
 
 function WeatherGlyph({ iconKey }: { iconKey: WeatherIconKey }) {
-  const props = { size: 14, strokeWidth: 2.1, 'aria-hidden': true as const };
+  const props = { size: 13.5, strokeWidth: 2.1, 'aria-hidden': true as const };
   switch (iconKey) {
     case 'sun':
       return <Sun {...props} />;
@@ -112,56 +112,15 @@ export function PartnerPulseStrip({
     weatherCode: weather?.weatherCode,
     isDay: weather?.isDay,
   });
-
-  if (compact) {
-    return (
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.985 }}
-        className={`pulse-strip compact sky-${skyMood} ${freshPartnerCheckin ? 'has-checkin' : ''}`}
-        onClick={onOpen}
-      >
-        <span className="pulse-sky-fx" aria-hidden="true" />
-        <div className="pulse-strip-main">
-          <div className="pulse-strip-top compact">
-            <span className="pulse-name">{partner.display_name}</span>
-            <span className="pulse-dot" aria-hidden="true">·</span>
-            <span className="pulse-clock">{partnerClock.timeText}</span>
-          </div>
-
-          <div className="pulse-strip-sub compact">
-            {checkinPreset ? (
-              <span className="pulse-checkin-line">
-                <Heart size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
-                <span>{checkinPreset.receivedPhrase}</span>
-              </span>
-            ) : partnerClock.isQuietHours ? (
-              <span className="pulse-status-muted inline-icon" style={{ gap: 4 }}>
-                <Moon size={11} strokeWidth={2.1} aria-hidden="true" />
-                <span>Quiet hours</span>
-              </span>
-            ) : weather && weatherInfo ? (
-              <span className="pulse-status-text inline-icon" style={{ gap: 4 }}>
-                <WeatherGlyph iconKey={weatherInfo.iconKey} />
-                <span>{formatTemperature(weather.tempC, unit)}</span>
-                {partnerStatus && <span>· {partnerStatus}</span>}
-              </span>
-            ) : (
-              <span className={partnerStatus ? 'pulse-status-text' : 'pulse-status-muted'}>
-                {partnerStatus ?? (myStatus ? `You: ${myStatus}` : 'Send check-in')}
-              </span>
-            )}
-          </div>
-        </div>
-      </motion.button>
-    );
-  }
+  const cityShort = partner.weather_city ? partner.weather_city.split(',')[0].trim() : null;
 
   return (
     <motion.button
       type="button"
       whileTap={{ scale: 0.985 }}
-      className={`pulse-strip sky-${skyMood} ${freshPartnerCheckin ? 'has-checkin' : ''}`}
+      className={`pulse-strip ${compact ? 'compact' : 'postcard'} sky-${skyMood} ${
+        freshPartnerCheckin ? 'has-checkin' : ''
+      }`}
       onClick={onOpen}
     >
       <span className="pulse-sky-fx" aria-hidden="true" />
@@ -194,21 +153,29 @@ export function PartnerPulseStrip({
               </span>
             </span>
           ) : partnerStatus ? (
-            <span className="pulse-status-text">
-              {partnerStatus}
-              {partner.weather_city ? ` · ${partner.weather_city.split(',')[0]}` : ''}
+            <span className="pulse-status-whisper">
+              “{partnerStatus}”
+              {cityShort && <span className="pulse-city-tag"> · {cityShort}</span>}
             </span>
           ) : (
             <span className="pulse-status-muted">
               {myStatus
-                ? `You: ${myStatus} · Tap to check in`
-                : 'Tap to send a gentle check-in or status'}
+                ? `You: “${myStatus}” · Tap to check in`
+                : cityShort
+                  ? `${cityShort} · Tap to send a gentle check-in`
+                  : 'Tap to send a gentle check-in or status'}
             </span>
           )}
         </div>
       </div>
 
-      <ChevronRight size={18} strokeWidth={2.1} className="pulse-chevron" aria-hidden="true" />
+      <span className="pulse-action-affordance" aria-hidden="true">
+        {freshPartnerCheckin ? (
+          <Heart size={16} fill="currentColor" strokeWidth={1.8} />
+        ) : (
+          <ChevronRight size={18} strokeWidth={2} />
+        )}
+      </span>
     </motion.button>
   );
 }

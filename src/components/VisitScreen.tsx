@@ -10,7 +10,6 @@ import {
   formatVisitInTimezone,
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
-import { MemoryMapPanel } from './MemoryMapPanel';
 import { PlushieCameo } from './PlushieCameo';
 import { WatchQueuePanel } from './WatchQueuePanel';
 import { GlidingTabs } from './GlidingTabs';
@@ -44,7 +43,7 @@ export function VisitScreen({
   const [savingVisit, setSavingVisit] = useState(false);
 
   const [todos, setTodos] = useState<DecryptedTodo[]>([]);
-  const [visitTab, setVisitTab] = useState<'countdown' | 'map' | 'queue'>('countdown');
+  const [visitTab, setVisitTab] = useState<'countdown' | 'queue'>('countdown');
   const [todoDraft, setTodoDraft] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
   const [loadingTodos, setLoadingTodos] = useState(true);
@@ -287,25 +286,17 @@ export function VisitScreen({
   return (
     <>
       <GlidingTabs
-        layoutId="visit-tabs"
-        ariaLabel="Visit views"
+        layoutId="together-tabs"
+        ariaLabel="Together views"
         value={visitTab}
         onChange={setVisitTab}
         options={[
-          { value: 'countdown', label: 'Countdown' },
-          { value: 'map', label: 'Map' },
-          { value: 'queue', label: 'Queue' },
+          { value: 'countdown', label: 'Next Visit' },
+          { value: 'queue', label: 'Watch & Listen' },
         ]}
       />
 
-      {visitTab === 'map' ? (
-        <MemoryMapPanel
-          couple={couple}
-          profile={profile}
-          partner={partner}
-          aesKey={aesKey}
-        />
-      ) : visitTab === 'queue' ? (
+      {visitTab === 'queue' ? (
         <WatchQueuePanel
           couple={couple}
           profile={profile}

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   animate,
   motion,
@@ -20,9 +20,9 @@ interface IosSheetProps {
 const EDGE_START_PX = 36;
 
 /**
- * Native iOS-feeling full-screen sheet with spring slide-up entrance,
- * grabber/header pull-down-to-dismiss, and left-edge slide-to-go-back gesture
- * (ignoring <canvas> elements so drawing near the edge stays smooth).
+ * Native iOS-feeling full-screen sheet with bottom-edge spring presentation,
+ * 1:1 pull-down-to-dismiss on the grabber/header, left-edge slide-to-go-back
+ * (ignoring <canvas> elements), Escape key close, and focus restoration.
  */
 export function IosSheet({
   ariaLabel,
@@ -33,7 +33,19 @@ export function IosSheet({
 }: IosSheetProps) {
   const dragControls = useDragControls();
   const edgeX = useMotionValue(0);
-  const edgeBackdropOpacity = useTransform(edgeX, [0, 320], [1, 0.25]);
+  const dragY = useMotionValue(0);
+  const scrimOpacity = useTransform(() => {
+    const xRatio = Math.min(1, Math.max(0, edgeX.get()) / 320);
+    const yRatio = Math.min(1, Math.max(0, dragY.get()) / 420);
+    return Math.max(0.18, 1 - Math.max(xRatio, yRatio) * 0.78);
+  });
+  const sheetRadius = useTransform(() => {
+    const y = Math.max(0, dragY.get());
+    const x = Math.max(0, edgeX.get());
+    const pull = Math.max(y, x * 0.6);
+    return Math.min(28, 18 + pull * 0.04);
+  });
+
   const edgeSwipeRef = useRef<{
     startX: number;
     startY: number;
@@ -42,12 +54,52 @@ export function IosSheet({
     cancelled: boolean;
   } | null>(null);
   const closingRef = useRef(false);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const shell = shellRef.current;
+    if (shell && !shell.contains(document.activeElement)) {
+      shell.focus({ preventScroll: true });
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && dismissible && !closingRef.current) {
+        e.stopPropagation();
+        closingRef.current = true;
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [dismissible]);
 
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (!dismissible || closingRef.current) return;
-    if (info.offset.y > 100 || info.velocity.y > 500) {
+    if (info.offset.y > 100 || info.velocity.y > 480) {
       closingRef.current = true;
-      onClose();
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+      void animate(dragY, vh, {
+        duration: 0.2,
+        ease: [0.32, 0.72, 0, 1],
+      }).then(() => {
+        onCloseRef.current();
+      });
+    } else {
+      void animate(dragY, 0, {
+        type: 'spring',
+        stiffness: 420,
+        damping: 36,
+      });
     }
   };
 
@@ -97,7 +149,7 @@ export function IosSheet({
 
     const currentX = edgeX.get();
     const dt = Math.max(1, Date.now() - state.startTime);
-    const velocity = currentX / dt; // px / ms
+    const velocity = currentX / dt;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
     const shouldClose =
       !cancelled && (currentX > Math.min(110, vw * 0.28) || velocity > 0.45);
@@ -105,10 +157,10 @@ export function IosSheet({
     if (shouldClose && !closingRef.current) {
       closingRef.current = true;
       void animate(edgeX, vw, {
-        duration: 0.16,
+        duration: 0.18,
         ease: [0.32, 0.72, 0, 1],
       }).then(() => {
-        onClose();
+        onCloseRef.current();
       });
     } else {
       void animate(edgeX, 0, {
@@ -126,23 +178,36 @@ export function IosSheet({
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
-        style={{ opacity: edgeBackdropOpacity }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.16 }}
+        transition={{ duration: 0.18 }}
       >
         <motion.div
+          className="sheet-backdrop-scrim"
+          aria-hidden="true"
+          style={{ opacity: scrimOpacity }}
+        />
+
+        <motion.div
+          ref={shellRef}
+          tabIndex={-1}
           className="sheet-shell"
-          style={{ x: edgeX }}
-          initial={{ y: 42, opacity: 0.96 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.9 }}
+          style={{
+            x: edgeX,
+            y: dragY,
+            borderTopLeftRadius: sheetRadius,
+            borderTopRightRadius: sheetRadius,
+          }}
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%', transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }}
+          transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.9 }}
           drag={dismissible ? 'y' : false}
           dragControls={dragControls}
           dragListener={false}
-          dragConstraints={{ top: 0, bottom: 0 }}
-          dragElastic={{ top: 0, bottom: 0.42 }}
+          dragConstraints={{ top: 0 }}
+          dragElastic={{ top: 0.04, bottom: 0.92 }}
           onDragEnd={handleDragEnd}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}

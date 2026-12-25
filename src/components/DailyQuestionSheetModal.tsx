@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cookie, Heart, Lock, Pencil, Send } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyChime } from '../lib/cozyAudio';
-import { GlidingTabs } from './GlidingTabs';
 import { decryptText } from '../lib/crypto';
-import {
-  computeDailyQuestionState,
-  pickDailyQuestion,
-} from '../lib/dailyQuestion';
+import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
 import { saveDailyQuestionAnswer } from '../lib/dailyQuestionApi';
 import { awardDailyQuestionBothAnswered } from '../lib/petApi';
 import { formatError, type DailyQuestionAnswerRow, type Profile } from '../lib/supabase';
+import { GlidingTabs } from './GlidingTabs';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { Portal } from './Portal';
 
 interface DailyQuestionSheetModalProps {
   todayDate: string;
@@ -26,6 +24,17 @@ interface DailyQuestionSheetModalProps {
   onAnswerSaved: (row: DailyQuestionAnswerRow) => void;
   onRewardToast: (message: string) => void;
   onClose: () => void;
+}
+
+function formatHumanDate(dateStr: string, todayDate: string): string {
+  if (dateStr === todayDate) return 'Today';
+  const [y, m, d] = dateStr.split('-').map((n) => Number.parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return dateStr;
+  return new Date(y, m - 1, d).toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export function DailyQuestionSheetModal({
@@ -42,14 +51,33 @@ export function DailyQuestionSheetModal({
 }: DailyQuestionSheetModalProps) {
   const [tab, setTab] = useState<'active' | 'journal'>('active');
   const [activeDate, setActiveDate] = useState(todayDate);
-  const [draft, setDraft] = useState('');
+  const [draftsByDate, setDraftsByDate] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [unsealing, setUnsealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [decryptedByKey, setDecryptedByKey] = useState<Record<string, string>>({});
+  const unsealTimerRef = useRef<number | null>(null);
+
+  const draft = draftsByDate[activeDate] ?? '';
+  const setDraft = (value: string) => {
+    setDraftsByDate((prev) => ({ ...prev, [activeDate]: value }));
+  };
+
+  useEffect(() => {
+    return () => {
+      if (unsealTimerRef.current !== null) window.clearTimeout(unsealTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const id = window.setTimeout(() => setToastMsg(null), 2200);
+    return () => window.clearTimeout(id);
+  }, [toastMsg]);
 
   const cacheKeyFor = (row: DailyQuestionAnswerRow) => `${row.id}:${row.answer_iv}`;
-
   const partnerName = partnerProfile?.display_name ?? 'Partner';
 
   const byDate = useMemo(() => {
@@ -72,7 +100,6 @@ export function DailyQuestionSheetModal({
   );
 
   // Strict blind-reveal decryption: decrypt partner rows ONLY on dates where I also answered
-  // Keyed by `${id}:${answer_iv}` so edited replies always re-decrypt immediately
   useEffect(() => {
     let active = true;
     const toDecrypt: DailyQuestionAnswerRow[] = [];
@@ -96,7 +123,7 @@ export function DailyQuestionSheetModal({
           });
           return [key, text] as const;
         } catch {
-          return [key, 'Locked'] as const;
+          return [key, 'Unavailable on this device'] as const;
         }
       }),
     ).then((entries) => {
@@ -125,7 +152,6 @@ export function DailyQuestionSheetModal({
     partnerAnswer: Boolean(activePair.partner),
   });
 
-  // Fresh fetch on open + lightweight poll while waiting for partner's answer
   useEffect(() => {
     onRefresh();
   }, [onRefresh]);
@@ -152,6 +178,7 @@ export function DailyQuestionSheetModal({
     setError(null);
     setSaving(true);
     const completingPair = Boolean(activePair.partner) && !activePair.mine;
+    const wasEditing = editing;
 
     try {
       const saved = await saveDailyQuestionAnswer({
@@ -165,11 +192,20 @@ export function DailyQuestionSheetModal({
       onAnswerSaved(saved);
       setEditing(false);
 
-      if (completingPair || activePair.partner) {
-        if (completingPair) {
+      if (completingPair) {
+        setUnsealing(true);
+        playCozyChime();
+        unsealTimerRef.current = window.setTimeout(() => {
+          setUnsealing(false);
           fireCozyConfetti();
-          playCozyChime();
-        }
+        }, 440);
+      } else if (wasEditing) {
+        setToastMsg('Note updated');
+      } else {
+        setToastMsg('Note sealed');
+      }
+
+      if (completingPair || activePair.partner) {
         void awardDailyQuestionBothAnswered(coupleId, activeDate)
           .then(({ awarded, message }) => {
             if (awarded && message) {
@@ -183,7 +219,7 @@ export function DailyQuestionSheetModal({
           .catch(() => {});
       }
     } catch (err) {
-      setError(formatError(err, 'Could not save your answer.'));
+      setError(formatError(err, 'Could not save your note.'));
     } finally {
       setSaving(false);
     }
@@ -198,7 +234,7 @@ export function DailyQuestionSheetModal({
       header={
         <ModalHeader
           title="Daily Question"
-          subtitle={activeDate === todayDate ? 'Today · Blind reveal' : activeDate}
+          subtitle={`${formatHumanDate(activeDate, todayDate)} · Blind reveal`}
           leftLabel="Done"
           leftIcon="close"
           onLeftClick={onClose}
@@ -213,7 +249,6 @@ export function DailyQuestionSheetModal({
           if (next === 'active') {
             setActiveDate(todayDate);
             setEditing(false);
-            setDraft('');
           }
           setTab(next);
         }}
@@ -223,7 +258,11 @@ export function DailyQuestionSheetModal({
         ]}
       />
 
-      {error && <div className="notice notice-danger">{error}</div>}
+      {error && (
+        <div className="notice notice-danger" role="alert">
+          {error}
+        </div>
+      )}
 
       {tab === 'active' && (
         <>
@@ -238,122 +277,190 @@ export function DailyQuestionSheetModal({
             <p className="dq-prompt-text">{activePrompt.text}</p>
           </section>
 
-          {state === 'partner_only' && (
-            <motion.div
-              className="dq-envelope ready"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22 }}
-            >
-              <span className="dq-envelope-flap" aria-hidden="true" />
-              <span className="dq-wax-seal ready" aria-hidden="true">
-                <Heart size={18} fill="currentColor" strokeWidth={2} />
-              </span>
-              <div className="dq-envelope-copy">
-                <strong>{partnerName}&apos;s answer is sealed inside</strong>
-                <span>Write yours below to break the wax seal &amp; reveal both replies.</span>
-              </div>
-            </motion.div>
-          )}
-
-          {showComposer ? (
-            <form className="card" onSubmit={(e) => void handleSave(e)}>
-              <label className="field-label">
-                Your answer (encrypted)
-                <textarea
-                  className="textarea-input"
-                  style={{ fontFamily: 'var(--font-sans)', minHeight: 112 }}
-                  placeholder="Write from the heart..."
-                  maxLength={400}
-                  value={draft}
-                  disabled={saving}
-                  onChange={(e) => setDraft(e.target.value)}
+          <AnimatePresence mode="wait">
+            {unsealing ? (
+              <motion.div
+                key="unsealing"
+                className="dq-envelope ready unsealing"
+                initial={{ scale: 1, opacity: 1 }}
+                animate={{ scale: 1.02, opacity: 0.96 }}
+                exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                transition={{ duration: 0.22 }}
+              >
+                <motion.span
+                  className="dq-envelope-flap"
+                  aria-hidden="true"
+                  initial={{ scaleY: 1, opacity: 0.6 }}
+                  animate={{ scaleY: -0.75, opacity: 0.2 }}
+                  transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ transformOrigin: 'top center' }}
                 />
-              </label>
-              <div className="btn-row">
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={saving || !draft.trim()}
-                >
-                  <Send size={15} strokeWidth={2.2} aria-hidden="true" />
-                  <span>
-                    {saving
-                      ? 'Saving...'
-                      : state === 'partner_only'
-                        ? 'Encrypt & Reveal'
-                        : 'Encrypt & Save'}
-                  </span>
-                </button>
-                {editing && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={saving}
-                    onClick={() => setEditing(false)}
+                <div className="dq-wax-split" aria-hidden="true">
+                  <motion.span
+                    className="dq-wax-half left"
+                    initial={{ x: 0, rotate: 0, opacity: 1 }}
+                    animate={{ x: -24, y: -6, rotate: -26, opacity: 0 }}
+                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  <motion.span
+                    className="dq-wax-half right"
+                    initial={{ x: 0, rotate: 0, opacity: 1 }}
+                    animate={{ x: 24, y: -6, rotate: 26, opacity: 0 }}
+                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                </div>
+                <div className="dq-envelope-copy">
+                  <strong>Unsealing {partnerName}&apos;s note...</strong>
+                </div>
+              </motion.div>
+            ) : (
+              <>
+                {state === 'partner_only' && (
+                  <motion.div
+                    key="ready-envelope"
+                    className="dq-envelope ready"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.22 }}
                   >
-                    Cancel
-                  </button>
+                    <span className="dq-envelope-flap" aria-hidden="true" />
+                    <motion.span
+                      className="dq-wax-seal ready"
+                      aria-hidden="true"
+                      whileTap={{ scale: 0.92 }}
+                    >
+                      <Heart size={18} fill="currentColor" strokeWidth={2} />
+                    </motion.span>
+                    <div className="dq-envelope-copy">
+                      <strong>{partnerName}&apos;s note is sealed inside</strong>
+                      <span>Write yours below to break the wax seal &amp; reveal both notes.</span>
+                    </div>
+                  </motion.div>
                 )}
-              </div>
-              <p className="helper-text" style={{ textAlign: 'center' }}>
-                Answers stay sealed until both of you reply.
-              </p>
-            </form>
-          ) : (
-            <div className="dq-answers-stack">
-              <div className="dq-answer-card mine">
-                <div className="ping-meta">
-                  <strong>{myProfile.display_name} (You)</strong>
-                  <button
-                    type="button"
-                    className="link-btn inline-icon"
-                    style={{ gap: 4 }}
-                    onClick={() => {
-                      setDraft(myText ?? '');
-                      setEditing(true);
-                    }}
-                  >
-                    <Pencil size={12} strokeWidth={2.2} aria-hidden="true" />
-                    <span>Edit</span>
-                  </button>
-                </div>
-                <p className="dq-answer-text">{myText ?? 'Decrypting...'}</p>
-              </div>
 
-              {canRevealPartner ? (
-                <motion.div
-                  className="dq-answer-card partner"
-                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                >
-                  <div className="ping-meta">
-                    <strong>{partnerName}</strong>
-                  </div>
-                  <p className="dq-answer-text">{partnerText ?? 'Decrypting...'}</p>
-                </motion.div>
-              ) : (
-                <div className="dq-envelope waiting">
-                  <span className="dq-envelope-flap" aria-hidden="true" />
-                  <span className="dq-wax-seal waiting" aria-hidden="true">
-                    <Lock size={15} strokeWidth={2.2} />
-                  </span>
-                  <div className="dq-envelope-copy">
-                    <strong>Sealed until {partnerName} replies</strong>
-                    <span>It will break open here as soon as they answer.</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+                {showComposer ? (
+                  <motion.form
+                    key="composer"
+                    className="card"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
+                    onSubmit={(e) => void handleSave(e)}
+                  >
+                    <label className="field-label">
+                      <span className="dq-label-row">
+                        <span>Your note</span>
+                        {draft.length > 300 && (
+                          <span className="dq-char-count">{draft.length} / 400</span>
+                        )}
+                      </span>
+                      <textarea
+                        className="textarea-input"
+                        style={{ fontFamily: 'var(--font-sans)', minHeight: 112 }}
+                        placeholder="Write from the heart..."
+                        maxLength={400}
+                        value={draft}
+                        disabled={saving}
+                        onChange={(e) => setDraft(e.target.value)}
+                      />
+                    </label>
+                    <div className="btn-row">
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={saving || !draft.trim()}
+                      >
+                        <Send size={15} strokeWidth={2.2} aria-hidden="true" />
+                        <span>
+                          {saving
+                            ? 'Sealing...'
+                            : state === 'partner_only'
+                              ? 'Seal & Reveal'
+                              : editing
+                                ? 'Save Note'
+                                : 'Seal My Note'}
+                        </span>
+                      </button>
+                      {editing && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={saving}
+                          onClick={() => setEditing(false)}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                    <p className="helper-text dq-privacy-line">
+                      <Lock size={11} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Private &amp; end-to-end encrypted until both of you reply.</span>
+                    </p>
+                  </motion.form>
+                ) : (
+                  <motion.div
+                    key="answers"
+                    className="dq-answers-stack"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    <div className="dq-answer-card mine">
+                      <div className="ping-meta">
+                        <strong>{myProfile.display_name} (You)</strong>
+                        <button
+                          type="button"
+                          className="link-btn inline-icon"
+                          style={{ gap: 4 }}
+                          onClick={() => {
+                            setDraft(myText ?? '');
+                            setEditing(true);
+                          }}
+                        >
+                          <Pencil size={12} strokeWidth={2.2} aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+                      </div>
+                      <p className="dq-answer-text">{myText ?? 'Opening note...'}</p>
+                    </div>
+
+                    {canRevealPartner ? (
+                      <motion.div
+                        className="dq-answer-card partner"
+                        initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ type: 'spring', stiffness: 340, damping: 28 }}
+                      >
+                        <div className="ping-meta">
+                          <strong>{partnerName}</strong>
+                        </div>
+                        <p className="dq-answer-text">{partnerText ?? 'Opening note...'}</p>
+                      </motion.div>
+                    ) : (
+                      <div className="dq-envelope waiting">
+                        <span className="dq-envelope-flap" aria-hidden="true" />
+                        <span className="dq-wax-seal waiting" aria-hidden="true">
+                          <Lock size={15} strokeWidth={2.2} />
+                        </span>
+                        <div className="dq-envelope-copy">
+                          <strong>Sealed until {partnerName} replies</strong>
+                          <span>It will break open here as soon as they answer.</span>
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </>
+            )}
+          </AnimatePresence>
         </>
       )}
 
       {tab === 'journal' && (
         journalDates.length === 0 ? (
           <section className="card" style={{ textAlign: 'center' }}>
-            <h3 className="card-title" style={{ fontSize: 16 }}>No entries yet</h3>
+            <h3 className="card-title">No entries yet</h3>
             <p className="card-desc">
               Answer today&apos;s question to start building your private couples journal.
             </p>
@@ -372,14 +479,14 @@ export function DailyQuestionSheetModal({
                 dReveal && pair.partner ? decryptedByKey[cacheKeyFor(pair.partner)] : undefined;
 
               return (
-                <article key={dateStr} className="card" style={{ gap: 10 }}>
-                  <div className="ping-meta">
-                    <strong>{dateStr === todayDate ? 'Today' : dateStr}</strong>
+                <article key={dateStr} className="memories-journal-entry">
+                  <div className="memories-journal-head">
+                    <span className="memories-journal-date">
+                      {formatHumanDate(dateStr, todayDate)}
+                    </span>
                     <span className="badge badge-soft">{prompt.category}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: 14.5, fontWeight: 700, lineHeight: 1.35 }}>
-                    {prompt.text}
-                  </p>
+                  <p className="memories-journal-prompt">{prompt.text}</p>
 
                   {dState === 'partner_only' ? (
                     <button
@@ -387,25 +494,24 @@ export function DailyQuestionSheetModal({
                       className="btn btn-secondary btn-full"
                       onClick={() => {
                         setActiveDate(dateStr);
-                        setDraft('');
                         setEditing(false);
                         setTab('active');
                       }}
                     >
-                      Reply to unlock {partnerName}&apos;s answer
+                      Reply to unseal {partnerName}&apos;s note
                     </button>
                   ) : (
                     <div className="dq-answers-stack">
                       {pair.mine && (
                         <div className="dq-answer-card mine">
                           <span className="dq-answer-who">{myProfile.display_name}</span>
-                          <p className="dq-answer-text">{mineVal ?? 'Decrypting...'}</p>
+                          <p className="dq-answer-text">{mineVal ?? 'Opening note...'}</p>
                         </div>
                       )}
                       {dReveal && pair.partner ? (
                         <div className="dq-answer-card partner">
                           <span className="dq-answer-who">{partnerName}</span>
-                          <p className="dq-answer-text">{partVal ?? 'Decrypting...'}</p>
+                          <p className="dq-answer-text">{partVal ?? 'Opening note...'}</p>
                         </div>
                       ) : (
                         <div className="dq-answer-card sealed">
@@ -421,6 +527,24 @@ export function DailyQuestionSheetModal({
           </div>
         )
       )}
+
+      <Portal>
+        <AnimatePresence>
+          {toastMsg && (
+            <div className="sheet-toast-wrap" role="status" aria-live="polite">
+              <motion.div
+                className="sheet-toast-pill"
+                initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                transition={{ duration: 0.18 }}
+              >
+                {toastMsg}
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </Portal>
     </IosSheet>
   );
 }

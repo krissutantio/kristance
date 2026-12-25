@@ -1,8 +1,8 @@
 import { motion } from 'motion/react';
-import { CalendarHeart, PawPrint, Shirt, User, Video } from 'lucide-react';
+import { BookHeart, CalendarHeart, PawPrint, Video } from 'lucide-react';
 import { playCozyTap } from '../lib/cozyAudio';
 
-export type AppTab = 'today' | 'ootd' | 'pets' | 'visit' | 'you';
+export type AppTab = 'today' | 'pets' | 'together' | 'memories';
 
 interface BottomTabBarProps {
   activeTab: AppTab;
@@ -11,10 +11,9 @@ interface BottomTabBarProps {
 
 const TAB_ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Video }> = [
   { id: 'today', label: 'Today', Icon: Video },
-  { id: 'ootd', label: 'OOTD', Icon: Shirt },
-  { id: 'pets', label: 'Pets', Icon: PawPrint },
-  { id: 'visit', label: 'Visit', Icon: CalendarHeart },
-  { id: 'you', label: 'You', Icon: User },
+  { id: 'pets', label: 'Plushies', Icon: PawPrint },
+  { id: 'together', label: 'Together', Icon: CalendarHeart },
+  { id: 'memories', label: 'Memories', Icon: BookHeart },
 ];
 
 export function BottomTabBar({ activeTab, onChange }: BottomTabBarProps) {

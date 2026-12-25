@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  Award,
-  CloudRain,
-  Heart,
-  Moon,
-  Sparkles,
-  Send,
-} from 'lucide-react';
-import { motion } from 'motion/react';
+import { Award, CloudRain, Heart, Moon, Send, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   PRIMARY_CHECKIN_PRESETS,
   STATUS_PRESETS,
@@ -22,6 +15,7 @@ import { formatError, type PartnerCheckinRow, type Profile } from '../lib/supaba
 import { fetchCurrentWeather, type CachedWeather } from '../lib/weather';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { Portal } from './Portal';
 
 interface PulseSheetModalProps {
   myProfile: Profile;
@@ -73,13 +67,19 @@ export function PulseSheetModal({
   const [statusDraft, setStatusDraft] = useState(myStatus ?? '');
   const [busyKind, setBusyKind] = useState<CheckinKind | null>(null);
   const [busyStatus, setBusyStatus] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<CachedWeather | null>(null);
 
   useEffect(() => {
     setStatusDraft(myStatus ?? '');
   }, [myStatus]);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const id = window.setTimeout(() => setToastMsg(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [toastMsg]);
 
   useEffect(() => {
     let active = true;
@@ -104,7 +104,6 @@ export function PulseSheetModal({
 
   const handleSendCheckin = async (kind: CheckinKind) => {
     setError(null);
-    setFeedback(null);
     setBusyKind(kind);
     try {
       const row = await sendPartnerCheckin({
@@ -118,12 +117,12 @@ export function PulseSheetModal({
         onAcknowledgeIncoming?.();
       }
       const label = getCheckinPreset(kind).label;
-      setFeedback(
+      setToastMsg(
         coolingDown
-          ? `Sent “${label}” (no extra alert right now — keeping ${partner.display_name}'s screen calm).`
+          ? `Sent “${label}” quietly`
           : partnerClock.isQuietHours
-            ? `Sent “${label}” (quiet hours — she'll see it when awake).`
-            : `Sent “${label}” to ${partner.display_name}!`,
+            ? `Sent — ${partner.display_name} will see it when awake`
+            : `Sent “${label}” to ${partner.display_name}`,
       );
     } catch (err) {
       setError(formatError(err, 'Could not send check-in.'));
@@ -134,7 +133,6 @@ export function PulseSheetModal({
 
   const handleSaveStatus = async (text: string) => {
     setError(null);
-    setFeedback(null);
     setBusyStatus(true);
     try {
       const updated = await updateMyCozyStatus({
@@ -144,7 +142,7 @@ export function PulseSheetModal({
       });
       setStatusDraft(text);
       onStatusUpdated(updated);
-      setFeedback(text.trim() ? `Updated status to “${text.trim()}”.` : 'Cleared your status.');
+      setToastMsg(text.trim() ? 'Status updated' : 'Status cleared');
     } catch (err) {
       setError(formatError(err, 'Could not update your status.'));
     } finally {
@@ -155,7 +153,9 @@ export function PulseSheetModal({
   const subParts = [partnerClock.timeText];
   if (partner.weather_city) subParts.push(partner.weather_city.split(',')[0]);
   if (weather) subParts.push(formatTemperature(weather.tempC, unit));
-  if (partnerStatus) subParts.push(partnerStatus);
+
+  const gridPresets = PRIMARY_CHECKIN_PRESETS.slice(0, 4);
+  const widePreset = PRIMARY_CHECKIN_PRESETS[4];
 
   return (
     <IosSheet
@@ -171,13 +171,16 @@ export function PulseSheetModal({
         />
       }
     >
-      {error && <div className="notice notice-danger">{error}</div>}
-      {feedback && <div className="notice notice-sage">{feedback}</div>}
+      {error && (
+        <div className="notice notice-danger" role="alert">
+          {error}
+        </div>
+      )}
 
       {freshPartnerCheckin && incomingPreset && (
         <section className="card pulse-incoming-card">
           <div>
-            <h3 className="card-title" style={{ fontSize: 16 }}>
+            <h3 className="card-title">
               {partner.display_name} {incomingPreset.receivedPhrase}
             </h3>
             <p className="card-desc">
@@ -202,44 +205,64 @@ export function PulseSheetModal({
 
       <section className="card">
         <div>
-          <h3 className="card-title" style={{ fontSize: 16 }}>Send a Gentle Check-In</h3>
+          <h3 className="card-title">Send a gentle check-in</h3>
           <p className="card-desc">
-            One-tap ping that alerts {partner.display_name} quietly (no exact wording on lock screen).
+            A soft ping for {partner.display_name} — lock screen text stays completely private.
           </p>
         </div>
 
-        <div className="checkin-list">
-          {PRIMARY_CHECKIN_PRESETS.map((preset) => {
+        <div className="checkin-grid">
+          {gridPresets.map((preset) => {
             const isSent = myFreshCheckinKind === preset.kind;
             return (
               <motion.button
                 key={preset.kind}
                 type="button"
-                whileTap={{ scale: 0.97 }}
-                className={`checkin-pill ${isSent ? 'warm' : ''}`}
+                whileTap={{ scale: 0.96 }}
+                className={`checkin-tile ${isSent ? 'warm' : ''}`}
                 disabled={busyKind !== null}
                 onClick={() => void handleSendCheckin(preset.kind)}
               >
-                <CheckinIcon kind={preset.kind} />
-                <span>{busyKind === preset.kind ? 'Sending...' : preset.label}</span>
+                <span className="checkin-tile-icon" aria-hidden="true">
+                  <CheckinIcon kind={preset.kind} />
+                </span>
+                <span className="checkin-tile-label">
+                  {busyKind === preset.kind ? 'Sending...' : preset.label}
+                </span>
                 {isSent && <span className="checkin-sent-tag">Sent</span>}
               </motion.button>
             );
           })}
         </div>
+
+        {widePreset && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            className={`checkin-pill ${myFreshCheckinKind === widePreset.kind ? 'warm' : ''}`}
+            disabled={busyKind !== null}
+            onClick={() => void handleSendCheckin(widePreset.kind)}
+          >
+            <CheckinIcon kind={widePreset.kind} />
+            <span>{busyKind === widePreset.kind ? 'Sending...' : widePreset.label}</span>
+            {myFreshCheckinKind === widePreset.kind && (
+              <span className="checkin-sent-tag">Sent</span>
+            )}
+          </motion.button>
+        )}
       </section>
 
       <section className="card">
         <div>
-          <h3 className="card-title" style={{ fontSize: 16 }}>Your Cozy Status</h3>
+          <h3 className="card-title">Your cozy status</h3>
           <p className="card-desc">
             {partnerStatus
-              ? `${partner.display_name}: “${partnerStatus}” · Passive vibe (no alert), fades after 12h.`
-              : 'Passive “what I’m up to” vibe — no alert sent, fades after 12h.'}
+              ? `${partner.display_name}: “${partnerStatus}” · Fades quietly after 12h.`
+              : 'Passive “what I’m up to” note — no alert sent, fades after 12h.'}
           </p>
         </div>
 
-        <div className="pill-group">
+        <div className="status-chip-rail" role="group" aria-label="Status presets">
           {STATUS_PRESETS.map((preset) => (
             <button
               key={preset}
@@ -263,7 +286,7 @@ export function PulseSheetModal({
           <input
             type="text"
             className="text-input-plain"
-            placeholder="Custom note (encrypted)..."
+            placeholder="Write a short status note..."
             maxLength={48}
             value={statusDraft}
             disabled={busyStatus}
@@ -294,9 +317,27 @@ export function PulseSheetModal({
 
       {!partner.weather_city && (
         <p className="helper-text" style={{ textAlign: 'center' }}>
-          Tip: Add your city in <strong>You → Weather &amp; City</strong> so your partner can see your local weather (no GPS used).
+          Tip: Add your city in <strong>Profile → Weather &amp; City</strong> so your partner sees your local sky (no GPS used).
         </p>
       )}
+
+      <Portal>
+        <AnimatePresence>
+          {toastMsg && (
+            <div className="sheet-toast-wrap" role="status" aria-live="polite">
+              <motion.div
+                className="sheet-toast-pill"
+                initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                transition={{ duration: 0.18 }}
+              >
+                {toastMsg}
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </Portal>
     </IosSheet>
   );
 }

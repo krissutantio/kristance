@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Trophy } from 'lucide-react';
-import { MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { HardwareCheckScreen } from './components/HardwareCheckScreen';
-import { OotdScreen } from './components/OotdScreen';
+import { MemoriesScreen, type MemoriesSubTab } from './components/MemoriesScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { PetsScreen } from './components/PetsScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
@@ -55,6 +55,8 @@ export function App() {
   const [showHardwareCheck, setShowHardwareCheck] = useState(false);
   const [showRecoverySettings, setShowRecoverySettings] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('today');
+  const [memoriesInitialTab, setMemoriesInitialTab] = useState<MemoriesSubTab>('map');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -206,6 +208,7 @@ export function App() {
       setAesKey(null);
       setAccountError(null);
       setShowRecoverySettings(false);
+      setSettingsOpen(false);
       setActiveTab('today');
     }
   }, [session, loadAccountState]);
@@ -328,6 +331,7 @@ export function App() {
       await supabase.auth.signOut();
     }
     setShowRecoverySettings(false);
+    setSettingsOpen(false);
     setActiveTab('today');
   };
 
@@ -473,32 +477,38 @@ export function App() {
     ? `${profile.display_name} & ${partner.display_name}`
     : profile.display_name;
 
-  const topBarMeta: Record<AppTab, { title: string; showStatsBtn?: boolean }> = {
-    today: { title: coupleTitle, showStatsBtn: true },
-    ootd: { title: 'OOTD', showStatsBtn: true },
-    pets: { title: 'Plushie Crew', showStatsBtn: true },
-    visit: { title: 'Next Visit', showStatsBtn: true },
-    you: { title: 'You' },
+  const topBarMeta: Record<AppTab, string> = {
+    today: coupleTitle,
+    pets: 'Plushies',
+    together: 'Together',
+    memories: 'Memories',
   };
 
-  const currentTop = topBarMeta[activeTab];
+  const userInitial = (profile.display_name || 'U').trim().charAt(0).toUpperCase();
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="ios-app">
         <header className="ios-topbar slim">
-          <h1 className="ios-topbar-title">{currentTop.title}</h1>
-          {currentTop.showStatsBtn && (
+          <h1 className="ios-topbar-title">{topBarMeta[activeTab]}</h1>
+          <div className="topbar-actions">
             <button
               type="button"
               className="topbar-stats-btn"
               aria-label="Open couple stats and streak"
               onClick={() => setStatsOpen(true)}
             >
-              <Trophy size={14} strokeWidth={2.2} aria-hidden="true" />
-              <span>Stats</span>
+              <Trophy size={15} strokeWidth={2} aria-hidden="true" />
             </button>
-          )}
+            <button
+              type="button"
+              className="topbar-avatar-btn"
+              aria-label="Open profile and settings"
+              onClick={() => setSettingsOpen(true)}
+            >
+              {userInitial}
+            </button>
+          </div>
         </header>
 
         <main className="ios-content">
@@ -507,81 +517,118 @@ export function App() {
               Offline — cached clips &amp; photos still play
             </div>
           )}
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0.72, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+
+          {/* Keep Today mounted so Realtime subscriptions, decrypted clips & hour selection never reset */}
+          <div
+            style={{
+              display: activeTab === 'today' ? 'flex' : 'none',
+              flexDirection: 'column',
+              gap: 14,
+            }}
           >
-            {activeTab === 'today' && (
-              <TodayScreen
-                profile={profile}
-                partner={partner}
-                couple={couple}
-                storedKey={storedKey}
-                aesKey={aesKey}
-                onRecoverySaved={() => void loadAccountState(session)}
-                onProfileUpdated={() => void loadAccountState(session)}
-              />
-            )}
+            <TodayScreen
+              profile={profile}
+              partner={partner}
+              couple={couple}
+              storedKey={storedKey}
+              aesKey={aesKey}
+              isActiveTab={activeTab === 'today' && !settingsOpen && !statsOpen}
+              onRecoverySaved={() => void loadAccountState(session)}
+              onProfileUpdated={() => void loadAccountState(session)}
+              onOpenMemories={(sub) => {
+                setMemoriesInitialTab(sub);
+                setActiveTab('memories');
+              }}
+            />
+          </div>
 
-            {activeTab === 'ootd' && (
-              <OotdScreen
-                profile={profile}
-                partner={partner}
-                couple={couple}
-                aesKey={aesKey}
-              />
-            )}
+          {activeTab !== 'today' && (
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0.88 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              {activeTab === 'pets' && (
+                <PetsScreen couple={couple} profile={profile} partner={partner} />
+              )}
 
-            {activeTab === 'pets' && (
-              <PetsScreen couple={couple} profile={profile} partner={partner} />
-            )}
+              {activeTab === 'together' && (
+                <VisitScreen
+                  profile={profile}
+                  partner={partner}
+                  couple={couple}
+                  aesKey={aesKey}
+                  onCoupleUpdated={(updated) => setCouple(updated)}
+                />
+              )}
 
-            {activeTab === 'visit' && (
-              <VisitScreen
-                profile={profile}
-                partner={partner}
-                couple={couple}
-                aesKey={aesKey}
-                onCoupleUpdated={(updated) => setCouple(updated)}
-              />
-            )}
+              {activeTab === 'memories' && (
+                <MemoriesScreen
+                  profile={profile}
+                  partner={partner}
+                  couple={couple}
+                  aesKey={aesKey}
+                  initialTab={memoriesInitialTab}
+                  onTabChange={setMemoriesInitialTab}
+                />
+              )}
+            </motion.div>
+          )}
+        </main>
 
-            {activeTab === 'you' && (
+        <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
+
+        <AnimatePresence>
+          {statsOpen && (
+            <StatsSheetModal
+              couple={couple}
+              profile={profile}
+              partner={partner}
+              onClose={() => setStatsOpen(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {settingsOpen && (
+            <motion.div
+              className="settings-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Profile and settings"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 390, damping: 38, mass: 0.88 }}
+            >
               <SettingsScreen
                 profile={profile}
                 partner={partner}
                 couple={couple}
                 storedKey={storedKey}
+                onBack={() => setSettingsOpen(false)}
                 onProfileUpdated={() => void loadAccountState(session)}
-                onOpenStats={() => setStatsOpen(true)}
-                onOpenHardwareCheck={() => setShowHardwareCheck(true)}
+                onOpenHardwareCheck={() => {
+                  setSettingsOpen(false);
+                  setShowHardwareCheck(true);
+                }}
                 onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
                 onUnpaired={() => {
+                  setSettingsOpen(false);
                   setActiveTab('today');
                   void loadAccountState(session);
                 }}
                 onAccountDeleted={() => {
+                  setSettingsOpen(false);
                   setActiveTab('today');
                   setSession(null);
                 }}
               />
-            )}
-          </motion.div>
-        </main>
-
-        <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
-
-        {statsOpen && (
-          <StatsSheetModal
-            couple={couple}
-            profile={profile}
-            partner={partner}
-            onClose={() => setStatsOpen(false)}
-          />
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

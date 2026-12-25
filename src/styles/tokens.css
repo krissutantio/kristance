@@ -1,7 +1,7 @@
 /*
  * Kristance Multi-Theme Design Tokens
  * Default: Midnight Navy (Tiff's #1 favorite) + Forest Pine + Linen & Rose + Blush & Velvet
- * Every theme carries full Light and Dark Mode palettes with WCAG-safe --on-primary contrast.
+ * Every theme carries full Light and Dark Mode palettes with WCAG AA contrast across all 8 palettes.
  */
 
 :root {
@@ -28,10 +28,13 @@
   --surface: #ffffff;
   --surface-soft: #e8eef6;
   --surface-elevated: #ffffff;
+  --paper-chin: #fafbfe;
+  --paper-edge: rgba(20, 39, 68, 0.12);
   --segment-track: rgba(20, 39, 68, 0.075);
   --border: rgba(20, 39, 68, 0.1);
   --hairline: rgba(20, 39, 68, 0.08);
   --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(27, 54, 93, 0.14) 0%, rgba(46, 92, 69, 0.06) 46%, rgba(243, 246, 251, 0) 78%);
+  --focus-ring: rgba(27, 54, 93, 0.34);
 
   --primary: #1b365d;
   --primary-pressed: #132744;
@@ -45,38 +48,47 @@
   --sage-border: #bfd8c9;
 
   --amber: #b88435;
-  --amber-text: #734e15;
+  --amber-text: #6e4811;
   --amber-soft: #fbf2e0;
   --amber-border: #ead2a0;
 
   --sky-soft: #e2eef8;
   --sky-text: #1c4e78;
 
-  --danger: #b4464e;
+  /* Theme-safe atmospheric sky postcard gradients (light) */
+  --sky-sunrise: linear-gradient(135deg, #ffffff 18%, rgba(244, 190, 152, 0.28) 100%);
+  --sky-golden: linear-gradient(135deg, #ffffff 18%, rgba(235, 190, 108, 0.26) 100%);
+  --sky-day: linear-gradient(135deg, #ffffff 24%, rgba(146, 194, 236, 0.22) 100%);
+  --sky-rain: linear-gradient(135deg, #ffffff 20%, rgba(132, 168, 206, 0.22) 100%);
+  --sky-snow: linear-gradient(135deg, #ffffff 20%, rgba(190, 212, 238, 0.28) 100%);
+  --sky-night: linear-gradient(135deg, #f8faff 24%, rgba(154, 174, 216, 0.26) 100%);
+
+  --danger: #ad3f47;
+  --on-danger: #ffffff;
   --danger-soft: #fae7e9;
   --danger-border: #ecc6ca;
 
   --text: #162235;
-  --text-muted: #586980;
+  --text-muted: #4f6077;
 
   --mine-bg: #eef3fa;
   --mine-border: #c5d5ea;
   --partner-bg: #eef5f1;
   --partner-border: #c4dbc9;
-  --empty-bg: rgba(232, 238, 246, 0.62);
-  --empty-text: #7c8ca3;
+  --empty-bg: rgba(232, 238, 246, 0.72);
+  --empty-text: #4d5f78;
 
   --topbar-bg: rgba(243, 246, 251, 0.84);
-  --tabbar-bg: rgba(255, 255, 255, 0.88);
+  --tabbar-bg: rgba(255, 255, 255, 0.9);
   --toast-bg: #1b365d;
   --toast-text: #f7f9fc;
   --media-bg: #0f192b;
   --story-bg: #0b1324;
   --story-surface: #131f38;
   --story-scrim-top: rgba(11, 19, 36, 0.84);
-  --story-scrim-bot: rgba(11, 19, 36, 0.95);
-  --story-glass: rgba(19, 31, 56, 0.84);
-  --backdrop-scrim: rgba(11, 19, 36, 0.58);
+  --story-scrim-bot: rgba(11, 19, 36, 0.94);
+  --story-glass: rgba(19, 31, 56, 0.82);
+  --backdrop-scrim: rgba(11, 19, 36, 0.56);
   --grabber: rgba(22, 34, 53, 0.24);
 
   --shop-bg: #fbf4e4;
@@ -118,7 +130,8 @@
   --switch-track: #cbd6e4;
   --switch-thumb: #ffffff;
 
-  --shadow-card: 0 1px 2px rgba(17, 32, 58, 0.05), 0 8px 22px rgba(17, 32, 58, 0.045);
+  --shadow-card: 0 1px 2px rgba(17, 32, 58, 0.05), 0 8px 22px rgba(17, 32, 58, 0.05);
+  --shadow-polaroid: 0 2px 5px rgba(17, 32, 58, 0.08), 0 10px 24px rgba(17, 32, 58, 0.075);
   --shadow-seg: 0 1px 3px rgba(17, 32, 58, 0.11), 0 0 0 0.5px rgba(17, 32, 58, 0.06);
 }
 
@@ -129,10 +142,13 @@
     --surface: #131f38;
     --surface-soft: #1a2946;
     --surface-elevated: #223456;
+    --paper-chin: #172542;
+    --paper-edge: rgba(190, 210, 240, 0.16);
     --segment-track: rgba(223, 192, 136, 0.09);
     --border: rgba(190, 210, 240, 0.12);
     --hairline: rgba(190, 210, 240, 0.09);
     --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(74, 118, 186, 0.34) 0%, rgba(46, 92, 69, 0.14) 48%, rgba(11, 19, 36, 0) 78%);
+    --focus-ring: rgba(223, 192, 136, 0.45);
 
     --primary: #dfc088;
     --primary-pressed: #ecd3a4;
@@ -153,19 +169,28 @@
     --sky-soft: rgba(58, 118, 178, 0.26);
     --sky-text: #9bcaff;
 
+    /* Theme-safe atmospheric sky postcard gradients (dark) */
+    --sky-sunrise: linear-gradient(135deg, #131f38 26%, rgba(182, 104, 72, 0.26) 100%);
+    --sky-golden: linear-gradient(135deg, #131f38 26%, rgba(176, 128, 48, 0.26) 100%);
+    --sky-day: linear-gradient(135deg, #131f38 26%, rgba(62, 116, 178, 0.26) 100%);
+    --sky-rain: linear-gradient(135deg, #131f38 24%, rgba(64, 102, 148, 0.3) 100%);
+    --sky-snow: linear-gradient(135deg, #131f38 28%, rgba(102, 134, 178, 0.26) 100%);
+    --sky-night: linear-gradient(135deg, #111c34 18%, rgba(56, 82, 148, 0.38) 100%);
+
     --danger: #eb8489;
+    --on-danger: #240c0f;
     --danger-soft: rgba(180, 70, 78, 0.24);
     --danger-border: rgba(235, 132, 137, 0.35);
 
     --text: #eef3fb;
-    --text-muted: #9eb0c9;
+    --text-muted: #a6b7cf;
 
     --mine-bg: #182745;
     --mine-border: #2c436f;
     --partner-bg: #142a27;
     --partner-border: #264d42;
-    --empty-bg: rgba(26, 41, 70, 0.56);
-    --empty-text: #7c90ad;
+    --empty-bg: rgba(26, 41, 70, 0.6);
+    --empty-text: #a2b5cf;
 
     --topbar-bg: rgba(11, 19, 36, 0.8);
     --tabbar-bg: rgba(15, 25, 45, 0.88);
@@ -215,6 +240,7 @@
     --switch-thumb: #eef3fb;
 
     --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-polaroid: 0 4px 10px rgba(0, 0, 0, 0.42), 0 14px 30px rgba(0, 0, 0, 0.3);
     --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(223, 192, 136, 0.18);
   }
 }
@@ -228,10 +254,13 @@
   --surface: #ffffff;
   --surface-soft: #e5efe9;
   --surface-elevated: #ffffff;
+  --paper-chin: #f9fcfa;
+  --paper-edge: rgba(24, 54, 39, 0.12);
   --segment-track: rgba(24, 54, 39, 0.075);
   --border: rgba(24, 54, 39, 0.1);
   --hairline: rgba(24, 54, 39, 0.08);
   --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(31, 78, 55, 0.14) 0%, rgba(31, 59, 99, 0.05) 48%, rgba(242, 247, 244, 0) 78%);
+  --focus-ring: rgba(31, 78, 55, 0.34);
 
   --primary: #1f4e37;
   --primary-pressed: #163a28;
@@ -245,38 +274,46 @@
   --sage-border: #c1d1e6;
 
   --amber: #b98229;
-  --amber-text: #724d10;
+  --amber-text: #6e480d;
   --amber-soft: #fbf2df;
   --amber-border: #e9d2a2;
 
   --sky-soft: #e2eef7;
   --sky-text: #1e4b73;
 
-  --danger: #b4464b;
+  --sky-sunrise: linear-gradient(135deg, #ffffff 18%, rgba(242, 188, 148, 0.28) 100%);
+  --sky-golden: linear-gradient(135deg, #ffffff 18%, rgba(235, 190, 108, 0.26) 100%);
+  --sky-day: linear-gradient(135deg, #ffffff 24%, rgba(146, 198, 224, 0.22) 100%);
+  --sky-rain: linear-gradient(135deg, #ffffff 20%, rgba(124, 168, 188, 0.22) 100%);
+  --sky-snow: linear-gradient(135deg, #ffffff 20%, rgba(188, 214, 226, 0.28) 100%);
+  --sky-night: linear-gradient(135deg, #f8fbf9 24%, rgba(138, 172, 184, 0.24) 100%);
+
+  --danger: #ad3f44;
+  --on-danger: #ffffff;
   --danger-soft: #fae7e8;
   --danger-border: #ecc6c8;
 
   --text: #15241c;
-  --text-muted: #52695c;
+  --text-muted: #4b6155;
 
   --mine-bg: #ebf4ee;
   --mine-border: #c0dacb;
   --partner-bg: #ecf1f8;
   --partner-border: #c3d2e6;
-  --empty-bg: rgba(229, 239, 233, 0.62);
-  --empty-text: #768d80;
+  --empty-bg: rgba(229, 239, 233, 0.72);
+  --empty-text: #455e50;
 
   --topbar-bg: rgba(242, 247, 244, 0.85);
-  --tabbar-bg: rgba(255, 255, 255, 0.88);
+  --tabbar-bg: rgba(255, 255, 255, 0.9);
   --toast-bg: #1f4e37;
   --toast-text: #f3faf6;
   --media-bg: #0f1c15;
   --story-bg: #0d1813;
   --story-surface: #15251e;
   --story-scrim-top: rgba(13, 24, 19, 0.84);
-  --story-scrim-bot: rgba(13, 24, 19, 0.95);
-  --story-glass: rgba(21, 37, 30, 0.84);
-  --backdrop-scrim: rgba(13, 24, 19, 0.58);
+  --story-scrim-bot: rgba(13, 24, 19, 0.94);
+  --story-glass: rgba(21, 37, 30, 0.82);
+  --backdrop-scrim: rgba(13, 24, 19, 0.56);
   --grabber: rgba(21, 36, 28, 0.24);
 
   --shop-bg: #fbf4e4;
@@ -317,6 +354,10 @@
 
   --switch-track: #c4d7cb;
   --switch-thumb: #ffffff;
+
+  --shadow-card: 0 1px 2px rgba(18, 42, 30, 0.05), 0 8px 22px rgba(18, 42, 30, 0.05);
+  --shadow-polaroid: 0 2px 5px rgba(18, 42, 30, 0.08), 0 10px 24px rgba(18, 42, 30, 0.075);
+  --shadow-seg: 0 1px 3px rgba(18, 42, 30, 0.11), 0 0 0 0.5px rgba(18, 42, 30, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -325,10 +366,13 @@
     --surface: #15251e;
     --surface-soft: #1d3229;
     --surface-elevated: #253f34;
+    --paper-chin: #1a2d25;
+    --paper-edge: rgba(182, 224, 198, 0.16);
     --segment-track: rgba(122, 196, 152, 0.1);
     --border: rgba(182, 224, 198, 0.12);
     --hairline: rgba(182, 224, 198, 0.085);
     --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(56, 130, 92, 0.3) 0%, rgba(44, 78, 128, 0.14) 48%, rgba(13, 24, 19, 0) 78%);
+    --focus-ring: rgba(122, 196, 152, 0.45);
 
     --primary: #7ac498;
     --primary-pressed: #96d4af;
@@ -349,19 +393,27 @@
     --sky-soft: rgba(58, 118, 178, 0.25);
     --sky-text: #a2ccff;
 
+    --sky-sunrise: linear-gradient(135deg, #15251e 26%, rgba(176, 102, 70, 0.24) 100%);
+    --sky-golden: linear-gradient(135deg, #15251e 26%, rgba(170, 124, 46, 0.25) 100%);
+    --sky-day: linear-gradient(135deg, #15251e 26%, rgba(56, 118, 152, 0.26) 100%);
+    --sky-rain: linear-gradient(135deg, #15251e 24%, rgba(56, 98, 128, 0.3) 100%);
+    --sky-snow: linear-gradient(135deg, #15251e 28%, rgba(98, 134, 152, 0.24) 100%);
+    --sky-night: linear-gradient(135deg, #12211b 18%, rgba(50, 82, 116, 0.36) 100%);
+
     --danger: #ea8587;
+    --on-danger: #230c0d;
     --danger-soft: rgba(180, 70, 78, 0.24);
     --danger-border: rgba(234, 133, 135, 0.35);
 
     --text: #edf5f0;
-    --text-muted: #9ab5a6;
+    --text-muted: #a2bcad;
 
     --mine-bg: #172d23;
     --mine-border: #2a4f3d;
     --partner-bg: #172538;
     --partner-border: #2a4160;
-    --empty-bg: rgba(29, 50, 41, 0.56);
-    --empty-text: #789485;
+    --empty-bg: rgba(29, 50, 41, 0.6);
+    --empty-text: #9ebaa9;
 
     --topbar-bg: rgba(13, 24, 19, 0.8);
     --tabbar-bg: rgba(17, 30, 24, 0.88);
@@ -411,6 +463,7 @@
     --switch-thumb: #edf5f0;
 
     --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-polaroid: 0 4px 10px rgba(0, 0, 0, 0.42), 0 14px 30px rgba(0, 0, 0, 0.3);
     --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(122, 196, 152, 0.18);
   }
 }
@@ -424,54 +477,65 @@
   --surface: #ffffff;
   --surface-soft: #f4ece3;
   --surface-elevated: #ffffff;
+  --paper-chin: #fffbf6;
+  --paper-edge: rgba(45, 34, 28, 0.12);
   --segment-track: rgba(45, 36, 32, 0.065);
   --border: rgba(45, 36, 32, 0.09);
   --hairline: rgba(45, 36, 32, 0.075);
-  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(214, 110, 99, 0.14) 0%, rgba(201, 142, 50, 0.06) 48%, rgba(251, 246, 240, 0) 78%);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(184, 79, 69, 0.12) 0%, rgba(201, 142, 50, 0.06) 48%, rgba(251, 246, 240, 0) 78%);
+  --focus-ring: rgba(184, 79, 69, 0.35);
 
-  --primary: #d66e63;
-  --primary-pressed: #be5b51;
+  --primary: #b84f45;
+  --primary-pressed: #963b32;
   --on-primary: #ffffff;
   --primary-soft: #f7e3da;
   --primary-border: #eccfc3;
 
-  --sage: #5f8d6e;
-  --sage-text: #355941;
+  --sage: #4a7659;
+  --sage-text: #2e503a;
   --sage-soft: #e6f0e9;
   --sage-border: #cfe0d4;
 
-  --amber: #c98e32;
-  --amber-text: #7c5412;
+  --amber: #b87e22;
+  --amber-text: #6d470d;
   --amber-soft: #fbf1df;
   --amber-border: #eed9b0;
 
   --sky-soft: #e6f0f7;
   --sky-text: #2e648c;
 
-  --danger: #b94a48;
+  --sky-sunrise: linear-gradient(135deg, #fffdfb 18%, rgba(244, 186, 148, 0.28) 100%);
+  --sky-golden: linear-gradient(135deg, #fffdfb 18%, rgba(235, 188, 102, 0.26) 100%);
+  --sky-day: linear-gradient(135deg, #fffdfb 24%, rgba(154, 196, 228, 0.2) 100%);
+  --sky-rain: linear-gradient(135deg, #fffdfb 20%, rgba(142, 174, 202, 0.22) 100%);
+  --sky-snow: linear-gradient(135deg, #fffdfb 20%, rgba(196, 212, 228, 0.26) 100%);
+  --sky-night: linear-gradient(135deg, #fcfaf7 24%, rgba(162, 168, 202, 0.24) 100%);
+
+  --danger: #a53a38;
+  --on-danger: #ffffff;
   --danger-soft: #f9e6e5;
   --danger-border: #edc6c4;
 
   --text: #2d2420;
-  --text-muted: #756760;
+  --text-muted: #655750;
 
   --mine-bg: #fff4f0;
   --mine-border: #ecd0c5;
   --partner-bg: #f4f8f5;
   --partner-border: #d2e2d7;
-  --empty-bg: rgba(244, 236, 227, 0.56);
-  --empty-text: #9e8f87;
+  --empty-bg: rgba(244, 236, 227, 0.72);
+  --empty-text: #63554e;
 
   --topbar-bg: rgba(251, 246, 240, 0.88);
-  --tabbar-bg: rgba(255, 255, 255, 0.9);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
   --toast-bg: #2f5740;
   --toast-text: #ffffff;
   --media-bg: #231c19;
   --story-bg: #14100e;
   --story-surface: #201916;
   --story-scrim-top: rgba(20, 16, 14, 0.84);
-  --story-scrim-bot: rgba(20, 16, 14, 0.95);
-  --story-glass: rgba(32, 25, 22, 0.84);
+  --story-scrim-bot: rgba(20, 16, 14, 0.94);
+  --story-glass: rgba(32, 25, 22, 0.82);
   --backdrop-scrim: rgba(29, 22, 19, 0.54);
   --grabber: rgba(45, 36, 32, 0.22);
 
@@ -503,16 +567,20 @@
   --map-home: #4a89b8;
   --map-home-halo: rgba(74, 137, 184, 0.24);
   --map-home-stroke: #ffffff;
-  --map-visited: #d66e63;
-  --map-visited-halo: rgba(214, 110, 99, 0.28);
-  --map-dream: #d99b2b;
-  --map-dream-halo: rgba(217, 155, 43, 0.3);
+  --map-visited: #c4574c;
+  --map-visited-halo: rgba(196, 87, 76, 0.28);
+  --map-dream: #c48e32;
+  --map-dream-halo: rgba(196, 142, 50, 0.3);
   --map-ctrl-bg: rgba(255, 252, 248, 0.9);
   --map-ctrl-border: rgba(45, 36, 32, 0.12);
   --map-ctrl-text: #2d2420;
 
   --switch-track: #dfd4cb;
   --switch-thumb: #ffffff;
+
+  --shadow-card: 0 1px 2px rgba(45, 34, 28, 0.05), 0 8px 22px rgba(45, 34, 28, 0.05);
+  --shadow-polaroid: 0 2px 5px rgba(45, 34, 28, 0.09), 0 10px 24px rgba(45, 34, 28, 0.08);
+  --shadow-seg: 0 1px 3px rgba(45, 34, 28, 0.11), 0 0 0 0.5px rgba(45, 34, 28, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -521,10 +589,13 @@
     --surface: #201916;
     --surface-soft: #2a211d;
     --surface-elevated: #322823;
+    --paper-chin: #271f1b;
+    --paper-edge: rgba(255, 240, 230, 0.14);
     --segment-track: rgba(255, 244, 236, 0.075);
     --border: rgba(255, 240, 230, 0.095);
     --hairline: rgba(255, 240, 230, 0.075);
     --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(214, 110, 99, 0.24) 0%, rgba(180, 120, 50, 0.09) 48%, rgba(20, 16, 14, 0) 78%);
+    --focus-ring: rgba(234, 134, 123, 0.45);
 
     --primary: #ea867b;
     --primary-pressed: #f09e95;
@@ -545,19 +616,27 @@
     --sky-soft: #1f2e3b;
     --sky-text: #8cc2e8;
 
+    --sky-sunrise: linear-gradient(135deg, #201916 26%, rgba(184, 98, 66, 0.24) 100%);
+    --sky-golden: linear-gradient(135deg, #201916 26%, rgba(178, 126, 46, 0.24) 100%);
+    --sky-day: linear-gradient(135deg, #201916 26%, rgba(68, 118, 162, 0.24) 100%);
+    --sky-rain: linear-gradient(135deg, #201916 24%, rgba(68, 100, 134, 0.28) 100%);
+    --sky-snow: linear-gradient(135deg, #201916 28%, rgba(114, 132, 154, 0.22) 100%);
+    --sky-night: linear-gradient(135deg, #1b1615 18%, rgba(64, 78, 122, 0.34) 100%);
+
     --danger: #e27d7a;
+    --on-danger: #210d0c;
     --danger-soft: #3b2323;
     --danger-border: #5f3434;
 
     --text: #f7efe9;
-    --text-muted: #b5a69d;
+    --text-muted: #c2b3aa;
 
     --mine-bg: #2f221f;
     --mine-border: #543731;
     --partner-bg: #202c25;
     --partner-border: #354c3e;
-    --empty-bg: rgba(42, 33, 29, 0.56);
-    --empty-text: #8f7f76;
+    --empty-bg: rgba(42, 33, 29, 0.6);
+    --empty-text: #bdaaa1;
 
     --topbar-bg: rgba(20, 16, 14, 0.86);
     --tabbar-bg: rgba(24, 19, 17, 0.9);
@@ -606,7 +685,8 @@
     --switch-track: #4a3d37;
     --switch-thumb: #f7efe9;
 
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 22px rgba(0, 0, 0, 0.18);
+    --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.28), 0 8px 22px rgba(0, 0, 0, 0.2);
+    --shadow-polaroid: 0 4px 10px rgba(0, 0, 0, 0.4), 0 14px 30px rgba(0, 0, 0, 0.28);
     --shadow-seg: 0 1px 3px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 240, 230, 0.09);
   }
 }
@@ -620,54 +700,65 @@
   --surface: #ffffff;
   --surface-soft: #f5eaed;
   --surface-elevated: #ffffff;
+  --paper-chin: #fefafb;
+  --paper-edge: rgba(94, 42, 58, 0.12);
   --segment-track: rgba(94, 42, 58, 0.07);
   --border: rgba(94, 42, 58, 0.1);
   --hairline: rgba(94, 42, 58, 0.08);
-  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(184, 86, 107, 0.15) 0%, rgba(212, 160, 98, 0.06) 48%, rgba(252, 245, 246, 0) 78%);
+  --ambient-glow: radial-gradient(120% 55% at 50% -12%, rgba(161, 68, 88, 0.14) 0%, rgba(212, 160, 98, 0.06) 48%, rgba(252, 245, 246, 0) 78%);
+  --focus-ring: rgba(161, 68, 88, 0.34);
 
-  --primary: #b8566b;
-  --primary-pressed: #9b4356;
+  --primary: #a14458;
+  --primary-pressed: #853345;
   --on-primary: #ffffff;
   --primary-soft: #f6e1e6;
   --primary-border: #e8c3cc;
 
-  --sage: #4c7868;
-  --sage-text: #2e5346;
+  --sage: #3f6b5b;
+  --sage-text: #274a3d;
   --sage-soft: #e4efeb;
   --sage-border: #c3d9d1;
 
-  --amber: #c48e44;
-  --amber-text: #754f16;
+  --amber: #b88136;
+  --amber-text: #6e4811;
   --amber-soft: #fbf2e2;
   --amber-border: #ebd4ad;
 
   --sky-soft: #e5eff7;
   --sky-text: #2c5f87;
 
-  --danger: #b54552;
+  --sky-sunrise: linear-gradient(135deg, #ffffff 18%, rgba(242, 186, 158, 0.28) 100%);
+  --sky-golden: linear-gradient(135deg, #ffffff 18%, rgba(235, 192, 114, 0.26) 100%);
+  --sky-day: linear-gradient(135deg, #ffffff 24%, rgba(154, 192, 226, 0.2) 100%);
+  --sky-rain: linear-gradient(135deg, #ffffff 20%, rgba(140, 166, 198, 0.22) 100%);
+  --sky-snow: linear-gradient(135deg, #ffffff 20%, rgba(202, 210, 232, 0.26) 100%);
+  --sky-night: linear-gradient(135deg, #fcf9fb 24%, rgba(164, 154, 198, 0.24) 100%);
+
+  --danger: #a43845;
+  --on-danger: #ffffff;
   --danger-soft: #fae6e8;
   --danger-border: #ecc3c8;
 
   --text: #2f1f24;
-  --text-muted: #765c64;
+  --text-muted: #6a5159;
 
   --mine-bg: #fcf0f2;
   --mine-border: #eccad2;
   --partner-bg: #eff5f3;
   --partner-border: #c9ddd6;
-  --empty-bg: rgba(245, 234, 237, 0.58);
-  --empty-text: #9d828a;
+  --empty-bg: rgba(245, 234, 237, 0.72);
+  --empty-text: #695058;
 
   --topbar-bg: rgba(252, 245, 246, 0.86);
-  --tabbar-bg: rgba(255, 255, 255, 0.9);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
   --toast-bg: #7a3b4c;
   --toast-text: #fff7f9;
   --media-bg: #1e1217;
   --story-bg: #1a1015;
   --story-surface: #261820;
   --story-scrim-top: rgba(26, 16, 21, 0.84);
-  --story-scrim-bot: rgba(26, 16, 21, 0.95);
-  --story-glass: rgba(38, 24, 32, 0.84);
+  --story-scrim-bot: rgba(26, 16, 21, 0.94);
+  --story-glass: rgba(38, 24, 32, 0.82);
   --backdrop-scrim: rgba(26, 16, 21, 0.56);
   --grabber: rgba(47, 31, 36, 0.22);
 
@@ -699,16 +790,20 @@
   --map-home: #3f7aa8;
   --map-home-halo: rgba(63, 122, 168, 0.24);
   --map-home-stroke: #ffffff;
-  --map-visited: #b8566b;
-  --map-visited-halo: rgba(184, 86, 107, 0.28);
-  --map-dream: #c48e44;
-  --map-dream-halo: rgba(196, 142, 68, 0.3);
+  --map-visited: #a14458;
+  --map-visited-halo: rgba(161, 68, 88, 0.28);
+  --map-dream: #b88136;
+  --map-dream-halo: rgba(184, 129, 54, 0.3);
   --map-ctrl-bg: rgba(255, 255, 255, 0.9);
   --map-ctrl-border: rgba(47, 31, 36, 0.12);
   --map-ctrl-text: #2f1f24;
 
   --switch-track: #dfc9cf;
   --switch-thumb: #ffffff;
+
+  --shadow-card: 0 1px 2px rgba(68, 30, 42, 0.05), 0 8px 22px rgba(68, 30, 42, 0.05);
+  --shadow-polaroid: 0 2px 5px rgba(68, 30, 42, 0.09), 0 10px 24px rgba(68, 30, 42, 0.08);
+  --shadow-seg: 0 1px 3px rgba(68, 30, 42, 0.11), 0 0 0 0.5px rgba(68, 30, 42, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -717,10 +812,13 @@
     --surface: #261820;
     --surface-soft: #33202b;
     --surface-elevated: #3f2835;
+    --paper-chin: #2d1d26;
+    --paper-edge: rgba(242, 204, 214, 0.15);
     --segment-track: rgba(232, 149, 168, 0.1);
     --border: rgba(242, 204, 214, 0.11);
     --hairline: rgba(242, 204, 214, 0.085);
     --ambient-glow: radial-gradient(120% 52% at 50% -14%, rgba(206, 108, 134, 0.28) 0%, rgba(160, 110, 80, 0.1) 48%, rgba(26, 16, 21, 0) 78%);
+    --focus-ring: rgba(232, 149, 168, 0.45);
 
     --primary: #e895a8;
     --primary-pressed: #f2b0bf;
@@ -741,19 +839,27 @@
     --sky-soft: rgba(64, 116, 164, 0.26);
     --sky-text: #a5d0ff;
 
+    --sky-sunrise: linear-gradient(135deg, #261820 26%, rgba(192, 102, 88, 0.25) 100%);
+    --sky-golden: linear-gradient(135deg, #261820 26%, rgba(184, 130, 56, 0.24) 100%);
+    --sky-day: linear-gradient(135deg, #261820 26%, rgba(76, 118, 168, 0.25) 100%);
+    --sky-rain: linear-gradient(135deg, #261820 24%, rgba(74, 98, 138, 0.3) 100%);
+    --sky-snow: linear-gradient(135deg, #261820 28%, rgba(122, 126, 162, 0.24) 100%);
+    --sky-night: linear-gradient(135deg, #21151d 18%, rgba(76, 70, 126, 0.36) 100%);
+
     --danger: #eb848e;
+    --on-danger: #260b0f;
     --danger-soft: rgba(180, 70, 84, 0.24);
     --danger-border: rgba(235, 132, 142, 0.35);
 
     --text: #faeff2;
-    --text-muted: #c0a3ad;
+    --text-muted: #c8adb6;
 
     --mine-bg: #321f29;
     --mine-border: #5a3648;
     --partner-bg: #1e2d28;
     --partner-border: #335046;
-    --empty-bg: rgba(51, 32, 43, 0.56);
-    --empty-text: #977a84;
+    --empty-bg: rgba(51, 32, 43, 0.6);
+    --empty-text: #c8aab4;
 
     --topbar-bg: rgba(26, 16, 21, 0.82);
     --tabbar-bg: rgba(31, 20, 26, 0.88);
@@ -803,6 +909,7 @@
     --switch-thumb: #faeff2;
 
     --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.32), 0 10px 26px rgba(0, 0, 0, 0.24);
+    --shadow-polaroid: 0 4px 10px rgba(0, 0, 0, 0.42), 0 14px 30px rgba(0, 0, 0, 0.3);
     --shadow-seg: 0 1px 4px rgba(0, 0, 0, 0.38), 0 0 0 0.5px rgba(232, 149, 168, 0.18);
   }
 }
