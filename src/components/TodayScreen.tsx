@@ -782,7 +782,7 @@ export function TodayScreen({
               ? 'New!'
               : doodles.length > 0
                 ? `${doodles.length} saved`
-                : 'Draw note'}
+                : 'Draw'}
           </div>
         </motion.button>
       </div>
