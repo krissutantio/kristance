@@ -32,6 +32,7 @@ import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  getWellFedHoursLeft,
   isKidWellFed,
   pickPlushieQuip,
   previousDateString,
@@ -463,6 +464,9 @@ test('per-kid fullness, 1-cookie-per-kid feeding plans, and Daily Treat Basket c
   const partialFed = { rogers: fresh, ellie: fresh, miffy: fresh, chubs: stale };
   assert.equal(isKidWellFed(partialFed, 'rogers', nowMs), true);
   assert.equal(isKidWellFed(partialFed, 'chubs', nowMs), false);
+  assert.equal(getWellFedHoursLeft(partialFed, 'rogers', nowMs), 8);
+  assert.equal(getWellFedHoursLeft(partialFed, 'chubs', nowMs), 0);
+  assert.equal(getWellFedHoursLeft(partialFed, 'bows', nowMs), 0);
   assert.equal(countWellFedPlushies(partialFed, nowMs), 3);
   assert.equal(getHungryPlushies(partialFed, nowMs).length, 7);
 

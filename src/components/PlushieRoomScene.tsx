@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cookie, Heart } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Cookie, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   PLUSHIE_ROSTER,
@@ -28,6 +28,8 @@ interface PlushieRoomSceneProps {
   heartsPerSnack: number;
   hasSnacks: boolean;
   hungryIds: PlushieId[];
+  selectedWellFedHoursLeft: number;
+  onStepPlushie: (delta: -1 | 1) => void;
   onCareInteract: (event: {
     id: PlushieId;
     kind: CareInteractKind;
@@ -84,6 +86,8 @@ export function PlushieRoomScene({
   heartsPerTap,
   hasSnacks,
   hungryIds,
+  selectedWellFedHoursLeft,
+  onStepPlushie,
   onCareInteract,
 }: PlushieRoomSceneProps) {
   const [actors, setActors] = useState<Record<PlushieId, RoamActor>>(INITIAL_ACTORS);
@@ -103,6 +107,7 @@ export function PlushieRoomScene({
   hasSnacksRef.current = hasSnacks;
   const hungryIdsRef = useRef<Set<PlushieId>>(new Set(hungryIds));
   hungryIdsRef.current = new Set(hungryIds);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const tapSeqRef = useRef(0);
 
   const sleeping = mood === 'napping';
@@ -305,6 +310,32 @@ export function PlushieRoomScene({
     }, 2400);
   };
 
+  const handleStageTouchStart = (e: React.TouchEvent) => {
+    if (viewMode !== 'closeup') return;
+    const t = e.touches[0];
+    if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleStageTouchEnd = (e: React.TouchEvent) => {
+    if (viewMode !== 'closeup') return;
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      onStepPlushie(dx < 0 ? 1 : -1);
+    }
+  };
+
+  const selectedInfo = getPlushieInfo(selectedId);
+  const selectedIndex = Math.max(
+    0,
+    PLUSHIE_ROSTER.findIndex((p) => p.id === selectedId),
+  );
+  const hungryIdsSet = new Set(hungryIds);
+
   const renderPlushieContent = (id: PlushieId, size: number, staggerIdx: number) => {
     const isSelected = id === selectedId;
     const hopCount = hopCounts[id] ?? 0;
@@ -382,6 +413,13 @@ export function PlushieRoomScene({
         >
           <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
         </span>
+
+        {/* Subtle hungry badge in group view (never flipped) */}
+        {viewMode === 'group' && !sleeping && hungryIdsSet.has(id) && (
+          <span className="room-hungry-dot" aria-label="Hungry">
+            <Cookie size={9} strokeWidth={2.5} aria-hidden="true" />
+          </span>
+        )}
       </motion.button>
     );
   };
@@ -393,6 +431,8 @@ export function PlushieRoomScene({
         background: `linear-gradient(180deg, ${theme.palette.wallTop} 0%, ${theme.palette.wallBot} 60%, ${theme.palette.floorTop} 60%, ${theme.palette.floorBot} 100%)`,
         borderColor: theme.palette.border,
       }}
+      onTouchStart={handleStageTouchStart}
+      onTouchEnd={handleStageTouchEnd}
     >
       {/* Dim cozy overlay when napping */}
       {sleeping && <div className="room-nap-tint" aria-hidden="true" />}
@@ -638,9 +678,56 @@ export function PlushieRoomScene({
           })}
         </div>
       ) : (
-        <div className="room-closeup-layer">
-          {renderPlushieContent(selectedId, 146, 0)}
-        </div>
+        <>
+          <button
+            type="button"
+            className="closeup-nav-btn left"
+            aria-label="Previous plushie"
+            onClick={() => onStepPlushie(-1)}
+          >
+            <ChevronLeft size={22} strokeWidth={2.3} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="closeup-nav-btn right"
+            aria-label="Next plushie"
+            onClick={() => onStepPlushie(1)}
+          >
+            <ChevronRight size={22} strokeWidth={2.3} aria-hidden="true" />
+          </button>
+
+          <div className="room-closeup-layer">
+            <motion.div
+              key={selectedId}
+              initial={{ opacity: 0.4, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+            >
+              {renderPlushieContent(selectedId, 168, 0)}
+            </motion.div>
+          </div>
+
+          <div className="closeup-nameplate">
+            <div className="closeup-name-main">
+              <strong>{selectedInfo.name}</strong>
+              <span className="closeup-species">{selectedInfo.species}</span>
+              <span className="closeup-counter">{selectedIndex + 1}/{PLUSHIE_ROSTER.length}</span>
+            </div>
+
+            {selectedWellFedHoursLeft > 0 ? (
+              <span className="closeup-status-pill fed">
+                <Check size={11} strokeWidth={2.6} aria-hidden="true" />
+                <span>Well Fed · {selectedWellFedHoursLeft}h</span>
+              </span>
+            ) : (
+              <span className="closeup-status-pill hungry">
+                <Cookie size={11} strokeWidth={2.3} aria-hidden="true" />
+                <span>Hungry</span>
+              </span>
+            )}
+          </div>
+        </>
       )}
 
       {/* Low wooden tea table with two steaming mugs (foreground center) */}

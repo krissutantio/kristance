@@ -889,11 +889,21 @@ export function isKidWellFed(
   id: PlushieId,
   nowMs = Date.now(),
 ): boolean {
+  return getWellFedHoursLeft(kidFedAt, id, nowMs) > 0;
+}
+
+export function getWellFedHoursLeft(
+  kidFedAt: Record<string, string> | null | undefined,
+  id: PlushieId,
+  nowMs = Date.now(),
+): number {
   const raw = kidFedAt?.[id];
-  if (!raw) return false;
+  if (!raw) return 0;
   const fedMs = Date.parse(raw);
-  if (!Number.isFinite(fedMs)) return false;
-  return nowMs - fedMs < KID_WELL_FED_HOURS * 3_600_000;
+  if (!Number.isFinite(fedMs)) return 0;
+  const remainingMs = KID_WELL_FED_HOURS * 3_600_000 - (nowMs - fedMs);
+  if (remainingMs <= 0) return 0;
+  return Math.max(1, Math.ceil(remainingMs / 3_600_000));
 }
 
 export function getHungryPlushies(

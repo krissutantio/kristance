@@ -53,6 +53,8 @@ import {
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
+  getWellFedHoursLeft,
+  isKidWellFed,
   type CareUpgradeId,
   type PlushieId,
   type RoomThemeId,
@@ -107,6 +109,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const pendingPetsRef = useRef(0);
   const pendingHeartsRef = useRef(0);
   const careFlushTimerRef = useRef<number | null>(null);
+  const lastGroupTabRef = useRef<PetsPanelTab>('upgrades');
   const petStateRef = useRef<PetStateRow | null>(petState);
   petStateRef.current = petState;
 
@@ -433,15 +436,42 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     }
   };
 
-  const handleSelectPlushie = async (id: PlushieId) => {
+  const handleSelectPlushie = (id: PlushieId) => {
     if (!petState || petState.featured_plushie === id) return;
     setError(null);
-    try {
-      const updated = await updatePetLook(couple.id, { featured_plushie: id });
-      setPetState(updated);
-      writeOfflineCache(cacheKey, updated);
-    } catch (err) {
-      setError(formatError(err, 'Could not switch spotlight plushie.'));
+    const optimistic = { ...petState, featured_plushie: id };
+    setPetState(optimistic);
+    writeOfflineCache(cacheKey, optimistic);
+    void updatePetLook(couple.id, { featured_plushie: id })
+      .then((updated) => {
+        setPetState((curr) =>
+          curr && curr.featured_plushie === id ? updated : curr,
+        );
+        writeOfflineCache(cacheKey, updated);
+      })
+      .catch((err) => {
+        setError(formatError(err, 'Could not switch spotlight plushie.'));
+      });
+  };
+
+  const handleStepPlushie = (delta: -1 | 1) => {
+    if (!petState) return;
+    const currentIdx = Math.max(
+      0,
+      PLUSHIE_ROSTER.findIndex((p) => p.id === petState.featured_plushie),
+    );
+    const nextIdx = (currentIdx + delta + PLUSHIE_ROSTER.length) % PLUSHIE_ROSTER.length;
+    handleSelectPlushie(PLUSHIE_ROSTER[nextIdx].id);
+  };
+
+  const handleToggleViewMode = () => {
+    if (viewMode === 'group') {
+      lastGroupTabRef.current = panelTab;
+      setViewMode('closeup');
+      setPanelTab('wardrobe');
+    } else {
+      setViewMode('group');
+      setPanelTab(lastGroupTabRef.current);
     }
   };
 
@@ -592,6 +622,8 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const displayedHearts = (petState.hearts_count ?? 0) + localHeartsBump;
   const hungryIds = getHungryPlushies(petState.kid_fed_at, nowMs);
   const wellFedCount = PLUSHIE_ROSTER.length - hungryIds.length;
+  const selectedWellFedHoursLeft = getWellFedHoursLeft(petState.kid_fed_at, featured.id, nowMs);
+  const selectedIsHungry = selectedWellFedHoursLeft === 0;
   const feedPlan = computeFeedPlan({
     foodCount: petState.food_count,
     kidFedAt: petState.kid_fed_at,
@@ -600,13 +632,25 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const canClaimTreatBasket = petState.last_treat_basket_date !== todayDate;
   const plannedCount = feedPlan.kidsToFeed.length;
   const plannedHearts = careStats.heartsPerSnack * plannedCount;
-  const feedBtnLabel = feedPlan.allAlreadyFed
-    ? 'All 10 kids are well fed!'
-    : petState.food_count <= 0
-      ? 'No cookies left — claim basket or post!'
-      : plannedCount === PLUSHIE_ROSTER.length
-        ? `Feed All 10 (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
-        : `Feed ${plannedCount} Hungry ${plannedCount === 1 ? 'Kid' : 'Kids'} (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
+
+  const isCloseup = viewMode === 'closeup';
+  const feedDisabled = isCloseup
+    ? busy || !selectedIsHungry || petState.food_count <= 0
+    : busy || feedPlan.allAlreadyFed || petState.food_count <= 0;
+  const feedIsWellFedState = isCloseup ? !selectedIsHungry : feedPlan.allAlreadyFed;
+  const feedBtnLabel = isCloseup
+    ? !selectedIsHungry
+      ? `${featured.name} is well fed! (${selectedWellFedHoursLeft}h left)`
+      : petState.food_count <= 0
+        ? `No cookies left for ${featured.name}`
+        : `Feed ${featured.name} (1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
+    : feedPlan.allAlreadyFed
+      ? 'All 10 kids are well fed!'
+      : petState.food_count <= 0
+        ? 'No cookies left — claim basket or post!'
+        : plannedCount === PLUSHIE_ROSTER.length
+          ? `Feed All 10 (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
+          : `Feed ${plannedCount} Hungry ${plannedCount === 1 ? 'Kid' : 'Kids'} (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
 
   const activeStreak = getActiveStreakDays(
     petState.streak_days ?? 0,
@@ -659,7 +703,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             <button
               type="button"
               className="room-view-toggle"
-              onClick={() => setViewMode((m) => (m === 'group' ? 'closeup' : 'group'))}
+              onClick={handleToggleViewMode}
             >
               {viewMode === 'group' ? 'Close-Up' : 'All 10'}
             </button>
@@ -689,6 +733,8 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           heartsPerSnack={careStats.heartsPerSnack}
           hasSnacks={petState.food_count > 0}
           hungryIds={hungryIds}
+          selectedWellFedHoursLeft={selectedWellFedHoursLeft}
+          onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
 
@@ -729,11 +775,11 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
         <button
           type="button"
-          className={`btn btn-full ${feedPlan.allAlreadyFed ? 'btn-well-fed' : 'btn-primary'}`}
-          disabled={busy || feedPlan.allAlreadyFed || petState.food_count <= 0}
-          onClick={() => void handleFeed()}
+          className={`btn btn-full ${feedIsWellFedState ? 'btn-well-fed' : 'btn-primary'}`}
+          disabled={feedDisabled}
+          onClick={() => void handleFeed(isCloseup ? featured.id : undefined)}
         >
-          {feedPlan.allAlreadyFed ? (
+          {feedIsWellFedState ? (
             <Check size={17} strokeWidth={2.4} aria-hidden="true" />
           ) : (
             <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
@@ -856,6 +902,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             {PLUSHIE_ROSTER.map((kid) => {
               const active = kid.id === featured.id;
               const kidOutfit = getPlushieOutfit(petState, kid.id);
+              const kidHungry = !isKidWellFed(petState.kid_fed_at, kid.id, nowMs);
               return (
                 <motion.button
                   key={kid.id}
@@ -864,8 +911,11 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                   aria-selected={active}
                   whileTap={{ scale: 0.94 }}
                   className={`plushie-tile strip-item ${active ? 'active' : ''}`}
-                  onClick={() => void handleSelectPlushie(kid.id)}
+                  onClick={() => handleSelectPlushie(kid.id)}
                 >
+                  {kidHungry && (
+                    <span className="strip-hungry-dot" aria-label="Hungry" />
+                  )}
                   <PlushieArt
                     id={kid.id}
                     size={42}
