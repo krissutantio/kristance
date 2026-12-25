@@ -226,6 +226,36 @@ export function MomentDeck({
     }
   };
 
+  const renderEdgeZones = () => {
+    if (slots.length <= 1) return null;
+    return (
+      <>
+        {canGoPrev && (
+          <button
+            type="button"
+            className="moment-edge-zone left"
+            aria-label="Previous hour"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChangeIndex(safeIndex - 1);
+            }}
+          />
+        )}
+        {canGoNext && (
+          <button
+            type="button"
+            className="moment-edge-zone right"
+            aria-label="Next hour"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChangeIndex(safeIndex + 1);
+            }}
+          />
+        )}
+      </>
+    );
+  };
+
   const renderPane = (
     clip: ClipRow | undefined,
     isMine: boolean,
@@ -237,15 +267,18 @@ export function MomentDeck({
     if (!clip) {
       if (isMine && isToday && activeSlot.utcHourBucket === currentUtcBucket) {
         return (
-          <button
-            type="button"
-            className="moment-pane record-cta"
-            onClick={onRecordCurrentHour}
-          >
-            <Plus size={24} strokeWidth={2.2} aria-hidden="true" />
-            <span className="moment-record-title">Record 2–4s</span>
-            <span className="moment-record-sub">Add your moment for this hour</span>
-          </button>
+          <div className="moment-pane record-cta-wrap">
+            <button
+              type="button"
+              className="moment-record-btn"
+              onClick={onRecordCurrentHour}
+            >
+              <Plus size={24} strokeWidth={2.2} aria-hidden="true" />
+              <span className="moment-record-title">Record 2–4s</span>
+              <span className="moment-record-sub">Add your moment for this hour</span>
+            </button>
+            {renderEdgeZones()}
+          </div>
         );
       }
 
@@ -254,6 +287,7 @@ export function MomentDeck({
           <Moon size={18} strokeWidth={1.9} aria-hidden="true" />
           <span className="moment-empty-name">{ownerName}</span>
           <span className="moment-empty-sub">busy or asleep</span>
+          {renderEdgeZones()}
         </div>
       );
     }
@@ -306,6 +340,8 @@ export function MomentDeck({
             <span>Loading clip...</span>
           </div>
         )}
+
+        {renderEdgeZones()}
 
         <div className="moment-pane-top">
           <span className="moment-pane-pill">
@@ -431,27 +467,6 @@ export function MomentDeck({
       >
         {renderPane(activeSlot.partner, false, partnerVideoRef)}
         {renderPane(activeSlot.mine, true, myVideoRef)}
-
-        {slots.length > 1 && (
-          <>
-            {canGoPrev && (
-              <button
-                type="button"
-                className="moment-edge-zone left"
-                aria-label="Previous hour"
-                onClick={() => onChangeIndex(safeIndex - 1)}
-              />
-            )}
-            {canGoNext && (
-              <button
-                type="button"
-                className="moment-edge-zone right"
-                aria-label="Next hour"
-                onClick={() => onChangeIndex(safeIndex + 1)}
-              />
-            )}
-          </>
-        )}
       </div>
     </section>
   );

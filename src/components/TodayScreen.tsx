@@ -76,6 +76,7 @@ export function TodayScreen({
   );
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const jumpToBucketRef = useRef<number | null>(null);
+  const didAutoSelectDateRef = useRef<string | null>(null);
 
   const myTz = useMemo(
     () => profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -421,6 +422,7 @@ export function TodayScreen({
   );
 
   useEffect(() => {
+    didAutoSelectDateRef.current = null;
     setActiveSlotIndex(0);
     void fetchDay(selectedDate);
   }, [selectedDate, fetchDay]);
@@ -557,15 +559,26 @@ export function TodayScreen({
     if (jumpToBucketRef.current !== null) {
       const targetIdx = momentSlots.findIndex((s) => s.utcHourBucket === jumpToBucketRef.current);
       if (targetIdx >= 0) {
+        didAutoSelectDateRef.current = selectedDate;
         setActiveSlotIndex(targetIdx);
         jumpToBucketRef.current = null;
         return;
       }
     }
+    if (
+      !loading &&
+      hydratedDateRef.current === selectedDate &&
+      didAutoSelectDateRef.current !== selectedDate &&
+      momentSlots.length > 0
+    ) {
+      didAutoSelectDateRef.current = selectedDate;
+      setActiveSlotIndex(momentSlots.length - 1);
+      return;
+    }
     setActiveSlotIndex((curr) =>
       momentSlots.length === 0 ? 0 : Math.max(0, Math.min(curr, momentSlots.length - 1)),
     );
-  }, [momentSlots]);
+  }, [momentSlots, loading, selectedDate]);
 
   const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
   const todayPrompt = useMemo(() => pickDailyQuestion(todayDate, couple.id), [todayDate, couple.id]);
