@@ -32,10 +32,17 @@
 
 ## Post-v1 wishlist (do not build until requested)
 
-- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue** → **Idea #5 Keepsake Visit Video** → **Idea #1 Open-When Capsules**.
+- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue ✅** → **Per-Partner Interaction Counter & Weekly Competition (#2, next)** → **Keepsake Visit Video (#3)** → **Open-When Capsules (#4)**.
 - **Per-partner interaction counter & weekly competition** — Track how much each person interacts with the plushie kiddos (cuddles, feeds, bubbles, etc.) and other app moments, with a cozy weekly head-to-head leaderboard.
 
 ## Changelog
+
+### 2026-12-24 — V2 Step 6 (Idea #3): Shared Watch / Listen Queue
+- Added `supabase/migrations/016_v2_watch_queue.sql` (`public.watch_queue_items` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync) and `WatchQueueRow` in `src/lib/supabase.ts`. *(No Edge Function redeploy needed — `'watch_queue'` alerts were already deployed in Step 4!)*
+- Built `src/lib/watchQueue.ts` (+ `scripts/test-watch-queue.mjs` wired into `npm test`) with safe URL validation (`http:`/`https:` only), platform auto-detection (Netflix, Spotify, YouTube, Apple TV/Music/Podcasts, Hulu, Disney+, Prime, Crunchyroll, Max, Letterboxd), encrypted payload codec with per-partner 1–5 star ratings, filtering/sorting, and **Pick for Us** randomizer.
+- Built `src/lib/watchQueueApi.ts` and `src/components/WatchQueuePanel.tsx` (`Queue | Done | All`, media type strip, `In Progress` / `Up Next` sections, expandable inline detail drawer with Open Link, status stepper, confetti on `Done`, ratings, 2-tap Delete, and swipe-down Add/Edit `<IosSheet>`).
+- Upgraded `VisitScreen.tsx` to a 3-way **`Countdown | Map | Queue`** segmented bar and updated the `Visit` top-bar subtitle in `App.tsx`.
+- Bumped **Per-Partner Interaction Counter & Weekly Competition** to #2 right after this, ahead of Keepsake Visit Video and Open-When Capsules.
 
 ### 2026-12-24 — Full-App Native iOS 26 UI/UX Revamp + Vlog Camera Flash
 - **Memory Map Pill & Sort Order Fix (`src/components/MemoryMapPanel.tsx`):** Switched the 3-way filter bar from 2-column `.segmented` to `.segmented-3` so **`All | Visited | Dream`** stays cleanly on one single row inside a sleek iOS track; swapped sort pills to **`Timeline | A–Z | Recent`**; removed curved row-divider corner hooks on `.map-list-row`.

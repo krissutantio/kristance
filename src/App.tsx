@@ -475,7 +475,7 @@ export function App() {
     today: { title: coupleTitle, sub: 'Today', pill: storedKey.fingerprint },
     ootd: { title: 'Outfit of the Day', sub: 'Side-by-side daily fits' },
     pets: { title: 'Plushie Crew', sub: 'All 10 kids together' },
-    visit: { title: 'Next Visit', sub: 'Countdown, list & memory map' },
+    visit: { title: 'Next Visit', sub: 'Countdown, map & watch queue' },
     you: { title: 'You & Privacy', sub: 'Keys, profile & account' },
   };
 

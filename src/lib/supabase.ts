@@ -217,6 +217,19 @@ export interface MemoryPinRow {
   updated_at: string;
 }
 
+export interface WatchQueueRow {
+  id: string;
+  couple_id: string;
+  created_by: string;
+  media_type: 'movie' | 'show' | 'music' | 'podcast' | 'video';
+  status: 'queued' | 'in_progress' | 'done';
+  payload_ciphertext: string;
+  payload_iv: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export const MEDIA_BUCKET = 'couple-media';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();

@@ -4,6 +4,22 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 6 (Idea #3): Shared Watch / Listen Queue Setup (1 minute)
+
+No Edge Function redeploy needed (the `'watch_queue'` alert was already added in Step 4)!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Watch / Listen Queue database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/016_v2_watch_queue.sql](../supabase/migrations/016_v2_watch_queue.sql) and click **Run**.
+   *(Creates `public.watch_queue_items` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.)*
+
+---
+
 ## V2 Step 5 (Idea #4): Private Encrypted Memory Map Setup (1 minute)
 
 No Edge Function redeploy needed (the `'memory_map'` alert was already added in Step 4)!

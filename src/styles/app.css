@@ -5311,3 +5311,341 @@ details.sub-panel summary {
   border-radius: 6px;
   background: var(--danger);
 }
+
+/* V2 Step 6 (Idea #3): Shared Encrypted Watch / Listen Queue */
+
+.queue-media-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 1px 0 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.queue-media-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.queue-media-strip .map-sort-pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.queue-spin-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.queue-pick-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+}
+
+.queue-pick-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.queue-pick-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber-text);
+}
+
+.queue-pick-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-pick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.queue-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.queue-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.queue-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.queue-list {
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+}
+
+.queue-item {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.queue-item:last-child {
+  border-bottom: none;
+}
+
+.queue-item.picked {
+  background: var(--amber-soft);
+  border-radius: 12px;
+  margin: 2px -6px;
+  padding: 0 6px;
+  border-bottom-color: transparent;
+}
+
+.queue-row {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  padding: 11px 2px;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+}
+
+.queue-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.queue-icon.movie {
+  background: var(--primary-soft);
+  color: var(--primary-pressed);
+}
+
+.queue-icon.show {
+  background: var(--sky-soft);
+  color: var(--sky-text);
+}
+
+.queue-icon.music {
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.queue-icon.podcast {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.queue-icon.video {
+  background: var(--mine-bg);
+  color: var(--primary-pressed);
+}
+
+.queue-row-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-row-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.queue-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.queue-status-pill.live {
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.queue-status-pill.rating {
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.queue-chev {
+  color: var(--text-muted);
+  opacity: 0.7;
+  transition: transform 0.16s ease;
+}
+
+.queue-chev.open {
+  transform: rotate(180deg);
+}
+
+.queue-detail-inner {
+  padding: 2px 4px 12px 45px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-detail-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.queue-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--sky-soft);
+  color: var(--sky-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.queue-status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.queue-rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.queue-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.queue-star-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px;
+  margin: -2px;
+  color: var(--text-muted);
+  opacity: 0.55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.queue-star-btn.filled {
+  color: var(--amber);
+  opacity: 1;
+}
+
+.queue-partner-rating {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.queue-platform-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.queue-platform-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.queue-preset-chip {
+  appearance: none;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.queue-preset-chip.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-pressed);
+}

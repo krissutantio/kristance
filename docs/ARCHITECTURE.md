@@ -31,6 +31,12 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 - **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
 
+## V2 Step 6 (Idea #3) architecture: Shared Watch / Listen Queue
+
+- `supabase/migrations/016_v2_watch_queue.sql`: Creates `public.watch_queue_items` (`media_type`: `'movie' | 'show' | 'music' | 'podcast' | 'video'`, `status`: `'queued' | 'in_progress' | 'done'`, encrypted `payload_ciphertext` + `payload_iv` holding title, note, sanitized link, platform, episode/progress, and per-partner 1–5 star ratings) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.
+- `src/lib/watchQueue.ts` & `src/lib/watchQueueApi.ts`: URL sanitization (`http:`/`https:` only), platform auto-detection, encrypted CRUD, `sortWatchQueueItems` (`in_progress` pinned first), `pickRandomQueueItem` date-night randomizer, and generic `'watch_queue'` partner push alert (already deployed in `kristance-scheduler`).
+- `src/components/WatchQueuePanel.tsx`: Integrated inside `VisitScreen.tsx` via `Countdown | Map | Queue` `.segmented-3` switcher. Hairline-divided rows with color-coded media badges, **Pick for Us** spotlight banner, expandable inline detail drawer (link launch, status stepper, 1–5 star ratings, 2-tap delete), offline caching, and Realtime updates.
+
 ## V2 Step 5 (Idea #4) architecture: Private Encrypted Memory Map
 
 - `supabase/migrations/015_v2_memory_map.sql`: Creates `public.memory_pins` (`kind`: `'visited' | 'dream'`, encrypted `payload_ciphertext` + `payload_iv` covering place name, city, country, coordinates, structured `dateIso`/legacy `date`, note, and optional encrypted keepsake photo metadata) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.

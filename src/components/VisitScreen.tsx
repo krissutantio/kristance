@@ -11,6 +11,7 @@ import {
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
 import { MemoryMapPanel } from './MemoryMapPanel';
+import { WatchQueuePanel } from './WatchQueuePanel';
 
 interface VisitScreenProps {
   profile: Profile;
@@ -41,7 +42,7 @@ export function VisitScreen({
   const [savingVisit, setSavingVisit] = useState(false);
 
   const [todos, setTodos] = useState<DecryptedTodo[]>([]);
-  const [visitTab, setVisitTab] = useState<'countdown' | 'map'>('countdown');
+  const [visitTab, setVisitTab] = useState<'countdown' | 'map' | 'queue'>('countdown');
   const [todoDraft, setTodoDraft] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
   const [loadingTodos, setLoadingTodos] = useState(true);
@@ -283,7 +284,7 @@ export function VisitScreen({
 
   return (
     <>
-      <div className="segmented" role="tablist" aria-label="Visit views">
+      <div className="segmented-3" role="tablist" aria-label="Visit views">
         <button
           type="button"
           role="tab"
@@ -300,12 +301,28 @@ export function VisitScreen({
           className={`seg-btn ${visitTab === 'map' ? 'active' : ''}`}
           onClick={() => setVisitTab('map')}
         >
-          Memory Map
+          Map
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={visitTab === 'queue'}
+          className={`seg-btn ${visitTab === 'queue' ? 'active' : ''}`}
+          onClick={() => setVisitTab('queue')}
+        >
+          Queue
         </button>
       </div>
 
       {visitTab === 'map' ? (
         <MemoryMapPanel
+          couple={couple}
+          profile={profile}
+          partner={partner}
+          aesKey={aesKey}
+        />
+      ) : visitTab === 'queue' ? (
+        <WatchQueuePanel
           couple={couple}
           profile={profile}
           partner={partner}
