@@ -71,6 +71,11 @@
   --toast-bg: #1b365d;
   --toast-text: #f7f9fc;
   --media-bg: #0f192b;
+  --story-bg: #0b1324;
+  --story-surface: #131f38;
+  --story-scrim-top: rgba(11, 19, 36, 0.84);
+  --story-scrim-bot: rgba(11, 19, 36, 0.95);
+  --story-glass: rgba(19, 31, 56, 0.84);
   --backdrop-scrim: rgba(11, 19, 36, 0.58);
   --grabber: rgba(22, 34, 53, 0.24);
 
@@ -266,6 +271,11 @@
   --toast-bg: #1f4e37;
   --toast-text: #f3faf6;
   --media-bg: #0f1c15;
+  --story-bg: #0d1813;
+  --story-surface: #15251e;
+  --story-scrim-top: rgba(13, 24, 19, 0.84);
+  --story-scrim-bot: rgba(13, 24, 19, 0.95);
+  --story-glass: rgba(21, 37, 30, 0.84);
   --backdrop-scrim: rgba(13, 24, 19, 0.58);
   --grabber: rgba(21, 36, 28, 0.24);
 
@@ -457,6 +467,11 @@
   --toast-bg: #2f5740;
   --toast-text: #ffffff;
   --media-bg: #231c19;
+  --story-bg: #14100e;
+  --story-surface: #201916;
+  --story-scrim-top: rgba(20, 16, 14, 0.84);
+  --story-scrim-bot: rgba(20, 16, 14, 0.95);
+  --story-glass: rgba(32, 25, 22, 0.84);
   --backdrop-scrim: rgba(29, 22, 19, 0.54);
   --grabber: rgba(45, 36, 32, 0.22);
 
@@ -648,6 +663,11 @@
   --toast-bg: #7a3b4c;
   --toast-text: #fff7f9;
   --media-bg: #1e1217;
+  --story-bg: #1a1015;
+  --story-surface: #261820;
+  --story-scrim-top: rgba(26, 16, 21, 0.84);
+  --story-scrim-bot: rgba(26, 16, 21, 0.95);
+  --story-glass: rgba(38, 24, 32, 0.84);
   --backdrop-scrim: rgba(26, 16, 21, 0.56);
   --grabber: rgba(47, 31, 36, 0.22);
 
