@@ -36,6 +36,12 @@
 
 ## Changelog
 
+### 2026-12-25 — E2EE Boarding-Pass Flight Details & Private Edge Function Lookup
+- **E2EE Flight Metadata (`src/lib/flightDetails.ts`, `src/lib/visitApi.ts`, `VisitScreen.tsx`):** Stores optional flight details (flight #, airline, airport codes overriding home cities, local dep/arr times, terminals, gates, live status) inside the existing encrypted `couples.visit_title_ciphertext` field (legacy plain titles stay backwards-compatible, **zero SQL migrations**).
+- **Private Flight Auto-Pull (`supabase/functions/kristance-scheduler/index.ts`):** Added JWT-protected `flight_lookup` action supporting `AERODATABOX_APIMARKET_KEY` (recommended — free, no credit card, future scheduled dates), `AERODATABOX_RAPIDAPI_KEY`, and `AVIATIONSTACK_API_KEY` (free 100/mo, no credit card). Sends only the public flight # + travel date; never exposes API keys to the browser.
+- **Boarding Pass UI (`VisitScreen.tsx`, `src/styles/app.css`):** Route strip upgrades to flight airports when set, adds a flight status/time/gate strip with 1-tap **Refresh** and **Live** status link, and includes an inline **Pull Flight** + manual fallback editor.
+- **Docs & Tests (`docs/SETUP.md`, `scripts/test-flight-details.mjs`):** Documented 2-step secret setup and added unit tests covering flight normalization, metadata round-trip, airport local time formatting, and provider response mapping.
+
 ### 2026-12-25 — App-Wide Zoom Lock, Camera Pinch/Preset Zoom & Smooth Slot-Machine Reel
 - **App Viewport Zoom Lock (`index.html`, `src/lib/preventAppZoom.ts`, `src/styles/app.css`, `src/main.tsx`):** Locked down pinch-to-zoom, trackpad Ctrl+wheel zoom, and double-tap-to-zoom across the iOS PWA shell (`maximum-scale=1, user-scalable=no`, `touch-action: manipulation`, and `gesture*` / multi-touch `touchmove` guards) while keeping double-tap-to-heart and map/globe/doodle gestures working.
 - **Camera Zoom (`src/lib/cameraZoom.ts`, `ClipRecorderModal.tsx`, `IosSheet.tsx`):** Added smooth 2-finger pinch-to-zoom and iPhone-style preset pills (`0.5×`/`1×`/`2×`/`3×` based on lens capabilities) with real hardware zoom when Safari exposes it and live digital crop fallback (baked into recorded MP4s, even mid-recording). Guarded `IosSheet` edge-swipe so 2-finger pinches never fight sheet dismissal.

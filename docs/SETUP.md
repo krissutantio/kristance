@@ -4,6 +4,28 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## Optional: Boarding Pass Flight Auto-Pull (Free, Private, Zero SQL)
+
+No SQL migration is needed — flight details are encrypted end-to-end inside `couples.visit_title_ciphertext`!
+
+### 1. Push & redeploy the Edge Function
+```bash
+git push
+```
+1. Open **Supabase** → **Edge Functions** → **`kristance-scheduler`** → **Code**.
+2. Paste the updated [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts) and click **Deploy**.
+
+### 2. Add ONE free flight lookup secret
+Open **Supabase** → **Edge Functions** → **Secrets** and add **one** of these keys:
+
+- **Recommended (free, no credit card, supports future scheduled dates):** `AERODATABOX_APIMARKET_KEY` — free AeroDataBox key via [API.Market](https://api.market/).
+- **Alternative (free, no credit card, 100 req/mo, near-term flights):** `AVIATIONSTACK_API_KEY` — free key via [Aviationstack](https://aviationstack.com/).
+- **Also supported (if you already use RapidAPI):** `AERODATABOX_RAPIDAPI_KEY`. *(Note: RapidAPI asks for a credit card on file even on its \$0 Basic plan.)*
+
+> **Privacy & safety:** The API key stays strictly inside Supabase Edge Functions (never shipped in client code). The `flight_lookup` action requires your signed-in JWT, sends **only** the public flight number and travel date (zero names/emails/IDs), and encrypts the returned route, times, terminal, and gate with your couple's `AES-GCM-256` key before saving. Even without a key, manual entry + the **Live** status link work out of the box!
+
+---
+
 ## V2 Step 7: Weekly Cozy Cup (Per-Partner Competition) Setup (1 minute)
 
 No Edge Function redeploy needed!

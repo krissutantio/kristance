@@ -1,19 +1,25 @@
 import { encryptText } from './crypto';
+import { encodeVisitMetadata, type VisitFlightDetails } from './flightDetails';
 import { supabase, type Couple, type VisitTodoRow } from './supabase';
 
 export async function saveNextVisit(params: {
   nextVisitIso: string | null;
   title?: string;
+  flight?: VisitFlightDetails | null;
   aesKey: CryptoKey;
 }): Promise<Couple> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
   let titleCiphertext: string | null = null;
   let titleIv: string | null = null;
-  const trimmed = params.title?.trim() ?? '';
+  const encoded = encodeVisitMetadata({
+    v: 1,
+    title: params.title?.trim() ?? '',
+    flight: params.flight ?? undefined,
+  });
 
-  if (params.nextVisitIso && trimmed) {
-    const encrypted = await encryptText(params.aesKey, trimmed);
+  if (params.nextVisitIso && encoded) {
+    const encrypted = await encryptText(params.aesKey, encoded);
     titleCiphertext = encrypted.ciphertext;
     titleIv = encrypted.iv;
   }
@@ -25,6 +31,63 @@ export async function saveNextVisit(params: {
   });
   if (error) throw error;
   return data as Couple;
+}
+
+export async function pullFlightDetails(params: {
+  flightNumber: string;
+  date: string;
+}): Promise<{ flight: VisitFlightDetails; provider: string }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const { data, error } = await supabase.functions.invoke('kristance-scheduler', {
+    body: {
+      action: 'flight_lookup',
+      flightNumber: params.flightNumber,
+      date: params.date,
+    },
+  });
+
+  if (error) {
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx && typeof ctx === 'object' && 'text' in ctx && typeof (ctx as Response).text === 'function') {
+      const res = ctx as Response;
+      try {
+        const raw = await res.clone().text();
+        let parsedMsg = raw.trim();
+        try {
+          const json = JSON.parse(raw) as { error?: unknown; message?: unknown };
+          if (typeof json.error === 'string' && json.error.trim()) {
+            parsedMsg = json.error.trim();
+          } else if (typeof json.message === 'string' && json.message.trim()) {
+            parsedMsg = json.message.trim();
+          }
+        } catch {
+          // Keep raw response body if not JSON
+        }
+        throw new Error(parsedMsg || error.message);
+      } catch (inner) {
+        if (inner instanceof Error && inner.message) {
+          throw inner;
+        }
+      }
+    }
+    throw error;
+  }
+
+  const payload = data as {
+    ok?: boolean;
+    error?: string;
+    provider?: string;
+    flight?: VisitFlightDetails;
+  };
+  if (payload?.error || !payload?.flight) {
+    throw new Error(payload?.error || 'Could not pull flight details right now.');
+  }
+
+  return {
+    flight: payload.flight,
+    provider: payload.provider ?? 'unknown',
+  };
 }
 
 export async function addVisitTodo(params: {

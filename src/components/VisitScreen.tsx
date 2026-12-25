@@ -1,13 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Heart, Plane, Plus, X } from 'lucide-react';
+import { Check, ExternalLink, Heart, Plane, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyPop } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
+import {
+  buildFlightStatusUrl,
+  decodeVisitMetadata,
+  formatFlightLocalTime,
+  formatFlightStatusTone,
+  formatTerminalGate,
+  lookupAirlineName,
+  normalizeFlightNumber,
+  sanitizeFlightDetails,
+  type VisitFlightDetails,
+} from '../lib/flightDetails';
 import { haversineMiles } from '../lib/memoryMap';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
-import { addVisitTodo, deleteVisitTodo, saveNextVisit, toggleVisitTodo } from '../lib/visitApi';
+import { getLocalDateString } from '../lib/timeline';
+import {
+  addVisitTodo,
+  deleteVisitTodo,
+  pullFlightDetails,
+  saveNextVisit,
+  toggleVisitTodo,
+} from '../lib/visitApi';
 import {
   computeCountdownParts,
   computeVisitProgress,
@@ -41,10 +59,30 @@ export function VisitScreen({
 }: VisitScreenProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [visitTitle, setVisitTitle] = useState<string>('');
+  const [visitFlight, setVisitFlight] = useState<VisitFlightDetails | null>(null);
 
   const [editing, setEditing] = useState(false);
   const [dateInput, setDateInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
+  const [flightNumberInput, setFlightNumberInput] = useState('');
+  const [airlineInput, setAirlineInput] = useState('');
+  const [fromCodeInput, setFromCodeInput] = useState('');
+  const [fromCityInput, setFromCityInput] = useState('');
+  const [toCodeInput, setToCodeInput] = useState('');
+  const [toCityInput, setToCityInput] = useState('');
+  const [departLocalInput, setDepartLocalInput] = useState('');
+  const [arriveLocalInput, setArriveLocalInput] = useState('');
+  const [departIsoInput, setDepartIsoInput] = useState('');
+  const [arriveIsoInput, setArriveIsoInput] = useState('');
+  const [departTerminalInput, setDepartTerminalInput] = useState('');
+  const [departGateInput, setDepartGateInput] = useState('');
+  const [arriveTerminalInput, setArriveTerminalInput] = useState('');
+  const [arriveGateInput, setArriveGateInput] = useState('');
+  const [flightStatusInput, setFlightStatusInput] = useState('');
+  const [flightLastPulledAt, setFlightLastPulledAt] = useState('');
+  const [pullingFlight, setPullingFlight] = useState(false);
+  const [pullNotice, setPullNotice] = useState<{ tone: 'sage' | 'amber'; text: string } | null>(null);
+  const [refreshingFlight, setRefreshingFlight] = useState(false);
   const [savingVisit, setSavingVisit] = useState(false);
 
   const [todos, setTodos] = useState<DecryptedTodo[]>([]);
@@ -62,7 +100,7 @@ export function VisitScreen({
     return () => window.clearInterval(id);
   }, []);
 
-  // Decrypt visit title when couple changes
+  // Decrypt visit title + optional flight metadata when couple changes
   useEffect(() => {
     let active = true;
     if (couple.visit_title_ciphertext && couple.visit_title_iv) {
@@ -71,13 +109,19 @@ export function VisitScreen({
         iv: couple.visit_title_iv,
       })
         .then((text) => {
-          if (active) setVisitTitle(text);
+          if (!active) return;
+          const meta = decodeVisitMetadata(text);
+          setVisitTitle(meta.title);
+          setVisitFlight(meta.flight ?? null);
         })
         .catch(() => {
-          if (active) setVisitTitle('');
+          if (!active) return;
+          setVisitTitle('');
+          setVisitFlight(null);
         });
     } else {
       setVisitTitle('');
+      setVisitFlight(null);
     }
     return () => {
       active = false;
@@ -178,8 +222,48 @@ export function VisitScreen({
     };
   }, [couple.id, decryptTodoRow]);
 
+  const clearFlightFields = () => {
+    setFlightNumberInput('');
+    setAirlineInput('');
+    setFromCodeInput('');
+    setFromCityInput('');
+    setToCodeInput('');
+    setToCityInput('');
+    setDepartLocalInput('');
+    setArriveLocalInput('');
+    setDepartIsoInput('');
+    setArriveIsoInput('');
+    setDepartTerminalInput('');
+    setDepartGateInput('');
+    setArriveTerminalInput('');
+    setArriveGateInput('');
+    setFlightStatusInput('');
+    setFlightLastPulledAt('');
+    setPullNotice(null);
+  };
+
+  const applyFlightFields = (f?: VisitFlightDetails | null) => {
+    setFlightNumberInput(f?.flightNumber ?? '');
+    setAirlineInput(f?.airline ?? '');
+    setFromCodeInput(f?.fromCode ?? '');
+    setFromCityInput(f?.fromCity ?? '');
+    setToCodeInput(f?.toCode ?? '');
+    setToCityInput(f?.toCity ?? '');
+    setDepartLocalInput(f?.departLocal ?? '');
+    setArriveLocalInput(f?.arriveLocal ?? '');
+    setDepartIsoInput(f?.departIso ?? '');
+    setArriveIsoInput(f?.arriveIso ?? '');
+    setDepartTerminalInput(f?.departTerminal ?? '');
+    setDepartGateInput(f?.departGate ?? '');
+    setArriveTerminalInput(f?.arriveTerminal ?? '');
+    setArriveGateInput(f?.arriveGate ?? '');
+    setFlightStatusInput(f?.status ?? '');
+    setFlightLastPulledAt(f?.lastPulledAt ?? '');
+  };
+
   const openEditor = () => {
     setError(null);
+    setPullNotice(null);
     if (couple.next_visit_at) {
       setDateInput(toDatetimeLocalValue(couple.next_visit_at));
     } else {
@@ -189,7 +273,93 @@ export function VisitScreen({
       setDateInput(toDatetimeLocalValue(next.toISOString()));
     }
     setTitleInput(visitTitle);
+    applyFlightFields(visitFlight);
     setEditing(true);
+  };
+
+  const handlePullFlight = async () => {
+    const norm = normalizeFlightNumber(flightNumberInput);
+    if (!norm) {
+      setPullNotice({
+        tone: 'amber',
+        text: 'Enter a flight number like DL 402 or UA 1842.',
+      });
+      return;
+    }
+
+    setPullNotice(null);
+    setPullingFlight(true);
+    const lookupDate = dateInput.slice(0, 10) || getLocalDateString();
+
+    try {
+      const { flight } = await pullFlightDetails({
+        flightNumber: norm.compact,
+        date: lookupDate,
+      });
+      applyFlightFields(flight);
+      let appliedLanding = false;
+      if (flight.arriveIso) {
+        const parsedArrive = new Date(flight.arriveIso);
+        if (!Number.isNaN(parsedArrive.getTime())) {
+          setDateInput(toDatetimeLocalValue(parsedArrive.toISOString()));
+          appliedLanding = true;
+        }
+      }
+      const routeLabel =
+        flight.fromCode && flight.toCode ? ` (${flight.fromCode} → ${flight.toCode})` : '';
+      setPullNotice({
+        tone: 'sage',
+        text: appliedLanding
+          ? `Pulled ${flight.flightNumber}${routeLabel} · Countdown set to landing time.`
+          : `Pulled ${flight.flightNumber}${routeLabel}! Tap Save Date to encrypt & sync.`,
+      });
+    } catch (err) {
+      setFlightNumberInput(norm.display);
+      if (!airlineInput.trim()) {
+        const guessed = lookupAirlineName(norm.airlineCode);
+        if (guessed) setAirlineInput(guessed);
+      }
+      setPullNotice({
+        tone: 'amber',
+        text: formatError(err, 'Could not pull flight details — you can enter them manually below.'),
+      });
+    } finally {
+      setPullingFlight(false);
+    }
+  };
+
+  const handleRefreshFlightOnPass = async () => {
+    if (!visitFlight?.flightNumber || !couple.next_visit_at || refreshingFlight) return;
+    const norm = normalizeFlightNumber(visitFlight.flightNumber);
+    if (!norm) return;
+
+    setError(null);
+    setRefreshingFlight(true);
+    const baseIso = visitFlight.departIso || couple.next_visit_at;
+    const lookupDate = baseIso.slice(0, 10) || getLocalDateString();
+
+    try {
+      const { flight } = await pullFlightDetails({
+        flightNumber: norm.compact,
+        date: lookupDate,
+      });
+      const merged = sanitizeFlightDetails({
+        ...visitFlight,
+        ...flight,
+      });
+      const updated = await saveNextVisit({
+        nextVisitIso: couple.next_visit_at,
+        title: visitTitle,
+        flight: merged ?? null,
+        aesKey,
+      });
+      onCoupleUpdated(updated);
+      if (merged) setVisitFlight(merged);
+    } catch (err) {
+      setError(formatError(err, 'Could not refresh flight status right now.'));
+    } finally {
+      setRefreshingFlight(false);
+    }
   };
 
   const handleSaveVisit = async (event: React.FormEvent) => {
@@ -202,9 +372,29 @@ export function VisitScreen({
     setSavingVisit(true);
     try {
       const iso = new Date(dateInput).toISOString();
+      const norm = normalizeFlightNumber(flightNumberInput);
+      const flight = sanitizeFlightDetails({
+        flightNumber: flightNumberInput,
+        airline: airlineInput || (norm ? lookupAirlineName(norm.airlineCode) : undefined),
+        fromCode: fromCodeInput,
+        fromCity: fromCityInput,
+        toCode: toCodeInput,
+        toCity: toCityInput,
+        departLocal: departLocalInput,
+        arriveLocal: arriveLocalInput,
+        departIso: departIsoInput,
+        arriveIso: arriveIsoInput,
+        departTerminal: departTerminalInput,
+        departGate: departGateInput,
+        arriveTerminal: arriveTerminalInput,
+        arriveGate: arriveGateInput,
+        status: flightStatusInput,
+        lastPulledAt: flightLastPulledAt,
+      });
       const updated = await saveNextVisit({
         nextVisitIso: iso,
         title: titleInput,
+        flight: flight ?? null,
         aesKey,
       });
       try {
@@ -298,6 +488,37 @@ export function VisitScreen({
   const myCityLabel = profile.weather_city?.split(',')[0]?.trim() || profile.display_name;
   const partnerCityLabel =
     partner?.weather_city?.split(',')[0]?.trim() || partner?.display_name || 'Partner';
+  const leftCode = visitFlight?.fromCode || myCode;
+  const leftCity = visitFlight?.fromCity || myCityLabel;
+  const rightCode = visitFlight?.toCode || partnerCode;
+  const rightCity = visitFlight?.toCity || partnerCityLabel;
+  const departTimeText = visitFlight
+    ? formatFlightLocalTime(visitFlight.departLocal, visitFlight.departIso)
+    : null;
+  const arriveTimeText = visitFlight
+    ? formatFlightLocalTime(visitFlight.arriveLocal, visitFlight.arriveIso)
+    : null;
+  const departTermGate = visitFlight
+    ? formatTerminalGate(visitFlight.departTerminal, visitFlight.departGate)
+    : null;
+  const arriveTermGate = visitFlight
+    ? formatTerminalGate(visitFlight.arriveTerminal, visitFlight.arriveGate)
+    : null;
+  const flightStatusUrl = buildFlightStatusUrl(visitFlight?.flightNumber);
+  const flightStatusTone = formatFlightStatusTone(visitFlight?.status);
+  const hasFlightTimingOrGate = Boolean(
+    departTimeText || arriveTimeText || departTermGate || arriveTermGate,
+  );
+  const hasAnyFlightDraft = Boolean(
+    flightNumberInput.trim() ||
+      airlineInput.trim() ||
+      fromCodeInput.trim() ||
+      toCodeInput.trim() ||
+      departTerminalInput.trim() ||
+      departGateInput.trim() ||
+      arriveTerminalInput.trim() ||
+      arriveGateInput.trim(),
+  );
   const hasBothCoords =
     typeof profile.weather_lat === 'number' &&
     typeof profile.weather_lon === 'number' &&
@@ -421,10 +642,10 @@ export function VisitScreen({
               </div>
             </div>
 
-            <div className="ticket-route-strip" aria-label={`Route from ${myCityLabel} to ${partnerCityLabel}`}>
+            <div className="ticket-route-strip" aria-label={`Route from ${leftCity} to ${rightCity}`}>
               <div className="ticket-endpoint left">
-                <span className="ticket-code">{myCode}</span>
-                <span className="ticket-city">{myCityLabel}</span>
+                <span className="ticket-code">{leftCode}</span>
+                <span className="ticket-city">{leftCity}</span>
               </div>
 
               <div className="ticket-track">
@@ -444,10 +665,79 @@ export function VisitScreen({
               </div>
 
               <div className="ticket-endpoint right">
-                <span className="ticket-code">{partnerCode}</span>
-                <span className="ticket-city">{partnerCityLabel}</span>
+                <span className="ticket-code">{rightCode}</span>
+                <span className="ticket-city">{rightCity}</span>
               </div>
             </div>
+
+            {visitFlight && (
+              <div className="ticket-flight-strip">
+                <div className="ticket-flight-head">
+                  <div className="ticket-flight-id-wrap">
+                    <span className="ticket-flight-id">
+                      {visitFlight.airline ? `${visitFlight.airline} · ` : ''}
+                      {visitFlight.flightNumber || 'Flight'}
+                    </span>
+                    {visitFlight.status && (
+                      <span className={`ticket-flight-status tone-${flightStatusTone}`}>
+                        {visitFlight.status}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="ticket-flight-actions">
+                    {visitFlight.flightNumber && (
+                      <button
+                        type="button"
+                        className="ticket-flight-btn"
+                        aria-label="Refresh flight status"
+                        disabled={refreshingFlight}
+                        onClick={() => void handleRefreshFlightOnPass()}
+                      >
+                        <RefreshCw
+                          size={12}
+                          strokeWidth={2.3}
+                          className={refreshingFlight ? 'spin-slow' : undefined}
+                          aria-hidden="true"
+                        />
+                        <span>{refreshingFlight ? '...' : 'Refresh'}</span>
+                      </button>
+                    )}
+                    {flightStatusUrl && (
+                      <a
+                        href={flightStatusUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ticket-flight-btn"
+                        aria-label="Open live flight status"
+                      >
+                        <ExternalLink size={12} strokeWidth={2.3} aria-hidden="true" />
+                        <span>Live</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {hasFlightTimingOrGate && (
+                  <div className="ticket-flight-grid">
+                    <div className="ticket-flight-col">
+                      <span className="ticket-flight-label">Departs {leftCode}</span>
+                      <span className="ticket-flight-time">{departTimeText || '—'}</span>
+                      {departTermGate && (
+                        <span className="ticket-flight-gate">{departTermGate}</span>
+                      )}
+                    </div>
+                    <div className="ticket-flight-col right">
+                      <span className="ticket-flight-label">Arrives {rightCode}</span>
+                      <span className="ticket-flight-time">{arriveTimeText || '—'}</span>
+                      {arriveTermGate && (
+                        <span className="ticket-flight-gate">{arriveTermGate}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {countdown.isToday ? (
               <div className="countdown-today-hero">
@@ -521,6 +811,150 @@ export function VisitScreen({
                 required
               />
             </label>
+
+            <div className="visit-flight-editor">
+              <div className="visit-flight-editor-head">
+                <span className="visit-flight-editor-title">Flight details (optional, E2EE)</span>
+                {hasAnyFlightDraft && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={clearFlightFields}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="visit-flight-row">
+                <input
+                  type="text"
+                  className="text-input-plain"
+                  placeholder="Flight # e.g. DL 402"
+                  maxLength={12}
+                  autoCapitalize="characters"
+                  value={flightNumberInput}
+                  onChange={(e) => setFlightNumberInput(e.target.value)}
+                  onBlur={() => {
+                    const norm = normalizeFlightNumber(flightNumberInput);
+                    if (norm) {
+                      setFlightNumberInput(norm.display);
+                      if (!airlineInput.trim()) {
+                        const guessed = lookupAirlineName(norm.airlineCode);
+                        if (guessed) setAirlineInput(guessed);
+                      }
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary visit-flight-pull-btn"
+                  disabled={pullingFlight || !flightNumberInput.trim()}
+                  onClick={() => void handlePullFlight()}
+                >
+                  <Search size={14} strokeWidth={2.3} aria-hidden="true" />
+                  <span>{pullingFlight ? 'Pulling...' : 'Pull Flight'}</span>
+                </button>
+              </div>
+
+              {pullNotice && (
+                <div
+                  className={`notice ${pullNotice.tone === 'sage' ? 'notice-sage' : 'notice-amber'}`}
+                  role="status"
+                >
+                  {pullNotice.text}
+                </div>
+              )}
+
+              <label className="field-label">
+                Airline
+                <input
+                  type="text"
+                  className="text-input-plain"
+                  placeholder="Auto-fills from flight #"
+                  maxLength={48}
+                  value={airlineInput}
+                  onChange={(e) => setAirlineInput(e.target.value)}
+                />
+              </label>
+
+              <div className="visit-flight-grid-2">
+                <label className="field-label">
+                  From
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="LAX"
+                    maxLength={4}
+                    autoCapitalize="characters"
+                    value={fromCodeInput}
+                    onChange={(e) => setFromCodeInput(e.target.value.toUpperCase())}
+                  />
+                </label>
+                <label className="field-label">
+                  To
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="JFK"
+                    maxLength={4}
+                    autoCapitalize="characters"
+                    value={toCodeInput}
+                    onChange={(e) => setToCodeInput(e.target.value.toUpperCase())}
+                  />
+                </label>
+              </div>
+
+              <div className="visit-flight-grid-2">
+                <label className="field-label">
+                  Dep. Terminal
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="3"
+                    maxLength={12}
+                    value={departTerminalInput}
+                    onChange={(e) => setDepartTerminalInput(e.target.value)}
+                  />
+                </label>
+                <label className="field-label">
+                  Dep. Gate
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="32B"
+                    maxLength={12}
+                    value={departGateInput}
+                    onChange={(e) => setDepartGateInput(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <div className="visit-flight-grid-2">
+                <label className="field-label">
+                  Arr. Terminal
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="4"
+                    maxLength={12}
+                    value={arriveTerminalInput}
+                    onChange={(e) => setArriveTerminalInput(e.target.value)}
+                  />
+                </label>
+                <label className="field-label">
+                  Arr. Gate
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="B22"
+                    maxLength={12}
+                    value={arriveGateInput}
+                    onChange={(e) => setArriveGateInput(e.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
 
             <div className="btn-row">
               <button type="submit" className="btn btn-primary" disabled={savingVisit}>

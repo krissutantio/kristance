@@ -1,6 +1,6 @@
-// Kristance Step 3 Edge Function: Hourly Web Push Prompts & 30-Day Media Cleanup
+// Kristance Edge Function: Hourly Web Push Prompts, 30-Day Media Cleanup & Private Flight Lookup
 // Deploy with: supabase functions deploy kristance-scheduler --no-verify-jwt
-// (This function enforces its own auth: JWT for "test_me", CRON_SECRET for "hourly_tick" & "cleanup".)
+// (This function enforces its own auth: JWT for "test_me", "notify_partner" & "flight_lookup", CRON_SECRET for "hourly_tick" & "cleanup".)
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
@@ -258,6 +258,96 @@ async function cleanupExpiredMedia(
   return { deletedClips, deletedOotds, deletedObjects };
 }
 
+function asObj(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function cleanStr(value: unknown, maxLen: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : undefined;
+}
+
+function cleanCode(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return cleaned.length >= 2 ? cleaned.slice(0, 4) : undefined;
+}
+
+function normalizeFlightNum(raw: string): { compact: string; display: string } | null {
+  const cleaned = raw.trim().toUpperCase().replace(/[\s-]+/g, '');
+  const match = cleaned.match(/^([A-Z]{2}|[A-Z]\d|\d[A-Z]|[A-Z]{3})(\d{1,4})$/);
+  if (!match) return null;
+  return { compact: `${match[1]}${match[2]}`, display: `${match[1]} ${match[2]}` };
+}
+
+function mapAeroDataBoxFlight(raw: unknown, fallbackDisplay: string, nowIso: string): Record<string, unknown> | null {
+  const rec = asObj(raw);
+  if (!rec) return null;
+  const airline = asObj(rec.airline);
+  const dep = asObj(rec.departure);
+  const arr = asObj(rec.arrival);
+  const depAirport = asObj(dep?.airport);
+  const arrAirport = asObj(arr?.airport);
+  const depTime = asObj(dep?.revisedTime) ?? asObj(dep?.predictedTime) ?? asObj(dep?.scheduledTime);
+  const arrTime = asObj(arr?.revisedTime) ?? asObj(arr?.predictedTime) ?? asObj(arr?.scheduledTime);
+
+  return {
+    flightNumber: cleanStr(rec.number, 16) ?? fallbackDisplay,
+    airline: cleanStr(airline?.name, 48),
+    fromCode: cleanCode(depAirport?.iata ?? depAirport?.icao),
+    fromCity: cleanStr(depAirport?.municipalityName ?? depAirport?.shortName, 40),
+    toCode: cleanCode(arrAirport?.iata ?? arrAirport?.icao),
+    toCity: cleanStr(arrAirport?.municipalityName ?? arrAirport?.shortName, 40),
+    departIso: cleanStr(depTime?.utc, 40),
+    arriveIso: cleanStr(arrTime?.utc, 40),
+    departLocal: cleanStr(depTime?.local, 40),
+    arriveLocal: cleanStr(arrTime?.local, 40),
+    departTerminal: cleanStr(dep?.terminal, 12),
+    departGate: cleanStr(dep?.gate, 12),
+    arriveTerminal: cleanStr(arr?.terminal, 12),
+    arriveGate: cleanStr(arr?.gate, 12),
+    status: cleanStr(rec.status, 32),
+    lastPulledAt: nowIso,
+  };
+}
+
+function mapAviationstackFlight(raw: unknown, fallbackDisplay: string, nowIso: string): Record<string, unknown> | null {
+  const rec = asObj(raw);
+  if (!rec) return null;
+  const airline = asObj(rec.airline);
+  const flight = asObj(rec.flight);
+  const dep = asObj(rec.departure);
+  const arr = asObj(rec.arrival);
+  const rawStatus = cleanStr(rec.flight_status, 32);
+  const status = rawStatus
+    ? rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase()
+    : undefined;
+  const depTime = cleanStr(dep?.estimated ?? dep?.scheduled, 40);
+  const arrTime = cleanStr(arr?.estimated ?? arr?.scheduled, 40);
+
+  return {
+    flightNumber: cleanStr(flight?.iata ?? flight?.icao, 16) ?? fallbackDisplay,
+    airline: cleanStr(airline?.name, 48),
+    fromCode: cleanCode(dep?.iata ?? dep?.icao),
+    fromCity: cleanStr(dep?.airport, 40),
+    toCode: cleanCode(arr?.iata ?? arr?.icao),
+    toCity: cleanStr(arr?.airport, 40),
+    departIso: depTime,
+    arriveIso: arrTime,
+    departLocal: depTime,
+    arriveLocal: arrTime,
+    departTerminal: cleanStr(dep?.terminal, 12),
+    departGate: cleanStr(dep?.gate, 12),
+    arriveTerminal: cleanStr(arr?.terminal, 12),
+    arriveGate: cleanStr(arr?.gate, 12),
+    status,
+    lastPulledAt: nowIso,
+  };
+}
+
 const PROMPT_BODIES = [
   'Time for a quick 2–4s clip?',
   'Little moment check-in — whenever you are free.',
@@ -287,13 +377,26 @@ Deno.serve(async (req: Request) => {
 
   let action = 'hourly_tick';
   let eventName = '';
+  let flightNumberInput = '';
+  let flightDateInput = '';
   try {
-    const body = (await req.json()) as { action?: string; event?: string };
+    const body = (await req.json()) as {
+      action?: string;
+      event?: string;
+      flightNumber?: string;
+      date?: string;
+    };
     if (body && typeof body.action === 'string') {
       action = body.action;
     }
     if (body && typeof body.event === 'string') {
       eventName = body.event;
+    }
+    if (body && typeof body.flightNumber === 'string') {
+      flightNumberInput = body.flightNumber;
+    }
+    if (body && typeof body.date === 'string') {
+      flightDateInput = body.date.trim();
     }
   } catch {
     // Allow empty POST body to default to hourly_tick
@@ -482,6 +585,174 @@ Deno.serve(async (req: Request) => {
         .eq('id', partnerId);
     }
     return jsonResponse({ ok: true, ...stats });
+  }
+
+  if (action === 'flight_lookup') {
+    const authHeader = req.headers.get('Authorization') ?? '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!jwt) {
+      return jsonResponse({ error: 'Missing Authorization bearer token.' }, 401);
+    }
+
+    const { data: userData, error: userErr } = await adminClient.auth.getUser(jwt);
+    if (userErr || !userData.user) {
+      return jsonResponse({ error: 'Invalid or expired session.' }, 401);
+    }
+
+    const norm = normalizeFlightNum(flightNumberInput);
+    if (!norm) {
+      return jsonResponse(
+        { error: 'Enter a valid flight number like DL 402 or UA 1842.', code: 'invalid_input' },
+        400,
+      );
+    }
+
+    const lookupDate = flightDateInput || new Date().toISOString().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lookupDate)) {
+      return jsonResponse(
+        { error: 'Pick a valid travel date (YYYY-MM-DD) before pulling flight details.', code: 'invalid_date' },
+        400,
+      );
+    }
+
+    const apiMarketKey = (Deno.env.get('AERODATABOX_APIMARKET_KEY') ?? '').trim();
+    const rapidApiKey = (Deno.env.get('AERODATABOX_RAPIDAPI_KEY') ?? '').trim();
+    const aviationStackKey = (Deno.env.get('AVIATIONSTACK_API_KEY') ?? '').trim();
+
+    if (!apiMarketKey && !rapidApiKey && !aviationStackKey) {
+      return jsonResponse(
+        {
+          error:
+            'Flight lookup key not added yet. Add AERODATABOX_APIMARKET_KEY (free, no card) in Supabase Edge Function Secrets — or enter details manually below.',
+          code: 'not_configured',
+        },
+        501,
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    let provider = 'aerodatabox_apimarket';
+    let upstreamRes: Response;
+
+    try {
+      if (apiMarketKey) {
+        provider = 'aerodatabox_apimarket';
+        upstreamRes = await fetch(
+          `https://prod.api.market/api/v1/aedbx/aerodatabox/flights/number/${encodeURIComponent(norm.compact)}/${encodeURIComponent(lookupDate)}?dateLocalRole=Both`,
+          {
+            method: 'GET',
+            headers: {
+              'x-api-market-key': apiMarketKey,
+              Accept: 'application/json',
+            },
+          },
+        );
+      } else if (rapidApiKey) {
+        provider = 'aerodatabox_rapidapi';
+        upstreamRes = await fetch(
+          `https://aerodatabox.p.rapidapi.com/flights/number/${encodeURIComponent(norm.compact)}/${encodeURIComponent(lookupDate)}?dateLocalRole=Both`,
+          {
+            method: 'GET',
+            headers: {
+              'x-rapidapi-key': rapidApiKey,
+              'x-rapidapi-host': 'aerodatabox.p.rapidapi.com',
+              Accept: 'application/json',
+            },
+          },
+        );
+      } else {
+        provider = 'aviationstack';
+        upstreamRes = await fetch(
+          `http://api.aviationstack.com/v1/flights?access_key=${encodeURIComponent(aviationStackKey)}&flight_iata=${encodeURIComponent(norm.compact)}`,
+          {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          },
+        );
+      }
+    } catch {
+      return jsonResponse(
+        {
+          error: 'Could not reach the flight lookup service right now. Enter details manually or try again shortly.',
+          code: 'network_error',
+        },
+        502,
+      );
+    }
+
+    if (upstreamRes.status === 204 || upstreamRes.status === 404) {
+      return jsonResponse(
+        {
+          error: 'No scheduled flight found for that flight number and date. Double-check the date or enter details manually.',
+          code: 'not_found',
+        },
+        404,
+      );
+    }
+    if (upstreamRes.status === 429) {
+      return jsonResponse(
+        {
+          error: 'Free monthly flight lookup limit reached — you can still edit details manually or tap Live Status.',
+          code: 'quota_exceeded',
+        },
+        429,
+      );
+    }
+    if (upstreamRes.status === 401 || upstreamRes.status === 403) {
+      return jsonResponse(
+        {
+          error: 'Flight API key was rejected — double-check your secret in Supabase Edge Functions.',
+          code: 'provider_auth',
+        },
+        502,
+      );
+    }
+    if (!upstreamRes.ok) {
+      return jsonResponse(
+        {
+          error: `Flight lookup returned HTTP ${upstreamRes.status}. You can still enter details manually below.`,
+          code: 'provider_error',
+        },
+        502,
+      );
+    }
+
+    let rawJson: unknown = null;
+    try {
+      rawJson = await upstreamRes.json();
+    } catch {
+      return jsonResponse(
+        {
+          error: 'Flight service returned an unreadable response. Try entering details manually.',
+          code: 'invalid_response',
+        },
+        502,
+      );
+    }
+
+    let mapped: Record<string, unknown> | null = null;
+    if (provider === 'aviationstack') {
+      const dataObj = asObj(rawJson);
+      const list = Array.isArray(dataObj?.data) ? dataObj.data : [];
+      const exactMatch = list.find((item) => asObj(item)?.flight_date === lookupDate);
+      mapped = mapAviationstackFlight(exactMatch ?? list[0], norm.display, nowIso);
+    } else {
+      const list = Array.isArray(rawJson) ? rawJson : [];
+      const passengerLeg = list.find((item) => asObj(item)?.isCargo !== true);
+      mapped = mapAeroDataBoxFlight(passengerLeg ?? list[0], norm.display, nowIso);
+    }
+
+    if (!mapped) {
+      return jsonResponse(
+        {
+          error: 'No scheduled flight found for that flight number and date. Double-check the date or enter details manually.',
+          code: 'not_found',
+        },
+        404,
+      );
+    }
+
+    return jsonResponse({ ok: true, provider, flight: mapped });
   }
 
   // Scheduled actions require CRON_SECRET
