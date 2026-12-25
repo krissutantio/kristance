@@ -1,14 +1,17 @@
 import { buildDailyQuestionClaimKey } from './dailyQuestion';
 import {
+  DAILY_TREAT_BASKET_AMOUNT,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
+  buildDailyTreatsClaimKey,
   buildOotdClaimKey,
   checkMilestoneUnlocks,
   computeCareStats,
   computeCareUpgradePurchase,
   computeClipReward,
   computeDecorPurchase,
+  computeFeedPlan,
   computeOotdReward,
   computeShopPurchase,
   computeThemePurchase,
@@ -126,7 +129,7 @@ export async function awardClipPosted(
     const { data: bonusUpdated, error: bonusErr } = await supabase
       .from('pet_state')
       .update({
-        food_count: current.food_count + 3,
+        food_count: current.food_count + 5,
         last_bonus_date: localDate,
         last_activity_at: nowIso,
         updated_at: nowIso,
@@ -137,7 +140,7 @@ export async function awardClipPosted(
     if (bonusErr) throw bonusErr;
 
     return {
-      message: 'Both posted today! +3 bonus snacks!',
+      message: 'Both posted today! +5 bonus snacks!',
       state: bonusUpdated as PetStateRow,
     };
   }
@@ -273,13 +276,27 @@ export async function feedPetCrew(
   current: PetStateRow,
   pendingPets = 0,
   pendingHearts = 0,
-): Promise<{ state: PetStateRow; message: string | null; heartsEarned: number }> {
+  targetKidId?: PlushieId,
+): Promise<{ state: PetStateRow; message: string | null; heartsEarned: number; fedCount: number }> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  if (current.food_count <= 0) {
-    throw new Error('No snacks left right now — post a clip or OOTD to earn more!');
+
+  const plan = computeFeedPlan({
+    foodCount: current.food_count,
+    kidFedAt: current.kid_fed_at,
+    targetKidId,
+  });
+
+  if (plan.allAlreadyFed) {
+    throw new Error('All 10 kids are already well fed!');
+  }
+  if (plan.cookiesNeeded <= 0 || current.food_count < plan.cookiesNeeded) {
+    throw new Error(
+      'No snacks left right now — claim your Daily Treat Basket or post a clip/OOTD!',
+    );
   }
 
-  const nextTotalFed = current.total_fed + 1;
+  const fedCount = plan.kidsToFeed.length;
+  const nextTotalFed = current.total_fed + fedCount;
   const milestoneUnlocks = checkMilestoneUnlocks({
     clipRewardCount: current.clip_reward_count,
     totalFed: nextTotalFed,
@@ -290,38 +307,64 @@ export async function feedPetCrew(
     ...new Set(['none', ...(current.unlocked_outfits ?? ['none']), ...milestoneUnlocks]),
   ];
 
-  const taskRes = applyDailyTaskEvent({
-    dailyTasks: current.daily_tasks,
-    localDate,
-    userId,
-    partnerIds,
-    taskType: 'feed',
-    streakDays: current.streak_days ?? 0,
-    bestStreakDays: current.best_streak_days ?? 0,
-    lastStreakDate: current.last_streak_date ?? null,
-    unlockedOutfits: baseUnlocked,
-  });
+  // Apply daily feed task credit (feeding 1 kid = +1/2, feeding 2+ kids = 2/2)
+  const feedTaskCredits = Math.min(2, fedCount);
+  let workingDailyTasks = current.daily_tasks;
+  let workingStreakDays = current.streak_days ?? 0;
+  let workingBestStreak = current.best_streak_days ?? 0;
+  let workingLastStreakDate = current.last_streak_date ?? null;
+  let streakIncremented = false;
+  let workingUnlocked = [...baseUnlocked];
+  const streakUnlocks: string[] = [];
 
-  const mergedUnlocked = [...new Set([...baseUnlocked, ...taskRes.newlyUnlockedIds])];
-  const allNewUnlocks = [...new Set([...milestoneUnlocks, ...taskRes.newlyUnlockedIds])];
-  const heartsEarned = computeCareStats(current.care_upgrades).heartsPerSnack;
+  for (let i = 0; i < feedTaskCredits; i += 1) {
+    const res = applyDailyTaskEvent({
+      dailyTasks: workingDailyTasks,
+      localDate,
+      userId,
+      partnerIds,
+      taskType: 'feed',
+      streakDays: workingStreakDays,
+      bestStreakDays: workingBestStreak,
+      lastStreakDate: workingLastStreakDate,
+      unlockedOutfits: workingUnlocked,
+    });
+    workingDailyTasks = res.nextDailyTasks;
+    workingStreakDays = res.nextStreakDays;
+    workingBestStreak = res.nextBestStreak;
+    workingLastStreakDate = res.nextLastStreakDate;
+    if (res.streakIncremented) streakIncremented = true;
+    for (const id of res.newlyUnlockedIds) {
+      if (!workingUnlocked.includes(id)) workingUnlocked.push(id);
+      if (!streakUnlocks.includes(id)) streakUnlocks.push(id);
+    }
+  }
+
+  const allNewUnlocks = [...new Set([...milestoneUnlocks, ...streakUnlocks])];
+  const heartsEarned = computeCareStats(current.care_upgrades).heartsPerSnack * fedCount;
   const safePendingPets = Math.max(0, Math.floor(pendingPets));
   const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
 
   const nowIso = new Date().toISOString();
+  const nextKidFedAt: Record<string, string> = { ...(current.kid_fed_at ?? {}) };
+  for (const kidId of plan.kidsToFeed) {
+    nextKidFedAt[kidId] = nowIso;
+  }
+
   const { data, error } = await supabase
     .from('pet_state')
     .update({
-      food_count: Math.max(0, current.food_count - 1),
+      food_count: Math.max(0, current.food_count - plan.cookiesNeeded),
       total_fed: nextTotalFed,
+      kid_fed_at: nextKidFedAt,
       total_pets: (current.total_pets ?? 0) + safePendingPets,
       hearts_count: (current.hearts_count ?? 0) + safePendingHearts + heartsEarned,
       total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts + heartsEarned,
-      unlocked_outfits: mergedUnlocked,
-      daily_tasks: taskRes.nextDailyTasks,
-      streak_days: taskRes.nextStreakDays,
-      best_streak_days: taskRes.nextBestStreak,
-      last_streak_date: taskRes.nextLastStreakDate,
+      unlocked_outfits: workingUnlocked,
+      daily_tasks: workingDailyTasks,
+      streak_days: workingStreakDays,
+      best_streak_days: workingBestStreak,
+      last_streak_date: workingLastStreakDate,
       last_fed_at: nowIso,
       last_activity_at: nowIso,
       updated_at: nowIso,
@@ -333,13 +376,56 @@ export async function feedPetCrew(
   if (error) throw error;
 
   let message: string | null = null;
-  if (taskRes.streakIncremented) {
-    message = `🔥 ${taskRes.nextStreakDays}-day couple streak!${formatUnlockSuffix(allNewUnlocks)}`;
+  if (streakIncremented) {
+    message = `🔥 ${workingStreakDays}-day couple streak!${formatUnlockSuffix(allNewUnlocks)}`;
   } else if (allNewUnlocks.length > 0) {
     message = `Crew milestone!${formatUnlockSuffix(allNewUnlocks)}`;
   }
 
-  return { state: data as PetStateRow, message, heartsEarned };
+  return { state: data as PetStateRow, message, heartsEarned, fedCount };
+}
+
+export async function claimDailyTreatBasket(
+  coupleId: string,
+  localDate: string,
+  current: PetStateRow,
+): Promise<{ claimed: boolean; state: PetStateRow; message: string }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const claim = await tryInsertRewardClaim(coupleId, buildDailyTreatsClaimKey(localDate));
+  if (claim === 'duplicate') {
+    if (current.last_treat_basket_date !== localDate) {
+      await supabase
+        .from('pet_state')
+        .update({ last_treat_basket_date: localDate })
+        .eq('couple_id', coupleId);
+    }
+    return {
+      claimed: false,
+      state: { ...current, last_treat_basket_date: localDate },
+      message: 'Daily Treat Basket already claimed today!',
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { data, error } = await supabase
+    .from('pet_state')
+    .update({
+      food_count: current.food_count + DAILY_TREAT_BASKET_AMOUNT,
+      last_treat_basket_date: localDate,
+      last_activity_at: nowIso,
+      updated_at: nowIso,
+    })
+    .eq('couple_id', coupleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+
+  return {
+    claimed: true,
+    state: data as PetStateRow,
+    message: `Daily Treat Basket! +${DAILY_TREAT_BASKET_AMOUNT} cookies for the crew!`,
+  };
 }
 
 export async function awardDailyQuestionBothAnswered(
@@ -358,7 +444,7 @@ export async function awardDailyQuestionBothAnswered(
   const { data: updated, error } = await supabase
     .from('pet_state')
     .update({
-      food_count: current.food_count + 2,
+      food_count: current.food_count + 4,
       last_activity_at: nowIso,
       updated_at: nowIso,
     })
@@ -369,7 +455,7 @@ export async function awardDailyQuestionBothAnswered(
 
   return {
     awarded: true,
-    message: 'Both answered today’s question! +2 Cozy Snacks for the crew!',
+    message: 'Both answered today’s question! +4 Cozy Snacks for the crew!',
     state: updated as PetStateRow,
   };
 }

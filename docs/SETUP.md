@@ -4,6 +4,20 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Phase B2: Per-Kid Fullness & Daily Treat Basket Setup (1 minute)
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Phase B2 database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/013_v2_kid_fullness.sql](../supabase/migrations/013_v2_kid_fullness.sql) and click **Run**.
+   *(Adds `kid_fed_at` and `last_treat_basket_date` on `pet_state`, with explicit `authenticated` + `service_role` grants.)*
+
+---
+
 ## V2 Phase B: Interactive Cozy Care Plushie Room Setup (1 minute)
 
 No new environment variables or Edge Function redeploys needed!

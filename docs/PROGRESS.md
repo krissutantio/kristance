@@ -37,6 +37,12 @@
 
 ## Changelog
 
+### 2026-12-24 — Phase B2: 1 Cookie per Kid, Per-Kid Fullness & Daily Treat Basket
+- Added `supabase/migrations/013_v2_kid_fullness.sql` (`kid_fed_at`, `last_treat_basket_date` on `pet_state` with explicit `authenticated` + `service_role` grants).
+- Updated feeding math in `src/lib/petLogic.ts` & `src/lib/petApi.ts` so **each kid takes 1 cookie** (`Feed All 10` consumes `10 🍪`), every fed kid stays **Well Fed for 12 hours**, tapping a kid's `🍪` bubble feeds just that kid (`-1 🍪`, `+heartsPerSnack ❤️`), and `🍪` bubbles only spawn on hungry kids.
+- Rebalanced generous cookie rewards (Clip `+3`, both-posted bonus `+5`, OOTD `+4`, Daily Question `+4`) and added a free once-a-day **Daily Treat Basket (`+10 🍪`)** guarded by `pet_reward_claims`.
+- Updated `PetsScreen.tsx` with the `Daily Treat Basket` claim banner, smart Feed button (`Feed All 10`, `Feed N Hungry Kids`, or sage `All 10 kids are well fed!`), and `Well Fed: X/10` readout.
+
 ### 2026-12-24 — Phase B: Interactive Cozy Care Plushie Room & Upgrades
 - Added `supabase/migrations/012_v2_cozy_care_upgrades.sql` (`hearts_count`, `total_hearts_earned`, `care_upgrades`, `last_hearts_collected_at` on `pet_state` with explicit `authenticated` + `service_role` grants).
 - Extended `src/lib/petLogic.ts` & `scripts/test-pet.mjs` with the two-currency Cozy Care economy (**Hearts** from cuddling/bubbles/feeding/away Music Box + **Snacks** from real-world posts), 5 upgradable items (*Fluffier Hugs, Heart Magnet, Happy Tummies, Music Box, Snuggle Pile*), 12-hour capped passive hearts math, and compact number formatting.

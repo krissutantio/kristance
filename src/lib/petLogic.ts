@@ -439,7 +439,7 @@ export function computeClipReward(params: {
   lastBonusDate: string | null;
   localDate: string;
 }): ClipRewardResult {
-  let foodEarned = 2;
+  let foodEarned = 3;
   const nextClipRewardCount = params.clipRewardCount + 1;
   const nextUnlockedOutfits = [...new Set(['none', ...params.unlockedOutfits])];
   const unlockedOutfitIds = checkMilestoneUnlocks({
@@ -455,7 +455,7 @@ export function computeClipReward(params: {
   let nextLastBonusDate = params.lastBonusDate;
   if (params.bothPostedToday && params.lastBonusDate !== params.localDate) {
     gotBothBonus = true;
-    foodEarned += 3;
+    foodEarned += 5;
     nextLastBonusDate = params.localDate;
   }
 
@@ -479,8 +479,8 @@ export function computeOotdReward(params: {
   foodCount: number;
 }): OotdRewardResult {
   return {
-    nextFoodCount: params.foodCount + 2,
-    foodEarned: 2,
+    nextFoodCount: params.foodCount + 4,
+    foodEarned: 4,
   };
 }
 
@@ -871,4 +871,80 @@ export function formatHeartCount(n: number): string {
   if (safe >= 10_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   if (safe >= 1_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return String(safe);
+}
+
+// ---------------------------------------------------------------------------
+// Phase B2: Per-Kid Fullness (1 cookie per kid) & Daily Treat Basket (+10)
+// ---------------------------------------------------------------------------
+
+export const DAILY_TREAT_BASKET_AMOUNT = 10;
+export const KID_WELL_FED_HOURS = 12;
+
+export function buildDailyTreatsClaimKey(localDate: string): string {
+  return `daily_treats:${localDate}`;
+}
+
+export function isKidWellFed(
+  kidFedAt: Record<string, string> | null | undefined,
+  id: PlushieId,
+  nowMs = Date.now(),
+): boolean {
+  const raw = kidFedAt?.[id];
+  if (!raw) return false;
+  const fedMs = Date.parse(raw);
+  if (!Number.isFinite(fedMs)) return false;
+  return nowMs - fedMs < KID_WELL_FED_HOURS * 3_600_000;
+}
+
+export function getHungryPlushies(
+  kidFedAt: Record<string, string> | null | undefined,
+  nowMs = Date.now(),
+): PlushieId[] {
+  return PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !isKidWellFed(kidFedAt, id, nowMs));
+}
+
+export function countWellFedPlushies(
+  kidFedAt: Record<string, string> | null | undefined,
+  nowMs = Date.now(),
+): number {
+  return PLUSHIE_ROSTER.length - getHungryPlushies(kidFedAt, nowMs).length;
+}
+
+export interface FeedPlan {
+  kidsToFeed: PlushieId[];
+  cookiesNeeded: number;
+  hungryCount: number;
+  allAlreadyFed: boolean;
+}
+
+export function computeFeedPlan(params: {
+  foodCount: number;
+  kidFedAt: Record<string, string> | null | undefined;
+  targetKidId?: PlushieId;
+  nowMs?: number;
+}): FeedPlan {
+  const hungry = getHungryPlushies(params.kidFedAt, params.nowMs);
+  if (params.targetKidId) {
+    return {
+      kidsToFeed: [params.targetKidId],
+      cookiesNeeded: 1,
+      hungryCount: hungry.length,
+      allAlreadyFed: false,
+    };
+  }
+  if (hungry.length === 0) {
+    return {
+      kidsToFeed: [],
+      cookiesNeeded: 0,
+      hungryCount: 0,
+      allAlreadyFed: true,
+    };
+  }
+  const count = Math.min(hungry.length, Math.max(0, Math.floor(params.foodCount)));
+  return {
+    kidsToFeed: hungry.slice(0, count),
+    cookiesNeeded: count,
+    hungryCount: hungry.length,
+    allAlreadyFed: false,
+  };
 }

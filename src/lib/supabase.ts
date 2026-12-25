@@ -176,6 +176,8 @@ export interface PetStateRow {
   total_hearts_earned?: number;
   care_upgrades?: Record<string, number> | null;
   last_hearts_collected_at?: string | null;
+  kid_fed_at?: Record<string, string> | null;
+  last_treat_basket_date?: string | null;
   room_theme?: string;
   unlocked_themes?: string[];
   room_decor?: string[];

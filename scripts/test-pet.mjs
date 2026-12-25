@@ -9,6 +9,7 @@ import {
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
+  buildDailyTreatsClaimKey,
   buildOotdClaimKey,
   checkMilestoneUnlocks,
   computeAwayHearts,
@@ -16,18 +17,22 @@ import {
   computeCareUpgradePurchase,
   computeClipReward,
   computeDecorPurchase,
+  computeFeedPlan,
   computeOotdReward,
   computePetMood,
   computeShopPurchase,
   computeThemePurchase,
+  countWellFedPlushies,
   formatHeartCount,
   getActiveStreakDays,
   getCareUpgradeCost,
+  getHungryPlushies,
   getNextStreakOutfit,
   getPartnerDailyProgress,
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  isKidWellFed,
   pickPlushieQuip,
   previousDateString,
   toggleActiveDecor,
@@ -103,24 +108,24 @@ test('computeClipReward unlocks party_hat on clip #1 and awards one-time both-po
     lastBonusDate: null,
     localDate: '2026-12-24',
   });
-  assert.equal(first.foodEarned, 2);
-  assert.equal(first.nextFoodCount, 5);
+  assert.equal(first.foodEarned, 3);
+  assert.equal(first.nextFoodCount, 6);
   assert.deepEqual(first.unlockedOutfitIds, ['party_hat']);
 
   const third = computeClipReward({
-    foodCount: 5,
+    foodCount: 6,
     clipRewardCount: 2,
     unlockedOutfits: first.nextUnlockedOutfits,
     bothPostedToday: false,
     lastBonusDate: null,
     localDate: '2026-12-24',
   });
-  assert.equal(third.foodEarned, 2);
-  assert.equal(third.nextFoodCount, 7);
+  assert.equal(third.foodEarned, 3);
+  assert.equal(third.nextFoodCount, 9);
   assert.equal(third.unlockedOutfitIds.length, 0);
 
   const bonus = computeClipReward({
-    foodCount: 7,
+    foodCount: 9,
     clipRewardCount: 3,
     unlockedOutfits: third.nextUnlockedOutfits,
     bothPostedToday: true,
@@ -128,7 +133,7 @@ test('computeClipReward unlocks party_hat on clip #1 and awards one-time both-po
     localDate: '2026-12-24',
   });
   assert.equal(bonus.gotBothBonus, true);
-  assert.equal(bonus.foodEarned, 5); // 2 base + 3 both-posted bonus
+  assert.equal(bonus.foodEarned, 8); // 3 base + 5 both-posted bonus
   assert.equal(bonus.nextLastBonusDate, '2026-12-24');
 
   // Calling again same day should not double-grant the daily both-posted bonus
@@ -141,13 +146,13 @@ test('computeClipReward unlocks party_hat on clip #1 and awards one-time both-po
     localDate: '2026-12-24',
   });
   assert.equal(noRepeat.gotBothBonus, false);
-  assert.equal(noRepeat.foodEarned, 2);
+  assert.equal(noRepeat.foodEarned, 3);
 });
 
-test('computeOotdReward grants +2 snacks without handing out streak or shop outfits', () => {
+test('computeOotdReward grants +4 snacks without handing out streak or shop outfits', () => {
   const r = computeOotdReward({ foodCount: 2 });
-  assert.equal(r.foodEarned, 2);
-  assert.equal(r.nextFoodCount, 4);
+  assert.equal(r.foodEarned, 4);
+  assert.equal(r.nextFoodCount, 6);
   assert.equal('unlockedOutfitId' in r, false);
 });
 
@@ -448,4 +453,50 @@ test('formatHeartCount formats compact Cozy Care numbers', () => {
   assert.equal(formatHeartCount(1450), '1.4K');
   assert.equal(formatHeartCount(12400), '12.4K');
   assert.equal(formatHeartCount(1200000), '1.2M');
+});
+
+test('per-kid fullness, 1-cookie-per-kid feeding plans, and Daily Treat Basket claim key', () => {
+  const nowMs = Date.parse('2026-12-24T12:00:00Z');
+  const fresh = '2026-12-24T08:00:00Z'; // 4h ago -> well fed
+  const stale = '2026-12-23T22:00:00Z'; // 14h ago -> hungry
+
+  const partialFed = { rogers: fresh, ellie: fresh, miffy: fresh, chubs: stale };
+  assert.equal(isKidWellFed(partialFed, 'rogers', nowMs), true);
+  assert.equal(isKidWellFed(partialFed, 'chubs', nowMs), false);
+  assert.equal(countWellFedPlushies(partialFed, nowMs), 3);
+  assert.equal(getHungryPlushies(partialFed, nowMs).length, 7);
+
+  // All 10 hungry with >=10 cookies -> consumes 10
+  const all10 = computeFeedPlan({ foodCount: 14, kidFedAt: {}, nowMs });
+  assert.equal(all10.cookiesNeeded, 10);
+  assert.equal(all10.kidsToFeed.length, 10);
+  assert.equal(all10.allAlreadyFed, false);
+
+  // 7 hungry -> consumes 7
+  const seven = computeFeedPlan({ foodCount: 20, kidFedAt: partialFed, nowMs });
+  assert.equal(seven.cookiesNeeded, 7);
+  assert.equal(seven.kidsToFeed.length, 7);
+
+  // 10 hungry with only 4 cookies -> feeds 4 for 4 cookies
+  const partialCookies = computeFeedPlan({ foodCount: 4, kidFedAt: {}, nowMs });
+  assert.equal(partialCookies.cookiesNeeded, 4);
+  assert.equal(partialCookies.kidsToFeed.length, 4);
+
+  // All 10 full -> already fed
+  const everyoneFull = Object.fromEntries(PLUSHIE_ROSTER.map((p) => [p.id, fresh]));
+  const fullPlan = computeFeedPlan({ foodCount: 10, kidFedAt: everyoneFull, nowMs });
+  assert.equal(fullPlan.allAlreadyFed, true);
+  assert.equal(fullPlan.cookiesNeeded, 0);
+
+  // Single targeted kid -> consumes 1 cookie
+  const oneKid = computeFeedPlan({
+    foodCount: 5,
+    kidFedAt: partialFed,
+    targetKidId: 'bows',
+    nowMs,
+  });
+  assert.deepEqual(oneKid.kidsToFeed, ['bows']);
+  assert.equal(oneKid.cookiesNeeded, 1);
+
+  assert.equal(buildDailyTreatsClaimKey('2026-12-24'), 'daily_treats:2026-12-24');
 });

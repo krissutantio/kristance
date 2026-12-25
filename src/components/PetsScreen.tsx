@@ -3,6 +3,7 @@ import {
   Check,
   Cookie,
   Flame,
+  Gift,
   Heart,
   Lock,
   Music,
@@ -19,6 +20,7 @@ import {
   buyPetOutfit,
   buyRoomDecor,
   buyRoomTheme,
+  claimDailyTreatBasket,
   collectAwayHearts,
   ensurePetState,
   feedPetCrew,
@@ -30,6 +32,7 @@ import {
 import {
   CARE_UPGRADES,
   DAILY_TASK_TARGETS,
+  DAILY_TREAT_BASKET_AMOUNT,
   PET_OUTFITS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
@@ -37,11 +40,13 @@ import {
   STREAK_MILESTONES,
   computeAwayHearts,
   computeCareStats,
+  computeFeedPlan,
   computePetMood,
   formatHeartCount,
   getActiveStreakDays,
   getCareUpgradeCost,
   getCareUpgradeLevel,
+  getHungryPlushies,
   getNextStreakOutfit,
   getOutfitInfo,
   getPartnerDailyProgress,
@@ -238,7 +243,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     careFlushTimerRef.current = window.setTimeout(flushPendingCare, 1400);
   };
 
-  const handleFeed = async () => {
+  const handleFeed = async (targetKidId?: PlushieId) => {
     if (!petState || petState.food_count <= 0 || busy) return;
     setError(null);
     setBusy(true);
@@ -252,7 +257,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     pendingHeartsRef.current = 0;
 
     try {
-      const { state: updated, message, heartsEarned } = await feedPetCrew(
+      const { state: updated, message, heartsEarned, fedCount } = await feedPetCrew(
         couple.id,
         profile.id,
         partnerIds,
@@ -260,6 +265,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         petState,
         petDelta,
         heartDelta,
+        targetKidId,
       );
       setPetState(updated);
       setLocalPetBump(0);
@@ -269,11 +275,35 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       if (message) {
         showToast(`${message} (+${formatHeartCount(heartsEarned)} ❤️)`);
         fireCozyConfetti();
+      } else if (!targetKidId && fedCount >= 10) {
+        showToast(`All 10 kids are well fed! (+${formatHeartCount(heartsEarned)} ❤️)`);
+        fireCozyConfetti();
       }
     } catch (err) {
       pendingPetsRef.current += petDelta;
       pendingHeartsRef.current += heartDelta;
       setError(formatError(err, 'Could not feed the crew.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClaimTreatBasket = async () => {
+    if (!petState || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const { state: updated, message, claimed } = await claimDailyTreatBasket(
+        couple.id,
+        todayDate,
+        petState,
+      );
+      setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
+      if (claimed) fireCozyConfetti();
+      showToast(message);
+    } catch (err) {
+      setError(formatError(err, 'Could not claim Daily Treat Basket.'));
     } finally {
       setBusy(false);
     }
@@ -299,10 +329,10 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
     if (kind === 'snack_bubble') {
       if (latest && latest.food_count > 0 && !busy) {
-        void handleFeed();
+        void handleFeed(id);
         return {
           heartsAwarded: careStats.heartsPerSnack,
-          customQuip: `Yum! +${formatHeartCount(careStats.heartsPerSnack)} ❤️`,
+          customQuip: `Yum! -1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️`,
         };
       }
       // Out of snacks → still give a sweet cuddle reward
@@ -313,7 +343,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       scheduleCareFlush();
       return {
         heartsAwarded: careStats.heartsPerTap,
-        customQuip: 'Out of snacks — post a clip or OOTD!',
+        customQuip: 'Out of cookies — claim basket or post!',
       };
     }
 
@@ -560,6 +590,23 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const activeDecorSet = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
   const currentTheme = getRoomThemeInfo(petState.room_theme);
   const displayedHearts = (petState.hearts_count ?? 0) + localHeartsBump;
+  const hungryIds = getHungryPlushies(petState.kid_fed_at, nowMs);
+  const wellFedCount = PLUSHIE_ROSTER.length - hungryIds.length;
+  const feedPlan = computeFeedPlan({
+    foodCount: petState.food_count,
+    kidFedAt: petState.kid_fed_at,
+    nowMs,
+  });
+  const canClaimTreatBasket = petState.last_treat_basket_date !== todayDate;
+  const plannedCount = feedPlan.kidsToFeed.length;
+  const plannedHearts = careStats.heartsPerSnack * plannedCount;
+  const feedBtnLabel = feedPlan.allAlreadyFed
+    ? 'All 10 kids are well fed!'
+    : petState.food_count <= 0
+      ? 'No cookies left — claim basket or post!'
+      : plannedCount === PLUSHIE_ROSTER.length
+        ? `Feed All 10 (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
+        : `Feed ${plannedCount} Hungry ${plannedCount === 1 ? 'Kid' : 'Kids'} (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
 
   const activeStreak = getActiveStreakDays(
     petState.streak_days ?? 0,
@@ -641,8 +688,28 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           heartsPerCuddleBubble={careStats.heartsPerCuddleBubble}
           heartsPerSnack={careStats.heartsPerSnack}
           hasSnacks={petState.food_count > 0}
+          hungryIds={hungryIds}
           onCareInteract={handleCareInteract}
         />
+
+        {canClaimTreatBasket && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.985 }}
+            className="treat-basket-btn"
+            disabled={busy}
+            onClick={() => void handleClaimTreatBasket()}
+          >
+            <span className="inline-icon">
+              <Gift size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span>Daily Treat Basket</span>
+            </span>
+            <span className="inline-icon" style={{ gap: 4 }}>
+              <span>Claim +{DAILY_TREAT_BASKET_AMOUNT}</span>
+              <Cookie size={14} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+          </motion.button>
+        )}
 
         {awayHearts > 0 && (
           <motion.button
@@ -662,20 +729,20 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
         <button
           type="button"
-          className="btn btn-primary btn-full"
-          disabled={busy || petState.food_count <= 0}
+          className={`btn btn-full ${feedPlan.allAlreadyFed ? 'btn-well-fed' : 'btn-primary'}`}
+          disabled={busy || feedPlan.allAlreadyFed || petState.food_count <= 0}
           onClick={() => void handleFeed()}
         >
-          <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
-          <span>
-            {petState.food_count > 0
-              ? `Feed All 10 (+${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
-              : 'No snacks yet — post a clip or OOTD!'}
-          </span>
+          {feedPlan.allAlreadyFed ? (
+            <Check size={17} strokeWidth={2.4} aria-hidden="true" />
+          ) : (
+            <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
+          )}
+          <span>{feedBtnLabel}</span>
         </button>
 
         <div className="pet-stats-row">
-          <span>Fed: <strong>{petState.total_fed}×</strong></span>
+          <span>Well Fed: <strong>{wellFedCount}/10</strong></span>
           <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}×</strong></span>
           <span>Outfits: <strong>{unlockedSet.size}/{PET_OUTFITS.length}</strong></span>
         </div>

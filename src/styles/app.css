@@ -3631,6 +3631,33 @@ details.sub-panel summary {
   cursor: pointer;
 }
 
+.treat-basket-btn {
+  appearance: none;
+  width: 100%;
+  border: 1px solid var(--amber-border);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.btn-well-fed {
+  background: var(--sage-soft);
+  border: 1px solid var(--sage-border);
+  color: var(--sage-text);
+  opacity: 0.92;
+  cursor: default;
+}
+
 .segmented-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

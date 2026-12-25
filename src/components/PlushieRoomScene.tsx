@@ -27,6 +27,7 @@ interface PlushieRoomSceneProps {
   heartsPerCuddleBubble: number;
   heartsPerSnack: number;
   hasSnacks: boolean;
+  hungryIds: PlushieId[];
   onCareInteract: (event: {
     id: PlushieId;
     kind: CareInteractKind;
@@ -82,6 +83,7 @@ export function PlushieRoomScene({
   feedBurstKey,
   heartsPerTap,
   hasSnacks,
+  hungryIds,
   onCareInteract,
 }: PlushieRoomSceneProps) {
   const [actors, setActors] = useState<Record<PlushieId, RoamActor>>(INITIAL_ACTORS);
@@ -99,6 +101,8 @@ export function PlushieRoomScene({
   const popupTimersRef = useRef<number[]>([]);
   const hasSnacksRef = useRef(hasSnacks);
   hasSnacksRef.current = hasSnacks;
+  const hungryIdsRef = useRef<Set<PlushieId>>(new Set(hungryIds));
+  hungryIdsRef.current = new Set(hungryIds);
   const tapSeqRef = useRef(0);
 
   const sleeping = mood === 'napping';
@@ -200,7 +204,24 @@ export function PlushieRoomScene({
     return () => window.clearInterval(interval);
   }, [viewMode, sleeping]);
 
-  // Spawn floating ❤️ (cuddle) & 🍪 (snack) request bubbles gently
+  // Clear snack bubbles immediately on kids who just became well fed
+  useEffect(() => {
+    const hungrySet = new Set(hungryIds);
+    setNeeds((prev) => {
+      let changed = false;
+      const next: Partial<Record<PlushieId, 'cuddle' | 'snack'>> = {};
+      for (const [key, value] of Object.entries(prev) as [PlushieId, 'cuddle' | 'snack'][]) {
+        if (value === 'snack' && !hungrySet.has(key)) {
+          changed = true;
+          continue;
+        }
+        next[key] = value;
+      }
+      return changed ? next : prev;
+    });
+  }, [hungryIds]);
+
+  // Spawn floating ❤️ (cuddle) & 🍪 (snack — hungry kids only!) request bubbles gently
   useEffect(() => {
     if (sleeping) {
       setNeeds({});
@@ -215,7 +236,10 @@ export function PlushieRoomScene({
         const second = pool[1];
         const seeded: Partial<Record<PlushieId, 'cuddle' | 'snack'>> = {};
         if (first) seeded[first] = 'cuddle';
-        if (second) seeded[second] = hasSnacksRef.current ? 'snack' : 'cuddle';
+        if (second) {
+          seeded[second] =
+            hasSnacksRef.current && hungryIdsRef.current.has(second) ? 'snack' : 'cuddle';
+        }
         return seeded;
       });
     }, 900);
@@ -227,10 +251,11 @@ export function PlushieRoomScene({
         const candidates = PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !prev[id]);
         if (candidates.length === 0) return prev;
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
-        const cuddleChance = hasSnacksRef.current ? 0.65 : 0.85;
+        const canAskSnack = hasSnacksRef.current && hungryIdsRef.current.has(pick);
+        const wantSnack = canAskSnack && Math.random() < 0.4;
         return {
           ...prev,
-          [pick]: Math.random() < cuddleChance ? 'cuddle' : 'snack',
+          [pick]: wantSnack ? 'snack' : 'cuddle',
         };
       });
     }, 4200);
