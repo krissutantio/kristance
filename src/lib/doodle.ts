@@ -32,10 +32,29 @@ export const DOODLE_INKS = [
 export const DOODLE_BRUSH_SIZES = [4, 8, 15] as const;
 
 export const MAX_DOODLE_POINTS = 2500;
+export const MAX_DOODLE_STAMPS = 30;
 export const MIN_POINT_DIST = 6;
 export const DOODLE_FRESH_MS = 24 * 60 * 60 * 1000;
 
 export type DoodlePoint = [number, number];
+
+export type DoodleStampKind = 'heart' | 'star' | 'sparkle' | 'flower' | 'paw';
+
+export interface DoodleStamp {
+  kind: DoodleStampKind;
+  x: number;
+  y: number;
+  color: string;
+  size: number;
+}
+
+export const DOODLE_STAMP_KINDS: Array<{ id: DoodleStampKind; label: string }> = [
+  { id: 'heart', label: 'Heart' },
+  { id: 'star', label: 'Star' },
+  { id: 'sparkle', label: 'Sparkle' },
+  { id: 'flower', label: 'Flower' },
+  { id: 'paw', label: 'Paw' },
+];
 
 export interface DoodleStroke {
   color: string;
@@ -48,6 +67,7 @@ export interface DoodlePayload {
   paper: DoodlePaperId;
   note?: string;
   strokes: DoodleStroke[];
+  stamps?: DoodleStamp[];
 }
 
 function clampCoord(val: number): number {
@@ -88,6 +108,25 @@ export function appendStrokePoint(
   return [...points, [cx, cy]];
 }
 
+function sanitizeStamps(raw: unknown): DoodleStamp[] {
+  if (!Array.isArray(raw)) return [];
+  const clean: DoodleStamp[] = [];
+  for (const item of raw) {
+    if (clean.length >= MAX_DOODLE_STAMPS) break;
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Partial<DoodleStamp>;
+    if (!DOODLE_STAMP_KINDS.some((k) => k.id === s.kind)) continue;
+    clean.push({
+      kind: s.kind as DoodleStampKind,
+      x: clampCoord(typeof s.x === 'number' ? s.x : 500),
+      y: clampCoord(typeof s.y === 'number' ? s.y : 500),
+      color: typeof s.color === 'string' && s.color.trim() ? s.color : '#D66E63',
+      size: Number.isFinite(s.size) ? Math.max(24, Math.min(140, Math.round(s.size as number))) : 64,
+    });
+  }
+  return clean;
+}
+
 export function encodeDoodlePayload(payload: DoodlePayload): string {
   const validPaper: DoodlePaperId = DOODLE_PAPERS.some((p) => p.id === payload.paper)
     ? payload.paper
@@ -115,11 +154,13 @@ export function encodeDoodlePayload(payload: DoodlePayload): string {
     }
   }
 
+  const cleanStamps = sanitizeStamps(payload.stamps);
   const trimmedNote = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
   const clean: DoodlePayload = {
     v: 1,
     paper: validPaper,
     strokes: cleanStrokes,
+    ...(cleanStamps.length > 0 ? { stamps: cleanStamps } : {}),
     ...(trimmedNote ? { note: trimmedNote } : {}),
   };
   return JSON.stringify(clean);
@@ -153,11 +194,13 @@ export function decodeDoodlePayload(raw: string): DoodlePayload {
         }
       }
     }
+    const cleanStamps = sanitizeStamps(parsed.stamps);
     const note = typeof parsed.note === 'string' ? parsed.note.trim().slice(0, 100) : '';
     return {
       v: 1,
       paper: validPaper,
       strokes: cleanStrokes,
+      ...(cleanStamps.length > 0 ? { stamps: cleanStamps } : {}),
       ...(note ? { note } : {}),
     };
   } catch {

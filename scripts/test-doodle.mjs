@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DOODLE_PAPERS,
   MAX_DOODLE_POINTS,
+  MAX_DOODLE_STAMPS,
   appendStrokePoint,
   countPayloadPoints,
   decodeDoodlePayload,
@@ -51,6 +52,27 @@ test('encodeDoodlePayload and decodeDoodlePayload round-trip cleanly with malfor
   const fallback = decodeDoodlePayload('{not-json');
   assert.equal(fallback.paper, 'linen');
   assert.deepEqual(fallback.strokes, []);
+});
+
+test('doodle stamps encode, decode, clamp, and enforce MAX_DOODLE_STAMPS', () => {
+  const manyStamps = Array.from({ length: MAX_DOODLE_STAMPS + 5 }, (_, idx) => ({
+    kind: idx % 2 === 0 ? 'heart' : 'paw',
+    x: idx === 0 ? -40 : 500,
+    y: idx === 0 ? 1200 : 400,
+    color: '#D66E63',
+    size: idx === 0 ? 500 : 64,
+  }));
+  const encoded = encodeDoodlePayload({
+    v: 1,
+    paper: 'linen',
+    strokes: [],
+    stamps: manyStamps,
+  });
+  const decoded = decodeDoodlePayload(encoded);
+  assert.equal(decoded.stamps?.length, MAX_DOODLE_STAMPS);
+  assert.equal(decoded.stamps?.[0].x, 0);
+  assert.equal(decoded.stamps?.[0].y, 1000);
+  assert.equal(decoded.stamps?.[0].size, 140);
 });
 
 test('isDoodleFresh distinguishes recent doodles from older ones', () => {

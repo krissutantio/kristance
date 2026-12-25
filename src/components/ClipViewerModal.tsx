@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Lock, Mic, Play, Square, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Download, Heart, Lock, Mic, Play, Square, Trash2 } from 'lucide-react';
 import {
   deleteClipAndMedia,
   deleteReaction,
@@ -7,6 +8,7 @@ import {
   sendEmojiReaction,
   sendVoiceReaction,
 } from '../lib/clipsApi';
+import { playCozyPop } from '../lib/cozyAudio';
 import {
   fileExtensionForMime,
   formatBytes,
@@ -14,10 +16,15 @@ import {
   saveBlobToDevice,
 } from '../lib/media';
 import { notifyPartnerActivity } from '../lib/pushApi';
+import {
+  PLUSHIE_STICKER_REACTIONS,
+  parseStickerReaction,
+} from '../lib/reactions';
 import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
 import { daysUntilExpiry, formatHourSlot } from '../lib/timeline';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { PlushieArt } from './PlushieArt';
 
 export interface DecryptedReaction {
   row: ClipReactionRow;
@@ -71,6 +78,8 @@ export function ClipViewerModal({
   const [recordingVoice, setRecordingVoice] = useState(false);
   const [voiceElapsedMs, setVoiceElapsedMs] = useState(0);
   const [sendingVoice, setSendingVoice] = useState(false);
+  const [burstHearts, setBurstHearts] = useState<Array<{ id: number; x: number; y: number; dx: number }>>([]);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -179,6 +188,7 @@ export function ClipViewerModal({
 
   const handleEmojiTap = async (emoji: string) => {
     setError(null);
+    playCozyPop();
     try {
       const created = await sendEmojiReaction({
         clipId: clip.id,
@@ -192,6 +202,32 @@ export function ClipViewerModal({
     } catch (err) {
       setError(formatError(err, 'Could not send reaction.'));
     }
+  };
+
+  const handleVideoFramePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relY = e.clientY - rect.top;
+    // Ignore taps inside native iOS video control bar at the bottom
+    if (relY > rect.height - 56) return;
+    const now = Date.now();
+    const relX = e.clientX - rect.left;
+    const prev = lastTapRef.current;
+    if (prev && now - prev.time < 290 && Math.hypot(relX - prev.x, relY - prev.y) < 60) {
+      lastTapRef.current = null;
+      const baseId = now;
+      const spawned = [
+        { id: baseId, x: relX, y: relY, dx: 0 },
+        { id: baseId + 1, x: relX - 18, y: relY + 8, dx: -16 },
+        { id: baseId + 2, x: relX + 18, y: relY + 8, dx: 16 },
+      ];
+      setBurstHearts((curr) => [...curr, ...spawned]);
+      window.setTimeout(() => {
+        setBurstHearts((curr) => curr.filter((h) => h.id < baseId || h.id > baseId + 2));
+      }, 880);
+      void handleEmojiTap('❤️');
+      return;
+    }
+    lastTapRef.current = { time: now, x: relX, y: relY };
   };
 
   const handleRemoveReaction = async (row: ClipReactionRow) => {
@@ -341,11 +377,27 @@ export function ClipViewerModal({
       {error && <div className="notice notice-danger">{error}</div>}
       {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
 
-      <div className="video-frame">
+      <div className="video-frame" onPointerUp={handleVideoFramePointerUp}>
         {loadingVideo && (
           <div className="video-loading-overlay">Decrypting clip...</div>
         )}
         {videoUrl && <video src={videoUrl} controls playsInline autoPlay />}
+        <AnimatePresence>
+          {burstHearts.map((h) => (
+            <motion.span
+              key={h.id}
+              className="clip-heart-burst"
+              style={{ left: h.x, top: h.y }}
+              initial={{ opacity: 1, scale: 0.4, x: '-50%', y: '-50%' }}
+              animate={{ opacity: 0, scale: 1.35, x: `calc(-50% + ${h.dx}px)`, y: 'calc(-50% - 86px)' }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
+              aria-hidden="true"
+            >
+              <Heart size={42} fill="currentColor" strokeWidth={1.5} />
+            </motion.span>
+          ))}
+        </AnimatePresence>
       </div>
 
       <button
@@ -365,7 +417,10 @@ export function ClipViewerModal({
       )}
 
       <section className="card" style={{ gap: 10 }}>
-        <h3 className="card-title" style={{ fontSize: 15 }}>React</h3>
+        <div className="card-header" style={{ alignItems: 'center' }}>
+          <h3 className="card-title" style={{ fontSize: 16 }}>React</h3>
+          <span className="helper-text">Double-tap video for hearts</span>
+        </div>
         <div className="emoji-bar">
           {QUICK_EMOJIS.map((emoji) => (
             <button
@@ -379,22 +434,44 @@ export function ClipViewerModal({
           ))}
         </div>
 
+        <div className="sticker-react-strip" role="group" aria-label="Plushie stickers">
+          {PLUSHIE_STICKER_REACTIONS.map((sticker) => (
+            <button
+              key={sticker.token}
+              type="button"
+              className="sticker-react-btn"
+              onClick={() => void handleEmojiTap(sticker.token)}
+            >
+              <PlushieArt id={sticker.plushieId} size={28} />
+              <span>{sticker.label}</span>
+            </button>
+          ))}
+        </div>
+
         {emojiReactions.length > 0 && (
           <div className="reaction-chips">
             {emojiReactions.map(({ row, emoji }) => {
               const isMine = row.user_id === myProfile.id;
               const who = isMine ? 'You' : partnerProfile?.display_name ?? 'Partner';
+              const sticker = parseStickerReaction(emoji);
               return (
                 <button
                   key={row.id}
                   type="button"
-                  className={`reaction-chip ${isMine ? 'mine' : ''}`}
+                  className={`reaction-chip ${isMine ? 'mine' : ''} ${sticker ? 'is-sticker' : ''}`}
                   title={isMine ? 'Tap to remove' : who}
                   onClick={() => {
                     if (isMine) void handleRemoveReaction(row);
                   }}
                 >
-                  <span>{emoji ?? <Lock size={13} aria-hidden="true" />}</span>
+                  {sticker ? (
+                    <span className="inline-icon" style={{ gap: 4 }}>
+                      <PlushieArt id={sticker.plushieId} size={24} />
+                      <span>{sticker.label}</span>
+                    </span>
+                  ) : (
+                    <span>{emoji ?? <Lock size={13} aria-hidden="true" />}</span>
+                  )}
                   <span className="reaction-who">{who}</span>
                 </button>
               );

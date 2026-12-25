@@ -192,6 +192,34 @@ export function formatPartnerLocalTime(
   return { timeText, localHour, isQuietHours };
 }
 
+export type PartnerSkyMood = 'sunrise' | 'day' | 'golden' | 'rain' | 'snow' | 'night';
+
+export function getPartnerSkyMood(params: {
+  localHour: number;
+  isQuietHours: boolean;
+  weatherCode?: number | null;
+  isDay?: boolean | null;
+}): PartnerSkyMood {
+  const code = params.weatherCode;
+  if (typeof code === 'number') {
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+    if (
+      (code >= 51 && code <= 57) ||
+      (code >= 61 && code <= 67) ||
+      (code >= 80 && code <= 82) ||
+      code >= 95
+    ) {
+      return 'rain';
+    }
+  }
+  if (params.isQuietHours || params.isDay === false || params.localHour >= 21 || params.localHour < 5) {
+    return 'night';
+  }
+  if (params.localHour >= 5 && params.localHour <= 7) return 'sunrise';
+  if (params.localHour >= 17 && params.localHour <= 20) return 'golden';
+  return 'day';
+}
+
 export interface DecodedCheckinPayload {
   kind: CheckinKind;
   note?: string;

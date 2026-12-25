@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
+import { formatReactionBadge, parseStickerReaction } from '../lib/reactions';
 import type { ClipRow } from '../lib/supabase';
 import {
   formatSyncedHourBadge,
@@ -299,7 +300,7 @@ export function MomentDeck({
     const emojiList = clipReactions
       .filter((r) => r.row.kind === 'emoji' && r.emoji)
       .slice(0, 4)
-      .map((r) => r.emoji)
+      .map((r) => (parseStickerReaction(r.emoji) ? '🐾' : formatReactionBadge(r.emoji)))
       .join('');
     const voiceCount = clipReactions.filter((r) => r.row.kind === 'voice').length;
     const isUnmuted = unmutedClipId === clip.id && !paused;

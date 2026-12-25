@@ -4,7 +4,7 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 ---
 
-## Wave A — Signature Visual World & 3D Globe *(Building Now)*
+## Wave A — Signature Visual World & 3D Globe *(Done ✅)*
 - **Theme Picker (Tiff's Favorites):** `Midnight Navy` *(default)*, `Forest Pine`, `Linen & Rose`, and `Blush & Velvet` — full Light & Dark Mode palettes + matching `<meta name="theme-color">` and map/globe colors.
 - **Romantic Editorial Typography:** Self-hosted `Fraunces` (warm serif display titles) + `Caveat` (handwritten notes, captions, sticky notes, speech bubbles) bundled locally so fonts work offline.
 - **Dynamic Gliding Motion:** Spring-physics `layoutId` gliding active pills across the bottom dock (`BottomTabBar`) and every segmented control (`GlidingTabs`).
@@ -14,7 +14,7 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 ---
 
-## Wave B — Today & Emotional Moments *(Next Up)*
+## Wave B — Today & Emotional Moments *(Done ✅)*
 - **Live Sky & Weather Backdrop behind Partner Pulse:** Reflect Tiff's real-time sky gradient (sunrise peach, golden hour, rainy shimmer, snowy drift, twinkling midnight stars) directly behind her clock and °F temperature.
 - **Sealed Wax-Seal Envelope for Daily Question:** Hidden partner answer rests inside a folded cream/navy envelope with a wax seal that visibly breaks open with confetti when both reply.
 - **Double-Tap Heart Bursts & Plushie Sticker Reactions on Clips:** Double-tap any clip to burst floating hearts; add custom mini plushie reactions (*Rogers cheering, Ellie blushing, Miffy waving*).

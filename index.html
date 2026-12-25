@@ -8,10 +8,31 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Kristance" />
-    <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b1324" media="(prefers-color-scheme: dark)" />
+    <script>
+      (function () {
+        try {
+          var map = {
+            navy: ['#f3f6fb', '#0b1324'],
+            forest: ['#f2f7f4', '#0d1813'],
+            linen: ['#fbf6f0', '#14100e'],
+            blush: ['#fcf5f6', '#1a1015'],
+          };
+          var saved = localStorage.getItem('kristance_theme') || 'navy';
+          var pair = map[saved] || map.navy;
+          var theme = map[saved] ? saved : 'navy';
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var color = dark ? pair[1] : pair[0];
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.backgroundColor = color;
+          var meta = document.createElement('meta');
+          meta.setAttribute('name', 'theme-color');
+          meta.setAttribute('content', color);
+          document.head.appendChild(meta);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />

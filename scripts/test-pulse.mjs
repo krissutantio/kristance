@@ -10,6 +10,7 @@ import {
   formatPartnerLocalTime,
   formatTemperature,
   getCheckinPreset,
+  getPartnerSkyMood,
   isCheckinFresh,
   isCheckinPushCoolingDown,
   isStatusFresh,
@@ -75,4 +76,13 @@ test('check-in payload encode/decode round-trip and malformed fallback', () => {
   assert.equal(getCheckinPreset('rough_day').replyLabel, 'Sending big hugs');
   assert.deepEqual(decodeCheckinPayload('not-json'), { kind: 'thinking' });
   assert.deepEqual(decodeCheckinPayload('{"kind":"unknown"}'), { kind: 'thinking' });
+});
+
+test('getPartnerSkyMood reflects weather, quiet hours, sunrise, golden hour, and day', () => {
+  assert.equal(getPartnerSkyMood({ localHour: 13, isQuietHours: false, weatherCode: 73, isDay: true }), 'snow');
+  assert.equal(getPartnerSkyMood({ localHour: 13, isQuietHours: false, weatherCode: 61, isDay: true }), 'rain');
+  assert.equal(getPartnerSkyMood({ localHour: 2, isQuietHours: true, weatherCode: 0, isDay: false }), 'night');
+  assert.equal(getPartnerSkyMood({ localHour: 6, isQuietHours: false, weatherCode: 0, isDay: true }), 'sunrise');
+  assert.equal(getPartnerSkyMood({ localHour: 18, isQuietHours: false, weatherCode: 1, isDay: true }), 'golden');
+  assert.equal(getPartnerSkyMood({ localHour: 12, isQuietHours: false, weatherCode: 0, isDay: true }), 'day');
 });

@@ -6,8 +6,85 @@ import {
   getPaperInfo,
   type DoodlePayload,
   type DoodlePoint,
+  type DoodleStamp,
+  type DoodleStampKind,
   type DoodleStroke,
 } from '../lib/doodle';
+
+function drawStampOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  stamp: DoodleStamp,
+  scaleX: number,
+  scaleY: number,
+): void {
+  const cx = stamp.x * scaleX;
+  const cy = stamp.y * scaleY;
+  const r = (stamp.size * Math.min(scaleX, scaleY)) / 2;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = stamp.color;
+
+  if (stamp.kind === 'heart') {
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.72);
+    ctx.bezierCurveTo(-r * 1.15, r * 0.05, -r * 0.95, -r * 0.9, 0, -r * 0.25);
+    ctx.bezierCurveTo(r * 0.95, -r * 0.9, r * 1.15, r * 0.05, 0, r * 0.72);
+    ctx.closePath();
+    ctx.fill();
+  } else if (stamp.kind === 'star') {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? r * 0.95 : r * 0.42;
+      const px = Math.cos(ang) * rad;
+      const py = Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (stamp.kind === 'sparkle') {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r * 0.95 : r * 0.24;
+      const px = Math.cos(ang) * rad;
+      const py = Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (stamp.kind === 'flower') {
+    for (let i = 0; i < 5; i += 1) {
+      const ang = (i * Math.PI * 2) / 5 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * r * 0.44, Math.sin(ang) * r * 0.44, r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FFF7D6';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (stamp.kind === 'paw') {
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.22, r * 0.46, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const toes: Array<[number, number, number]> = [
+      [-0.46, -0.26, 0.2],
+      [-0.17, -0.48, 0.2],
+      [0.17, -0.48, 0.2],
+      [0.46, -0.26, 0.2],
+    ];
+    for (const [tx, ty, tr] of toes) {
+      ctx.beginPath();
+      ctx.arc(tx * r, ty * r, tr * r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
 
 export function drawDoodleOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -54,6 +131,10 @@ export function drawDoodleOnCanvas(
     const last = pts[pts.length - 1];
     ctx.lineTo(last[0] * scaleX, last[1] * scaleY);
     ctx.stroke();
+  }
+
+  for (const stamp of payload.stamps ?? []) {
+    drawStampOnCanvas(ctx, stamp, scaleX, scaleY);
   }
 
   ctx.restore();
@@ -106,7 +187,9 @@ interface DoodleCanvasProps {
   interactive?: boolean;
   brushColor?: string;
   brushSize?: number;
+  activeStamp?: DoodleStampKind | null;
   onStrokeComplete?: (stroke: DoodleStroke) => void;
+  onStampPlace?: (stamp: DoodleStamp) => void;
   className?: string;
 }
 
@@ -115,7 +198,9 @@ export function DoodleCanvas({
   interactive = false,
   brushColor = '#2D2420',
   brushSize = 8,
+  activeStamp = null,
   onStrokeComplete,
+  onStampPlace,
   className = '',
 }: DoodleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -182,6 +267,19 @@ export function DoodleCanvas({
     if (!interactive || activePointerIdRef.current !== null) return;
     e.preventDefault();
     e.stopPropagation();
+
+    if (activeStamp && onStampPlace) {
+      const [nx, ny] = toNormalized(e);
+      onStampPlace({
+        kind: activeStamp,
+        x: Math.max(0, Math.min(1000, Math.round(nx))),
+        y: Math.max(0, Math.min(1000, Math.round(ny))),
+        color: brushColor,
+        size: 72,
+      });
+      return;
+    }
+
     activePointerIdRef.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
 

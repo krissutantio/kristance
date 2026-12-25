@@ -19,6 +19,7 @@ import {
   formatPartnerLocalTime,
   formatTemperature,
   getCheckinPreset,
+  getPartnerSkyMood,
   type CheckinKind,
   type WeatherIconKey,
 } from '../lib/pulse';
@@ -105,15 +106,22 @@ export function PartnerPulseStrip({
   const unit = myProfile.temp_unit === 'C' ? 'C' : 'F';
   const weatherInfo = weather ? describeWeatherCode(weather.weatherCode, weather.isDay) : null;
   const checkinPreset = freshPartnerCheckin ? getCheckinPreset(freshPartnerCheckin.kind) : null;
+  const skyMood = getPartnerSkyMood({
+    localHour: partnerClock.localHour,
+    isQuietHours: partnerClock.isQuietHours,
+    weatherCode: weather?.weatherCode,
+    isDay: weather?.isDay,
+  });
 
   if (compact) {
     return (
       <motion.button
         type="button"
         whileTap={{ scale: 0.985 }}
-        className={`pulse-strip compact ${freshPartnerCheckin ? 'has-checkin' : ''}`}
+        className={`pulse-strip compact sky-${skyMood} ${freshPartnerCheckin ? 'has-checkin' : ''}`}
         onClick={onOpen}
       >
+        <span className="pulse-sky-fx" aria-hidden="true" />
         <div className="pulse-strip-main">
           <div className="pulse-strip-top compact">
             <span className="pulse-name">{partner.display_name}</span>
@@ -153,9 +161,10 @@ export function PartnerPulseStrip({
     <motion.button
       type="button"
       whileTap={{ scale: 0.985 }}
-      className={`pulse-strip ${freshPartnerCheckin ? 'has-checkin' : ''}`}
+      className={`pulse-strip sky-${skyMood} ${freshPartnerCheckin ? 'has-checkin' : ''}`}
       onClick={onOpen}
     >
+      <span className="pulse-sky-fx" aria-hidden="true" />
       <div className="pulse-strip-main">
         <div className="pulse-strip-top">
           <span className="pulse-name">{partner.display_name}</span>

@@ -2,24 +2,32 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Eraser,
+  Flower2,
+  Heart,
+  PawPrint,
   PenTool,
   Send,
+  Sparkles,
   Star,
   Trash2,
   Undo2,
 } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyPop } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import {
   DOODLE_BRUSH_SIZES,
   DOODLE_INKS,
   DOODLE_PAPERS,
+  DOODLE_STAMP_KINDS,
   decodeDoodlePayload,
   getPaperHex,
   getPaperInfo,
   isDoodleFresh,
   type DoodlePaperId,
   type DoodlePayload,
+  type DoodleStamp,
+  type DoodleStampKind,
   type DoodleStroke,
 } from '../lib/doodle';
 import {
@@ -30,8 +38,25 @@ import {
 import { saveBlobToDevice } from '../lib/media';
 import { formatError, type DoodleRow, type Profile } from '../lib/supabase';
 import { DoodleCanvas, renderDoodleToPngBlob } from './DoodleCanvas';
+import { GlidingTabs } from './GlidingTabs';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+
+function StampGlyph({ kind }: { kind: DoodleStampKind }) {
+  const props = { size: 15, strokeWidth: 2.1, 'aria-hidden': true as const };
+  switch (kind) {
+    case 'heart':
+      return <Heart {...props} fill="currentColor" />;
+    case 'star':
+      return <Star {...props} fill="currentColor" />;
+    case 'sparkle':
+      return <Sparkles {...props} />;
+    case 'flower':
+      return <Flower2 {...props} />;
+    case 'paw':
+      return <PawPrint {...props} />;
+  }
+}
 
 interface DoodleSheetModalProps {
   coupleId: string;
@@ -77,6 +102,9 @@ export function DoodleSheetModal({
   const [brushSize, setBrushSize] = useState<number>(DOODLE_BRUSH_SIZES[1]);
   const [erasing, setErasing] = useState(false);
   const [strokes, setStrokes] = useState<DoodleStroke[]>([]);
+  const [stamps, setStamps] = useState<DoodleStamp[]>([]);
+  const [activeStamp, setActiveStamp] = useState<DoodleStampKind | null>(null);
+  const [history, setHistory] = useState<Array<'stroke' | 'stamp'>>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -155,8 +183,9 @@ export function DoodleSheetModal({
       paper,
       note,
       strokes,
+      ...(stamps.length > 0 ? { stamps } : {}),
     }),
-    [paper, note, strokes],
+    [paper, note, strokes, stamps],
   );
 
   const paperInfo = getPaperInfo(paper);
@@ -175,31 +204,36 @@ export function DoodleSheetModal({
   };
 
   const handleSend = async () => {
-    if (strokes.length === 0 && !note.trim()) {
-      setError('Draw something or add a short note first.');
+    if (strokes.length === 0 && stamps.length === 0 && !note.trim()) {
+      setError('Draw something, tap a stamp, or add a short note first.');
       return;
     }
     setError(null);
     setStatusMsg(null);
     setSending(true);
+    const payloadToSave: DoodlePayload = {
+      v: 1,
+      paper,
+      note: note.trim() || undefined,
+      strokes,
+      ...(stamps.length > 0 ? { stamps } : {}),
+    };
     try {
       const saved = await saveEncryptedDoodle({
         coupleId,
         authorId: myProfile.id,
-        payload: { v: 1, paper, note: note.trim(), strokes },
+        payload: payloadToSave,
         aesKey,
       });
       setDecryptedMap((prev) => ({
         ...prev,
-        [`${saved.id}:${saved.payload_iv}`]: {
-          v: 1,
-          paper,
-          note: note.trim() || undefined,
-          strokes,
-        },
+        [`${saved.id}:${saved.payload_iv}`]: payloadToSave,
       }));
       onDoodleSaved(saved);
       setStrokes([]);
+      setStamps([]);
+      setHistory([]);
+      setActiveStamp(null);
       setNote('');
       setErasing(false);
       setSelectedId(saved.id);
@@ -274,33 +308,20 @@ export function DoodleSheetModal({
         />
       }
     >
-      <div className="segmented" role="tablist" aria-label="Doodle Board views">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'draw'}
-          className={`seg-btn ${tab === 'draw' ? 'active' : ''}`}
-          onClick={() => {
-            setError(null);
-            setStatusMsg(null);
-            setTab('draw');
-          }}
-        >
-          Draw
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'board'}
-          className={`seg-btn ${tab === 'board' ? 'active' : ''}`}
-          onClick={() => {
-            setError(null);
-            setTab('board');
-          }}
-        >
-          Board ({doodles.length})
-        </button>
-      </div>
+      <GlidingTabs
+        layoutId="doodle-tabs"
+        ariaLabel="Doodle Board views"
+        value={tab}
+        onChange={(next) => {
+          setError(null);
+          if (next === 'draw') setStatusMsg(null);
+          setTab(next);
+        }}
+        options={[
+          { value: 'draw', label: 'Draw' },
+          { value: 'board', label: `Board (${doodles.length})` },
+        ]}
+      />
 
       {error && <div className="notice notice-danger">{error}</div>}
       {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
@@ -313,7 +334,16 @@ export function DoodleSheetModal({
               interactive
               brushColor={activeStrokeColor}
               brushSize={erasing ? Math.max(14, brushSize * 2) : brushSize}
-              onStrokeComplete={(stroke) => setStrokes((prev) => [...prev, stroke])}
+              activeStamp={erasing ? null : activeStamp}
+              onStrokeComplete={(stroke) => {
+                setStrokes((prev) => [...prev, stroke]);
+                setHistory((prev) => [...prev, 'stroke']);
+              }}
+              onStampPlace={(stamp) => {
+                playCozyPop();
+                setStamps((prev) => [...prev, stamp]);
+                setHistory((prev) => [...prev, 'stamp']);
+              }}
               className="doodle-canvas-el"
             />
           </div>
@@ -340,10 +370,35 @@ export function DoodleSheetModal({
                 type="button"
                 aria-label="Eraser"
                 className={`doodle-tool-btn ${erasing ? 'active' : ''}`}
-                onClick={() => setErasing((v) => !v)}
+                onClick={() => {
+                  setActiveStamp(null);
+                  setErasing((v) => !v);
+                }}
               >
                 <Eraser size={15} strokeWidth={2.2} aria-hidden="true" />
               </button>
+            </div>
+
+            <div className="doodle-stamp-row" role="group" aria-label="Stamps">
+              <span className="helper-text" style={{ fontSize: 11.5, marginRight: 2 }}>Stamps:</span>
+              {DOODLE_STAMP_KINDS.map((st) => {
+                const isOn = !erasing && activeStamp === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    aria-label={`${st.label} stamp`}
+                    aria-pressed={isOn}
+                    className={`doodle-tool-btn ${isOn ? 'active' : ''}`}
+                    onClick={() => {
+                      setErasing(false);
+                      setActiveStamp((curr) => (curr === st.id ? null : st.id));
+                    }}
+                  >
+                    <StampGlyph kind={st.id} />
+                  </button>
+                );
+              })}
             </div>
 
             <div className="doodle-tool-row">
@@ -353,8 +408,11 @@ export function DoodleSheetModal({
                     key={sz}
                     type="button"
                     aria-label={`Brush size ${sz}`}
-                    className={`doodle-tool-btn ${brushSize === sz ? 'active' : ''}`}
-                    onClick={() => setBrushSize(sz)}
+                    className={`doodle-tool-btn ${!activeStamp && brushSize === sz ? 'active' : ''}`}
+                    onClick={() => {
+                      setActiveStamp(null);
+                      setBrushSize(sz);
+                    }}
                   >
                     <span
                       className="doodle-size-dot"
@@ -380,10 +438,15 @@ export function DoodleSheetModal({
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <button
                   type="button"
-                  aria-label="Undo stroke"
+                  aria-label="Undo last action"
                   className="doodle-tool-btn"
-                  disabled={strokes.length === 0}
-                  onClick={() => setStrokes((prev) => prev.slice(0, -1))}
+                  disabled={history.length === 0}
+                  onClick={() => {
+                    const last = history[history.length - 1];
+                    if (last === 'stamp') setStamps((prev) => prev.slice(0, -1));
+                    else if (last === 'stroke') setStrokes((prev) => prev.slice(0, -1));
+                    setHistory((prev) => prev.slice(0, -1));
+                  }}
                 >
                   <Undo2 size={15} strokeWidth={2.2} aria-hidden="true" />
                 </button>
@@ -391,8 +454,12 @@ export function DoodleSheetModal({
                   type="button"
                   aria-label="Clear canvas"
                   className="doodle-tool-btn"
-                  disabled={strokes.length === 0}
-                  onClick={() => setStrokes([])}
+                  disabled={strokes.length === 0 && stamps.length === 0}
+                  onClick={() => {
+                    setStrokes([]);
+                    setStamps([]);
+                    setHistory([]);
+                  }}
                 >
                   <Trash2 size={15} strokeWidth={2.2} aria-hidden="true" />
                 </button>
@@ -413,7 +480,7 @@ export function DoodleSheetModal({
             type="button"
             className="btn btn-primary btn-full inline-icon"
             style={{ justifyContent: 'center' }}
-            disabled={sending || (strokes.length === 0 && !note.trim())}
+            disabled={sending || (strokes.length === 0 && stamps.length === 0 && !note.trim())}
             onClick={() => void handleSend()}
           >
             <Send size={16} strokeWidth={2.1} aria-hidden="true" />
@@ -461,8 +528,11 @@ export function DoodleSheetModal({
             </p>
           ) : (
             <>
-              <div className="doodle-canvas-frame doodle-board-hero">
-                <DoodleCanvas payload={activePayload} className="doodle-canvas-el" />
+              <div className="doodle-sticky-wrap">
+                <span className="doodle-washi-tape" aria-hidden="true" />
+                <div className="doodle-canvas-frame doodle-board-hero">
+                  <DoodleCanvas payload={activePayload} className="doodle-canvas-el" />
+                </div>
               </div>
 
               <div className="card-header" style={{ alignItems: 'center' }}>

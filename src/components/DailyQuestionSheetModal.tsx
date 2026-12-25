@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Cookie, Lock, Pencil, Send } from 'lucide-react';
+import { Cookie, Heart, Lock, Pencil, Send } from 'lucide-react';
+import { motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyChime } from '../lib/cozyAudio';
+import { GlidingTabs } from './GlidingTabs';
 import { decryptText } from '../lib/crypto';
 import {
   computeDailyQuestionState,
@@ -203,31 +205,23 @@ export function DailyQuestionSheetModal({
         />
       }
     >
-      <div className="segmented" role="tablist" aria-label="Daily Question view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'active'}
-          className={`seg-btn ${tab === 'active' ? 'active' : ''}`}
-          onClick={() => {
+      <GlidingTabs
+        layoutId="dq-tabs"
+        ariaLabel="Daily Question view"
+        value={tab}
+        onChange={(next) => {
+          if (next === 'active') {
             setActiveDate(todayDate);
             setEditing(false);
             setDraft('');
-            setTab('active');
-          }}
-        >
-          Today
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'journal'}
-          className={`seg-btn ${tab === 'journal' ? 'active' : ''}`}
-          onClick={() => setTab('journal')}
-        >
-          Journal ({journalDates.length})
-        </button>
-      </div>
+          }
+          setTab(next);
+        }}
+        options={[
+          { value: 'active', label: 'Today' },
+          { value: 'journal', label: `Journal (${journalDates.length})` },
+        ]}
+      />
 
       {error && <div className="notice notice-danger">{error}</div>}
 
@@ -245,9 +239,21 @@ export function DailyQuestionSheetModal({
           </section>
 
           {state === 'partner_only' && (
-            <div className="notice notice-amber">
-              <strong>{partnerName} already answered!</strong> Write yours below to unlock both replies.
-            </div>
+            <motion.div
+              className="dq-envelope ready"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              <span className="dq-envelope-flap" aria-hidden="true" />
+              <span className="dq-wax-seal ready" aria-hidden="true">
+                <Heart size={18} fill="currentColor" strokeWidth={2} />
+              </span>
+              <div className="dq-envelope-copy">
+                <strong>{partnerName}&apos;s answer is sealed inside</strong>
+                <span>Write yours below to break the wax seal &amp; reveal both replies.</span>
+              </div>
+            </motion.div>
           )}
 
           {showComposer ? (
@@ -316,16 +322,27 @@ export function DailyQuestionSheetModal({
               </div>
 
               {canRevealPartner ? (
-                <div className="dq-answer-card partner">
+                <motion.div
+                  className="dq-answer-card partner"
+                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                >
                   <div className="ping-meta">
                     <strong>{partnerName}</strong>
                   </div>
                   <p className="dq-answer-text">{partnerText ?? 'Decrypting...'}</p>
-                </div>
+                </motion.div>
               ) : (
-                <div className="dq-answer-card sealed">
-                  <Lock size={18} strokeWidth={2} aria-hidden="true" />
-                  <span>Sealed until {partnerName} replies</span>
+                <div className="dq-envelope waiting">
+                  <span className="dq-envelope-flap" aria-hidden="true" />
+                  <span className="dq-wax-seal waiting" aria-hidden="true">
+                    <Lock size={15} strokeWidth={2.2} />
+                  </span>
+                  <div className="dq-envelope-copy">
+                    <strong>Sealed until {partnerName} replies</strong>
+                    <span>It will break open here as soon as they answer.</span>
+                  </div>
                 </div>
               )}
             </div>

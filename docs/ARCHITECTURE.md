@@ -31,6 +31,14 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 - **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
 
+## Wave B architecture: Today & Emotional Moments + iOS Status Bar Sync
+
+- `index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`: Removed static manifest `theme_color`, enabled `black-translucent` status bar with pre-paint theme bootstrap, and replaced `<meta name="theme-color">` dynamically (without `media` attr) on theme & OS changes so the top iOS bar always matches the active palette.
+- `src/lib/pulse.ts` & `src/components/PartnerPulseStrip.tsx`: `getPartnerSkyMood()` maps partner local hour + WMO weather codes to `sunrise | day | golden | rain | snow | night` ambient CSS effects.
+- `src/components/DailyQuestionSheetModal.tsx`: Folded envelope with embossed wax-seal states (`ready` / `waiting`), spring unfurl reveal, and `GlidingTabs`.
+- `src/lib/reactions.ts`, `src/components/ClipViewerModal.tsx`, `src/components/MomentDeck.tsx`: Double-tap heart burst (ignoring bottom 56px native video controls) and 6 encrypted plushie sticker tokens (`sticker:<plushie>:<label>`) stored inside existing `clip_reactions.emoji_ciphertext` (zero SQL migration).
+- `src/lib/doodle.ts`, `src/components/DoodleCanvas.tsx`, `src/components/DoodleSheetModal.tsx`: Vector stamp layer (`heart | star | sparkle | flower | paw`, max 30, rendered in 1080px PNG export), unified stroke+stamp undo history, and angled sticky-note presentation with washi tape.
+
 ## Wave A visual world architecture: Themes, Fonts, Motion, Audio & 3D Globe
 
 - `src/lib/theme.ts` & `src/styles/tokens.css`: Multi-theme engine supporting `navy` (*Midnight Navy*, default), `forest` (*Forest Pine*), `linen` (*Linen & Rose*), and `blush` (*Blush & Velvet*), persisting locally per phone in `localStorage` (`kristance_theme`), syncing `<meta name="theme-color">` and broadcasting `kristance-theme-change` events to the 3D globe. All `--primary`-filled controls use `--on-primary` for WCAG-safe Light/Dark contrast.

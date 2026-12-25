@@ -36,6 +36,13 @@
 
 ## Changelog
 
+### 2026-12-25 — iOS Status Bar Theme Fix + Wave B: Today & Emotional Moments
+- **iOS Status Bar Theme Fix (`index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/main.tsx`):** Removed hardcoded `manifest.theme_color` and switched to a single dynamic `<meta name="theme-color">` (replaced cleanly on every theme/OS change) plus a pre-paint inline `<script>` and `black-translucent` status bar mode so switching between **Midnight Navy**, **Forest Pine**, **Linen & Rose**, and **Blush & Velvet** repaints the very top iPhone bar immediately.
+- **Wave B.1 — Live Sky Backdrop on Partner Pulse (`src/lib/pulse.ts`, `PartnerPulseStrip.tsx`):** Reflects Tiff's real-time local sky/weather (`sunrise`, `day`, `golden`, `rain`, `snow`, `night`) with subtle CSS stars, rain shimmer, snow drift, and golden-hour glow.
+- **Wave B.2 — Wax-Seal Envelope Reveal for Daily Question (`DailyQuestionSheetModal.tsx`):** Folded envelope with pulsing red wax seal when partner answered first, calm dashed locked seal while waiting, spring unfurl on reveal, and gliding `Today | Journal` tabs.
+- **Wave B.3 — Double-Tap Heart Bursts & Plushie Sticker Reactions (`src/lib/reactions.ts`, `ClipViewerModal.tsx`, `MomentDeck.tsx`):** Double-tap any clip (above the video control bar) to burst 3 floating hearts + `❤️` reaction, plus 6 encrypted **plushie sticker reactions** (*Rogers Yay!, Ellie Blush, Miffy Love, Bows Cozy, Chubs Hugs, Charles Cool*) with zero SQL migrations.
+- **Wave B.4 — Angled Sticky-Note Doodles & Vector Stamps (`src/lib/doodle.ts`, `DoodleCanvas.tsx`, `DoodleSheetModal.tsx`):** Added 5 tappable vector stamps (`heart`, `star`, `sparkle`, `flower`, `paw`) rendered on-canvas and in exported 1080px PNGs, unified stroke+stamp Undo history, gliding `Draw | Board` tabs, and a tilted sticky-note hero frame with translucent washi tape.
+
 ### 2026-12-24 — Wave A: Midnight Navy & Theme Picker, Fraunces/Caveat Typography, Gliding Motion & 3D Spinning Globe (`cobe`)
 - **Idea Bank Saved ([IDEA_BANK.md](file:///Users/krissutantio/Documents/ANTIGRAVITY/Kristance/docs/IDEA_BANK.md)):** Documented all brainstormed visual, emotional, and feature-enhancement waves for gradual rollout.
 - **Curated Theme Picker (`src/lib/theme.ts`, `src/styles/tokens.css`, `src/components/SettingsScreen.tsx`):** Added **4 full Light + Dark themes** selectable per iPhone under **You → Appearance & Sound**: **Midnight Navy** *(default — Tiff's #1 favorite: starlight navy, forest sage & champagne gold)*, **Forest Pine** *(her classic favorite)*, **Linen & Rose**, and **Blush & Velvet**. Added `--on-primary` contrast tokens so champagne-gold dark buttons stay crisp and legible.

@@ -8,10 +8,11 @@ import '@fontsource/caveat/500.css';
 import '@fontsource/caveat/600.css';
 import './styles/tokens.css';
 import './styles/app.css';
-import { applyAppTheme, getSavedTheme } from './lib/theme';
+import { applyAppTheme, getSavedTheme, initThemeColorSync } from './lib/theme';
 import App from './App';
 
 applyAppTheme(getSavedTheme());
+initThemeColorSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

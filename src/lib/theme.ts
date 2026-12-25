@@ -183,21 +183,35 @@ export function getSavedTheme(): AppThemeId {
   return DEFAULT_THEME_ID;
 }
 
-export function applyAppTheme(id: AppThemeId): void {
+export function syncStatusBarColor(id: AppThemeId): void {
+  if (typeof document === 'undefined') return;
   const safeId: AppThemeId = isValidThemeId(id) ? id : DEFAULT_THEME_ID;
   const meta = getThemeMeta(safeId);
+  const isDark =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const activeColor = isDark ? meta.darkThemeColor : meta.lightThemeColor;
+
+  // Replace all existing theme-color meta tags (no media attr) so iOS WebKit repaints immediately
+  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+  const nextMeta = document.createElement('meta');
+  nextMeta.setAttribute('name', 'theme-color');
+  nextMeta.setAttribute('content', activeColor);
+  document.head.appendChild(nextMeta);
+
+  document.documentElement.style.backgroundColor = activeColor;
+  if (document.body) {
+    document.body.style.backgroundColor = activeColor;
+  }
+}
+
+export function applyAppTheme(id: AppThemeId): void {
+  const safeId: AppThemeId = isValidThemeId(id) ? id : DEFAULT_THEME_ID;
 
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = safeId;
-
-    const lightMeta = document.querySelector(
-      'meta[name="theme-color"][media="(prefers-color-scheme: light)"]',
-    );
-    const darkMeta = document.querySelector(
-      'meta[name="theme-color"][media="(prefers-color-scheme: dark)"]',
-    );
-    if (lightMeta) lightMeta.setAttribute('content', meta.lightThemeColor);
-    if (darkMeta) darkMeta.setAttribute('content', meta.darkThemeColor);
+    syncStatusBarColor(safeId);
   }
 
   try {
@@ -209,4 +223,16 @@ export function applyAppTheme(id: AppThemeId): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent<AppThemeId>(THEME_CHANGE_EVENT, { detail: safeId }));
   }
+}
+
+let themeSyncBound = false;
+
+export function initThemeColorSync(): void {
+  if (themeSyncBound || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return;
+  }
+  themeSyncBound = true;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = () => syncStatusBarColor(getSavedTheme());
+  mq.addEventListener?.('change', onChange);
 }
