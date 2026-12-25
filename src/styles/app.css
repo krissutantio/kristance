@@ -3893,8 +3893,7 @@ details.sub-panel summary {
 .closeup-nav-btn {
   appearance: none;
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  top: calc(50% - 22px);
   width: 44px;
   height: 44px;
   border-radius: 50%;

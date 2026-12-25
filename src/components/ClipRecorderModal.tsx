@@ -73,6 +73,7 @@ export function ClipRecorderModal({
 
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mirrorCleanupRef = useRef<(() => void) | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -98,6 +99,13 @@ export function ClipRecorderModal({
     if (autoStopRef.current !== null) {
       window.clearTimeout(autoStopRef.current);
       autoStopRef.current = null;
+    }
+  };
+
+  const stopMirrorPipeline = () => {
+    if (mirrorCleanupRef.current) {
+      mirrorCleanupRef.current();
+      mirrorCleanupRef.current = null;
     }
   };
 
@@ -171,6 +179,7 @@ export function ClipRecorderModal({
       if (recorderRef.current && recorderRef.current.state === 'recording') {
         recorderRef.current.stop();
       }
+      stopMirrorPipeline();
       stopTracks();
       if (recordedUrlRef.current) {
         URL.revokeObjectURL(recordedUrlRef.current);
@@ -218,11 +227,60 @@ export function ClipRecorderModal({
       options.mimeType = pickedMime;
     }
 
+    // Bake horizontal mirroring into front-camera recordings so the saved MP4 matches the selfie preview 1:1
+    stopMirrorPipeline();
+    let recordStream: MediaStream = streamRef.current;
+    const videoEl = previewRef.current;
+    if (
+      facingMode === 'user' &&
+      videoEl &&
+      videoEl.videoWidth > 0 &&
+      videoEl.videoHeight > 0 &&
+      typeof HTMLCanvasElement.prototype.captureStream === 'function'
+    ) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = videoEl.videoWidth;
+        canvas.height = videoEl.videoHeight;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (ctx) {
+          let active = true;
+          let rafId = 0;
+          const drawFrame = () => {
+            ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+            ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+          };
+          drawFrame();
+          const tick = () => {
+            if (!active) return;
+            drawFrame();
+            rafId = window.requestAnimationFrame(tick);
+          };
+          rafId = window.requestAnimationFrame(tick);
+          const canvasStream = canvas.captureStream(30);
+          recordStream = new MediaStream([
+            ...canvasStream.getVideoTracks(),
+            ...streamRef.current.getAudioTracks(),
+          ]);
+          mirrorCleanupRef.current = () => {
+            active = false;
+            window.cancelAnimationFrame(rafId);
+            for (const track of canvasStream.getVideoTracks()) {
+              track.stop();
+            }
+          };
+        }
+      } catch {
+        stopMirrorPipeline();
+        recordStream = streamRef.current;
+      }
+    }
+
     let recorder: MediaRecorder;
     try {
-      recorder = new MediaRecorder(streamRef.current, options);
+      recorder = new MediaRecorder(recordStream, options);
     } catch {
-      recorder = new MediaRecorder(streamRef.current);
+      recorder = new MediaRecorder(recordStream);
     }
 
     chunksRef.current = [];
@@ -236,12 +294,14 @@ export function ClipRecorderModal({
 
     recorder.onerror = () => {
       clearTimers();
+      stopMirrorPipeline();
       setIsRecording(false);
       setError('Recording hit a snag. Please try again.');
     };
 
     recorder.onstop = () => {
       clearTimers();
+      stopMirrorPipeline();
       setIsRecording(false);
       const durationMs = Math.max(100, Date.now() - startTimeRef.current);
       const finalMime = recorder.mimeType || pickedMime || 'video/mp4';
@@ -347,6 +407,7 @@ export function ClipRecorderModal({
     if (recorderRef.current && recorderRef.current.state === 'recording') {
       recorderRef.current.stop();
     }
+    stopMirrorPipeline();
     stopTracks();
     setFlashOn(false);
     onClose();
