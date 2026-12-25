@@ -9544,6 +9544,13 @@ details.sub-panel summary {
   color: var(--text-muted);
 }
 
+.ticket-flight-credit {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  opacity: 0.78;
+  text-align: right;
+}
+
 .visit-flight-editor {
   display: flex;
   flex-direction: column;

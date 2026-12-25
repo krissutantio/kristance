@@ -736,6 +736,10 @@ export function VisitScreen({
                     </div>
                   </div>
                 )}
+
+                {visitFlight.lastPulledAt && (
+                  <div className="ticket-flight-credit">Flight data via AeroDataBox</div>
+                )}
               </div>
             )}
 
