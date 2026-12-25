@@ -248,6 +248,13 @@ async function cleanupExpiredMedia(
     .delete()
     .lte('created_at', thirtyDaysAgoIso);
 
+  // 4. Prune expired non-favorite doodles (starred favorites stay encrypted!)
+  await adminClient
+    .from('doodles')
+    .delete()
+    .eq('is_favorite', false)
+    .lte('expires_at', nowIso);
+
   return { deletedClips, deletedOotds, deletedObjects };
 }
 
@@ -352,7 +359,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Invalid or expired session.' }, 401);
     }
 
-    const validEvents = new Set(['new_clip', 'new_ootd', 'clip_reaction', 'ootd_reaction', 'check_in', 'daily_question']);
+    const validEvents = new Set([
+      'new_clip',
+      'new_ootd',
+      'clip_reaction',
+      'ootd_reaction',
+      'check_in',
+      'daily_question',
+      'doodle',
+      'watch_queue',
+      'memory_map',
+    ]);
     if (!validEvents.has(eventName)) {
       return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
     }
@@ -449,7 +466,13 @@ Deno.serve(async (req: Request) => {
               ? { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' }
               : eventName === 'daily_question'
                 ? { title: 'Kristance', body: `${senderName} answered today's question`, tag: 'kristance-partner-question' }
-                : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
+                : eventName === 'doodle'
+                  ? { title: 'Kristance', body: `${senderName} left you a doodle`, tag: 'kristance-partner-doodle' }
+                  : eventName === 'watch_queue'
+                    ? { title: 'Kristance', body: `${senderName} added to your watch & listen queue`, tag: 'kristance-partner-queue' }
+                    : eventName === 'memory_map'
+                      ? { title: 'Kristance', body: `${senderName} pinned a spot on your memory map`, tag: 'kristance-partner-map' }
+                      : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
 
     const stats = await sendToSubscriptions(adminClient, partnerSubs as PushSubRow[], payload);
     if (eventName === 'check_in' && stats.sent > 0) {

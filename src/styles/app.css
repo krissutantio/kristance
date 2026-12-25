@@ -2900,6 +2900,11 @@ details.sub-panel summary {
   gap: 8px;
 }
 
+.today-glance-row.three-col {
+  grid-template-columns: 1.28fr 1fr 0.88fr;
+  gap: 6px;
+}
+
 .today-glance-row.two-col {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -3806,6 +3811,226 @@ details.sub-panel summary {
 .closeup-status-pill.hungry {
   background: var(--amber-soft);
   color: var(--amber-text);
+}
+
+/* V2 Step 4 (Idea #2): Encrypted Doodle Board & Sticky Notes */
+
+.doodle-glance-pill {
+  appearance: none;
+  font-family: inherit;
+  min-height: 54px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.doodle-glance-pill.has-fresh {
+  background: var(--mine-bg);
+  border-color: var(--primary-border);
+}
+
+.doodle-glance-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-pressed);
+  white-space: nowrap;
+}
+
+.doodle-glance-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.doodle-glance-pill.has-fresh .doodle-glance-sub {
+  color: var(--primary-pressed);
+  font-weight: 700;
+}
+
+.doodle-canvas-frame {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 2px rgba(45, 36, 32, 0.06);
+  background: #fff9f2;
+}
+
+.doodle-board-hero {
+  max-height: 360px;
+  margin: 0 auto;
+}
+
+.doodle-canvas-el {
+  width: 100%;
+  height: 100%;
+}
+
+.doodle-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doodle-ink-row,
+.doodle-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.doodle-ink-swatch {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.doodle-ink-swatch.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+}
+
+.doodle-tool-btn {
+  appearance: none;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.doodle-tool-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.doodle-tool-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.doodle-size-dot {
+  border-radius: 50%;
+  background: currentColor;
+  display: block;
+}
+
+.doodle-paper-btn {
+  appearance: none;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.doodle-paper-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
+.doodle-note-caption {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.doodle-thumb-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.doodle-thumb-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.doodle-thumb-btn {
+  appearance: none;
+  position: relative;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  overflow: hidden;
+  cursor: pointer;
+  background: #fff9f2;
+}
+
+.doodle-thumb-btn.active {
+  border-color: var(--primary);
+}
+
+.doodle-thumb-star {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.room-view-toggle.active-pill {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
 }
 
 .segmented-4 {

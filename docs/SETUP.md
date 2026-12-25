@@ -4,6 +4,25 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 4 (Idea #2): Encrypted Doodle Board Setup (1 minute)
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Doodle Board database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/014_v2_doodles.sql](../supabase/migrations/014_v2_doodles.sql) and click **Run**.
+   *(Creates `public.doodles` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.)*
+
+### 3. Redeploy `kristance-scheduler` Edge Function (one-time for Ideas #2–#4!)
+1. Open **Supabase → Edge Functions → `kristance-scheduler` → Code**.
+2. Paste the updated [supabase/functions/kristance-scheduler/index.ts](../supabase/functions/kristance-scheduler/index.ts) and click **Deploy**.
+   *(Adds generic push alerts for `doodle`, `watch_queue`, and `memory_map`, plus 30-day cleanup for non-favorite doodles.)*
+
+---
+
 ## V2 Phase B2: Per-Kid Fullness & Daily Treat Basket Setup (1 minute)
 
 ### 1. Push to GitHub

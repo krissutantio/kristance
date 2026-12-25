@@ -29,6 +29,13 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Step 4 (Idea #2) architecture: Encrypted Doodle Board
+
+- `supabase/migrations/014_v2_doodles.sql`: Creates `public.doodles` (`payload_ciphertext`, `payload_iv`, `is_favorite`, `expires_at` 30-day TTL for non-favorites) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime publication.
+- `src/lib/doodle.ts` & `src/lib/doodleApi.ts`: Vector stroke codec (normalized `0..1000` integer coords, `MAX_DOODLE_POINTS = 2500`, 4 paper tints, 6 inks, 3 brush sizes, optional 100-char sticky note), encrypted save with `AES-GCM-256`, and generic `'doodle'` push notification.
+- `src/components/DoodleCanvas.tsx` & `src/components/DoodleSheetModal.tsx`: DPR-sharp HTML5 Canvas renderer with quadratic Bézier smoothing, Pointer Events (`touch-action: none`), offscreen 1080px PNG export via `saveBlobToDevice()`, and `Draw | Board` swipe-down `<IosSheet>` launched from a compact 3rd pill in `TodayScreen`'s glance row.
+- `supabase/functions/kristance-scheduler/index.ts`: Added generic `'doodle'`, `'watch_queue'`, and `'memory_map'` push events plus cleanup of expired non-favorite doodles.
+
 ## V2 Phase B architecture: Interactive Cozy Care Plushie Room
 
 - `supabase/migrations/012_v2_cozy_care_upgrades.sql`: Adds `hearts_count`, `total_hearts_earned`, `care_upgrades` (JSONB level map), and `last_hearts_collected_at` on `public.pet_state` with explicit least-privilege grants for `authenticated` and `service_role`.

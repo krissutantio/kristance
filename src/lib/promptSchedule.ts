@@ -163,7 +163,10 @@ export type PartnerNotifyEvent =
   | 'clip_reaction'
   | 'ootd_reaction'
   | 'check_in'
-  | 'daily_question';
+  | 'daily_question'
+  | 'doodle'
+  | 'watch_queue'
+  | 'memory_map';
 
 export function shouldNotifyPartnerActivity(params: {
   promptsPaused: boolean;
@@ -238,6 +241,24 @@ export function buildPartnerActivityPayload(
         title: 'Kristance',
         body: `${cleanName} answered today's question`,
         tag: 'kristance-partner-question',
+      };
+    case 'doodle':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} left you a doodle`,
+        tag: 'kristance-partner-doodle',
+      };
+    case 'watch_queue':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} added to your watch & listen queue`,
+        tag: 'kristance-partner-queue',
+      };
+    case 'memory_map':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} pinned a spot on your memory map`,
+        tag: 'kristance-partner-map',
       };
   }
 }

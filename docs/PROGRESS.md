@@ -33,9 +33,17 @@
 ## Post-v1 wishlist (do not build until requested)
 
 - Make the plushie room much more engaging & immersive (richer interactions, room decor, animated group play).
+- Multi-level tummy meter per plushie kid (saved from V2 Phase B2 feedback).
 - Items from `PROJECT.md` "Later ideas": partner local time/weather/status, daily question, gentle check-in buttons, open-when capsules, memory map, doodle widget, shared watch/listen queue, keepsake visit video.
 
 ## Changelog
+
+### 2026-12-24 — V2 Step 4 (Idea #2): Encrypted Doodle Board & Sticky Notes
+- Added multi-level tummy meter per plushie kid to `PROJECT.md` and `docs/PROGRESS.md` wishlist.
+- Added `supabase/migrations/014_v2_doodles.sql` (`public.doodles` with explicit `authenticated` + `service_role` grants, paired-couple RLS, 30-day non-favorite TTL, and Realtime sync) and `DoodleRow` in `src/lib/supabase.ts`.
+- Extended `src/lib/promptSchedule.ts`, `scripts/test-schedule.mjs`, and `supabase/functions/kristance-scheduler/index.ts` with generic push alerts for `doodle`, `watch_queue`, and `memory_map` (one-time Edge Function deploy for Ideas #2–#4) plus expired non-favorite doodle cleanup.
+- Built `src/lib/doodle.ts` (+ `scripts/test-doodle.mjs` wired into `npm test`), `src/lib/doodleApi.ts`, `src/components/DoodleCanvas.tsx` (Retina quadratic Bézier canvas + 1080px PNG export), and `src/components/DoodleSheetModal.tsx` (`Draw | Board` sheet with paper tints, 6 inks, eraser, brush sizes, undo/clear, favorites, PNG Save to iPhone, and delete).
+- Wired compact **Doodle** 3rd glance pill into `TodayScreen.tsx` (zero extra vertical scroll!) with Realtime & offline caching.
 
 ### 2026-12-24 — Phase B2: 1 Cookie per Kid, Per-Kid Fullness & Daily Treat Basket
 - Added `supabase/migrations/013_v2_kid_fullness.sql` (`kid_fed_at`, `last_treat_basket_date` on `pet_state` with explicit `authenticated` + `service_role` grants).

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PenTool, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
@@ -8,6 +9,8 @@ import {
   pickDailyQuestion,
 } from '../lib/dailyQuestion';
 import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
+import { isDoodleFresh } from '../lib/doodle';
+import { fetchDoodles } from '../lib/doodleApi';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
@@ -26,6 +29,7 @@ import {
   type ClipRow,
   type Couple,
   type DailyQuestionAnswerRow,
+  type DoodleRow,
   type PartnerCheckinRow,
   type Profile,
 } from '../lib/supabase';
@@ -44,6 +48,7 @@ import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
+import { DoodleSheetModal } from './DoodleSheetModal';
 import { MomentDeck } from './MomentDeck';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
@@ -99,6 +104,8 @@ export function TodayScreen({
   const [pulseOpen, setPulseOpen] = useState(false);
   const [dailyQOpen, setDailyQOpen] = useState(false);
   const [dailyQAnswers, setDailyQAnswers] = useState<DailyQuestionAnswerRow[]>([]);
+  const [doodleOpen, setDoodleOpen] = useState(false);
+  const [doodles, setDoodles] = useState<DoodleRow[]>([]);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   const [myStatus, setMyStatus] = useState<string | null>(null);
@@ -302,6 +309,73 @@ export function TodayScreen({
     };
   }, [couple.id, refreshDailyQuestions]);
 
+  // Load, cache & live-sync encrypted Doodle Board
+  const refreshDoodles = useCallback(async () => {
+    if (!supabase) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const cacheKey = `doodles:${couple.id}`;
+    try {
+      const rows = await fetchDoodles(couple.id);
+      setDoodles(rows);
+      writeOfflineCache(cacheKey, rows);
+    } catch {
+      // Keep cached state on transient failure
+    }
+  }, [couple.id]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const cacheKey = `doodles:${couple.id}`;
+    const cached = readOfflineCache<DoodleRow[]>(cacheKey);
+    if (cached) setDoodles(cached);
+    void refreshDoodles();
+
+    const channel = supabase
+      .channel(`doodles-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const incoming = payload.new as DoodleRow;
+          setDoodles((prev) => {
+            const next = [incoming, ...prev.filter((d) => d.id !== incoming.id)];
+            writeOfflineCache(cacheKey, next);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const updated = payload.new as DoodleRow;
+          setDoodles((prev) => {
+            const next = prev.map((d) => (d.id === updated.id ? updated : d));
+            writeOfflineCache(cacheKey, next);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (!id) return;
+          setDoodles((prev) => {
+            const next = prev.filter((d) => d.id !== id);
+            writeOfflineCache(cacheKey, next);
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, refreshDoodles]);
+
   const decryptCaption = useCallback(
     async (clip: ClipRow): Promise<string | null> => {
       if (!clip.caption_ciphertext || !clip.caption_iv) return null;
@@ -446,6 +520,7 @@ export function TodayScreen({
       void fetchDay(selectedDate);
       void refreshCheckins();
       void refreshDailyQuestions();
+      void refreshDoodles();
     };
 
     document.addEventListener('visibilitychange', handleResume);
@@ -456,7 +531,7 @@ export function TodayScreen({
       window.removeEventListener('focus', handleResume);
       window.removeEventListener('online', handleResume);
     };
-  }, [selectedDate, fetchDay, refreshCheckins, refreshDailyQuestions]);
+  }, [selectedDate, fetchDay, refreshCheckins, refreshDailyQuestions, refreshDoodles]);
 
   // Realtime sync for partner clips & reactions
   useEffect(() => {
@@ -637,6 +712,13 @@ export function TodayScreen({
     setRecordHour(currentHour);
   };
 
+  const hasFreshPartnerDoodle = Boolean(
+    doodles[0] &&
+      partner &&
+      doodles[0].author_id === partner.id &&
+      isDoodleFresh(doodles[0].created_at),
+  );
+
   return (
     <>
       {!storedKey.recoverySaved && recoveryCode && (
@@ -659,7 +741,7 @@ export function TodayScreen({
         </section>
       )}
 
-      <div className={`today-glance-row ${partner ? 'two-col' : 'one-col'}`}>
+      <div className={`today-glance-row ${partner ? 'three-col' : 'two-col'}`}>
         {partner && (
           <PartnerPulseStrip
             myProfile={profile}
@@ -681,6 +763,28 @@ export function TodayScreen({
             setDailyQOpen(true);
           }}
         />
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.985 }}
+          className={`doodle-glance-pill ${hasFreshPartnerDoodle ? 'has-fresh' : ''}`}
+          onClick={() => {
+            void refreshDoodles();
+            setDoodleOpen(true);
+          }}
+        >
+          <div className="doodle-glance-top">
+            <PenTool size={12} strokeWidth={2.2} aria-hidden="true" />
+            <span>Doodle</span>
+          </div>
+          <div className="doodle-glance-sub">
+            {hasFreshPartnerDoodle
+              ? 'New!'
+              : doodles.length > 0
+                ? `${doodles.length} saved`
+                : 'Draw note'}
+          </div>
+        </motion.button>
       </div>
 
       <div className="date-strip">
@@ -754,7 +858,7 @@ export function TodayScreen({
           captions={captions}
           reactions={reactions}
           aesKey={aesKey}
-          paused={Boolean(viewingClip || playingDay || recordHour !== null)}
+          paused={Boolean(viewingClip || playingDay || recordHour !== null || doodleOpen)}
           totalClipsCount={chronologicalClips.length}
           onOpenClip={(clip) => setViewingClip(clip)}
           onRecordCurrentHour={handleRecordNow}
@@ -887,6 +991,39 @@ export function TodayScreen({
             setTimeout(() => setRewardToast(null), 5000);
           }}
           onClose={() => setDailyQOpen(false)}
+        />
+      )}
+
+      {doodleOpen && (
+        <DoodleSheetModal
+          coupleId={couple.id}
+          myProfile={profile}
+          partnerProfile={partner}
+          aesKey={aesKey}
+          doodles={doodles}
+          onRefresh={() => void refreshDoodles()}
+          onDoodleSaved={(saved) => {
+            setDoodles((prev) => {
+              const next = [saved, ...prev.filter((d) => d.id !== saved.id)];
+              writeOfflineCache(`doodles:${couple.id}`, next);
+              return next;
+            });
+          }}
+          onDoodleUpdated={(updated) => {
+            setDoodles((prev) => {
+              const next = prev.map((d) => (d.id === updated.id ? updated : d));
+              writeOfflineCache(`doodles:${couple.id}`, next);
+              return next;
+            });
+          }}
+          onDoodleDeleted={(id) => {
+            setDoodles((prev) => {
+              const next = prev.filter((d) => d.id !== id);
+              writeOfflineCache(`doodles:${couple.id}`, next);
+              return next;
+            });
+          }}
+          onClose={() => setDoodleOpen(false)}
         />
       )}
     </>

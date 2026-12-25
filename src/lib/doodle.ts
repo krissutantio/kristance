@@ -1,0 +1,172 @@
+/**
+ * Pure vector doodle & sticky-note helpers for Kristance Doodle Board.
+ * Zero DOM dependencies so Node tests can run directly against this module.
+ */
+
+export type DoodlePaperId = 'linen' | 'butter' | 'blush' | 'espresso';
+
+export interface DoodlePaper {
+  id: DoodlePaperId;
+  label: string;
+  hex: string;
+  defaultInk: string;
+  isDark: boolean;
+}
+
+export const DOODLE_PAPERS: DoodlePaper[] = [
+  { id: 'linen', label: 'Linen', hex: '#FFF9F2', defaultInk: '#2D2420', isDark: false },
+  { id: 'butter', label: 'Sticky Note', hex: '#FFF4C7', defaultInk: '#2D2420', isDark: false },
+  { id: 'blush', label: 'Blush', hex: '#FCE8E6', defaultInk: '#2D2420', isDark: false },
+  { id: 'espresso', label: 'Night', hex: '#251F1C', defaultInk: '#FFF9F2', isDark: true },
+];
+
+export const DOODLE_INKS = [
+  '#2D2420',
+  '#D66E63',
+  '#5F8D6E',
+  '#D99B2B',
+  '#4A89B8',
+  '#FFF9F2',
+] as const;
+
+export const DOODLE_BRUSH_SIZES = [4, 8, 15] as const;
+
+export const MAX_DOODLE_POINTS = 2500;
+export const MIN_POINT_DIST = 6;
+export const DOODLE_FRESH_MS = 24 * 60 * 60 * 1000;
+
+export type DoodlePoint = [number, number];
+
+export interface DoodleStroke {
+  color: string;
+  size: number;
+  points: DoodlePoint[];
+}
+
+export interface DoodlePayload {
+  v: 1;
+  paper: DoodlePaperId;
+  note?: string;
+  strokes: DoodleStroke[];
+}
+
+function clampCoord(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(1000, Math.round(val)));
+}
+
+export function getPaperHex(paper: DoodlePaperId): string {
+  return DOODLE_PAPERS.find((p) => p.id === paper)?.hex ?? DOODLE_PAPERS[0].hex;
+}
+
+export function getPaperInfo(paper: DoodlePaperId): DoodlePaper {
+  return DOODLE_PAPERS.find((p) => p.id === paper) ?? DOODLE_PAPERS[0];
+}
+
+export function countPayloadPoints(strokes: DoodleStroke[]): number {
+  let total = 0;
+  for (const s of strokes) {
+    total += s.points.length;
+  }
+  return total;
+}
+
+export function appendStrokePoint(
+  points: DoodlePoint[],
+  x: number,
+  y: number,
+  totalPointsUsed: number,
+): DoodlePoint[] {
+  if (totalPointsUsed >= MAX_DOODLE_POINTS) return points;
+  const cx = clampCoord(x);
+  const cy = clampCoord(y);
+  const prev = points[points.length - 1];
+  if (prev) {
+    const dist = Math.hypot(cx - prev[0], cy - prev[1]);
+    if (dist < MIN_POINT_DIST) return points;
+  }
+  return [...points, [cx, cy]];
+}
+
+export function encodeDoodlePayload(payload: DoodlePayload): string {
+  const validPaper: DoodlePaperId = DOODLE_PAPERS.some((p) => p.id === payload.paper)
+    ? payload.paper
+    : 'linen';
+
+  let remaining = MAX_DOODLE_POINTS;
+  const cleanStrokes: DoodleStroke[] = [];
+  for (const stroke of payload.strokes ?? []) {
+    if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0 || remaining <= 0) {
+      continue;
+    }
+    const pts: DoodlePoint[] = [];
+    for (const pt of stroke.points) {
+      if (remaining <= 0) break;
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      pts.push([clampCoord(pt[0]), clampCoord(pt[1])]);
+      remaining -= 1;
+    }
+    if (pts.length > 0) {
+      cleanStrokes.push({
+        color: typeof stroke.color === 'string' && stroke.color.trim() ? stroke.color : '#2D2420',
+        size: Number.isFinite(stroke.size) ? Math.max(1, Math.min(40, Math.round(stroke.size))) : 8,
+        points: pts,
+      });
+    }
+  }
+
+  const trimmedNote = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
+  const clean: DoodlePayload = {
+    v: 1,
+    paper: validPaper,
+    strokes: cleanStrokes,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
+  };
+  return JSON.stringify(clean);
+}
+
+export function decodeDoodlePayload(raw: string): DoodlePayload {
+  try {
+    const parsed = JSON.parse(raw) as Partial<DoodlePayload>;
+    if (!parsed || typeof parsed !== 'object') {
+      return { v: 1, paper: 'linen', strokes: [] };
+    }
+    const validPaper: DoodlePaperId = DOODLE_PAPERS.some((p) => p.id === parsed.paper)
+      ? (parsed.paper as DoodlePaperId)
+      : 'linen';
+    const cleanStrokes: DoodleStroke[] = [];
+    if (Array.isArray(parsed.strokes)) {
+      for (const stroke of parsed.strokes) {
+        if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) continue;
+        const pts: DoodlePoint[] = [];
+        for (const pt of stroke.points) {
+          if (Array.isArray(pt) && pt.length >= 2) {
+            pts.push([clampCoord(pt[0]), clampCoord(pt[1])]);
+          }
+        }
+        if (pts.length > 0) {
+          cleanStrokes.push({
+            color: typeof stroke.color === 'string' ? stroke.color : '#2D2420',
+            size: Number.isFinite(stroke.size) ? Math.max(1, Math.min(40, stroke.size)) : 8,
+            points: pts,
+          });
+        }
+      }
+    }
+    const note = typeof parsed.note === 'string' ? parsed.note.trim().slice(0, 100) : '';
+    return {
+      v: 1,
+      paper: validPaper,
+      strokes: cleanStrokes,
+      ...(note ? { note } : {}),
+    };
+  } catch {
+    return { v: 1, paper: 'linen', strokes: [] };
+  }
+}
+
+export function isDoodleFresh(createdAtIso: string, nowMs: number = Date.now()): boolean {
+  const createdMs = Date.parse(createdAtIso);
+  if (!Number.isFinite(createdMs)) return false;
+  return nowMs - createdMs >= -60_000 && nowMs - createdMs < DOODLE_FRESH_MS;
+}

@@ -49,6 +49,7 @@ Exactly two users, paired by a one-time invite code. There are no public profile
 - Gentle check-in buttons such as “I miss you” or “rough day”
 - Open-when capsules, memory map, doodle widget and shared watch or listen queue
 - Keepsake video after each visit
+- Multi-level tummy meter per plushie kid
 
 ## Technical direction
 

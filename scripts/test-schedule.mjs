@@ -184,4 +184,19 @@ test('buildPartnerActivityPayload generates generic content-free payloads for al
     body: "kris answered today's question",
     tag: 'kristance-partner-question',
   });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'doodle'), {
+    title: 'Kristance',
+    body: 'Tiff left you a doodle',
+    tag: 'kristance-partner-doodle',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('kris', 'watch_queue'), {
+    title: 'Kristance',
+    body: 'kris added to your watch & listen queue',
+    tag: 'kristance-partner-queue',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'memory_map'), {
+    title: 'Kristance',
+    body: 'Tiff pinned a spot on your memory map',
+    tag: 'kristance-partner-map',
+  });
 });

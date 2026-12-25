@@ -193,6 +193,17 @@ export interface PetStateRow {
   updated_at: string;
 }
 
+export interface DoodleRow {
+  id: string;
+  couple_id: string;
+  author_id: string;
+  payload_ciphertext: string;
+  payload_iv: string;
+  is_favorite: boolean;
+  created_at: string;
+  expires_at: string;
+}
+
 export const MEDIA_BUCKET = 'couple-media';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
