@@ -204,6 +204,17 @@ export interface DoodleRow {
   expires_at: string;
 }
 
+export interface MemoryPinRow {
+  id: string;
+  couple_id: string;
+  created_by: string;
+  kind: 'visited' | 'dream';
+  payload_ciphertext: string;
+  payload_iv: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export const MEDIA_BUCKET = 'couple-media';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();

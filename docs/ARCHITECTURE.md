@@ -29,6 +29,13 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - All text inputs use `font-size: 16px` plus `maximum-scale=1` viewport meta so iOS never auto-zooms on focus.
 - Accidental text selection and iOS long-press callouts are disabled globally (`user-select: none`), except inside `input`, `textarea`, `select`, `.mono-box`, and `.selectable`.
 
+## V2 Step 5 (Idea #4) architecture: Private Encrypted Memory Map
+
+- `supabase/migrations/015_v2_memory_map.sql`: Creates `public.memory_pins` (`kind`: `'visited' | 'dream'`, encrypted `payload_ciphertext` + `payload_iv` covering place name, coordinates, date, and note) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.
+- `src/lib/memoryMap.ts` & `src/lib/memoryMapApi.ts`: Equirectangular projection (`lat: 82..-62`), Haversine distance in miles between home cities, curved flight-arc path builder, encrypted CRUD, and generic `'memory_map'` push alert.
+- `src/components/MemoryMapCanvas.tsx`: Offline stylized SVG world atlas projected from real `[lat, lon]` continent outlines (zero paid map APIs, zero GPS tracking), drag-to-pan, region pills (`World | US | Europe | Asia`), `+ / - / Reset` zoom controls, and Light/Dark Mode tokens.
+- `src/components/MemoryMapPanel.tsx`: Integrated inside `VisitScreen.tsx` via a `Countdown | Map` segmented toggle, with Open-Meteo place search, `Visited` / `Dream Spot` filters, **Mark Visited** upgrade, edit, and delete.
+
 ## V2 Step 4 (Idea #2) architecture: Encrypted Doodle Board
 
 - `supabase/migrations/014_v2_doodles.sql`: Creates `public.doodles` (`payload_ciphertext`, `payload_iv`, `is_favorite`, `expires_at` 30-day TTL for non-favorites) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime publication.

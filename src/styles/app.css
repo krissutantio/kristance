@@ -4050,6 +4050,281 @@ details.sub-panel summary {
   color: #fff;
 }
 
+/* V2 Step 5 (Idea #4): Private Encrypted Memory Map */
+
+.map-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.72 / 1;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: linear-gradient(180deg, #dfecee 0%, #eef4f2 100%);
+  touch-action: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-stage {
+    background: linear-gradient(180deg, #1f2a33 0%, #27333b 100%);
+  }
+}
+
+.map-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-svg:active {
+  cursor: grabbing;
+}
+
+.map-gridline {
+  stroke: rgba(88, 108, 114, 0.14);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.map-land {
+  fill: #e7ddcf;
+  stroke: #cbbca9;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-gridline {
+    stroke: rgba(255, 255, 255, 0.08);
+  }
+
+  .map-land {
+    fill: #453c36;
+    stroke: #63574f;
+  }
+}
+
+.map-home-arc {
+  fill: none;
+  stroke: var(--primary);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.map-home-dot {
+  fill: var(--surface);
+  stroke: var(--primary);
+  pointer-events: none;
+}
+
+.map-pin-group {
+  cursor: pointer;
+}
+
+.map-region-bar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 3;
+}
+
+.map-region-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 248, 0.86);
+  color: #2d2420;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.map-region-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-region-btn {
+    background: rgba(34, 28, 25, 0.8);
+    color: #f6ede6;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.map-zoom-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 3;
+}
+
+.map-zoom-btn {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 248, 0.88);
+  color: #2d2420;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-zoom-btn {
+    background: rgba(34, 28, 25, 0.82);
+    color: #f6ede6;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.map-legend {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 252, 248, 0.82);
+  border: 1px solid var(--border);
+  color: #2d2420;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-legend {
+    background: rgba(34, 28, 25, 0.78);
+    color: #f6ede6;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.map-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.map-legend-dot.visited {
+  background: #d66e63;
+}
+
+.map-legend-dot.dream {
+  background: #d99b2b;
+}
+
+.map-pin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.map-pin-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.map-pin-card.selected {
+  background: var(--mine-bg);
+  border-color: var(--primary-border);
+}
+
+.map-pin-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-pin-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.map-pin-icon.visited {
+  background: #d66e63;
+}
+
+.map-pin-icon.dream {
+  background: #d99b2b;
+}
+
+.map-pin-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.map-pin-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-pin-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.map-pin-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--text);
+  padding-left: 38px;
+}
+
+.map-pin-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-left: 38px;
+  padding-top: 2px;
+}
+
 .segmented-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

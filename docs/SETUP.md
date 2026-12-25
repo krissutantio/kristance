@@ -4,6 +4,22 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 5 (Idea #4): Private Encrypted Memory Map Setup (1 minute)
+
+No Edge Function redeploy needed (the `'memory_map'` alert was already added in Step 4)!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Memory Map database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/015_v2_memory_map.sql](../supabase/migrations/015_v2_memory_map.sql) and click **Run**.
+   *(Creates `public.memory_pins` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.)*
+
+---
+
 ## V2 Step 4 (Idea #2): Encrypted Doodle Board Setup (1 minute)
 
 ### 1. Push to GitHub

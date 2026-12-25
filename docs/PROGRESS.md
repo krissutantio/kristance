@@ -34,9 +34,14 @@
 
 - Make the plushie room much more engaging & immersive (richer interactions, room decor, animated group play).
 - Multi-level tummy meter per plushie kid (saved from V2 Phase B2 feedback).
-- Items from `PROJECT.md` "Later ideas": partner local time/weather/status, daily question, gentle check-in buttons, open-when capsules, memory map, doodle widget, shared watch/listen queue, keepsake visit video.
+- Roadmap order (user-requested): **Idea #4 Memory Map** → **Multi-level tummy meter** → **Idea #3 Shared Watch/Listen Queue** → **Idea #5 Keepsake Visit Video** → **Idea #1 Open-When Capsules**.
 
 ## Changelog
+
+### 2026-12-24 — V2 Step 5 (Idea #4): Private Encrypted Memory Map
+- Added `supabase/migrations/015_v2_memory_map.sql` (`public.memory_pins` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync) and `MemoryPinRow` in `src/lib/supabase.ts`.
+- Built `src/lib/memoryMap.ts` (+ `scripts/test-memory-map.mjs` wired into `npm test`), `src/lib/memoryMapApi.ts`, `src/components/MemoryMapCanvas.tsx` (offline stylized SVG world atlas, real `[lat, lon]` coastlines, home-city arc, pan/zoom/region pills), and `src/components/MemoryMapPanel.tsx` (Open-Meteo search, zero GPS, encrypted coords/notes, `Mark Visited`, edit, delete).
+- Wired **`Countdown | Map`** toggle into `src/components/VisitScreen.tsx` with full Light/Dark Mode styling in `src/styles/app.css`.
 
 ### 2026-12-24 — V2 Step 4 (Idea #2): Encrypted Doodle Board & Sticky Notes
 - Added multi-level tummy meter per plushie kid to `PROJECT.md` and `docs/PROGRESS.md` wishlist.

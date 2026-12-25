@@ -10,6 +10,7 @@ import {
   formatVisitInTimezone,
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
+import { MemoryMapPanel } from './MemoryMapPanel';
 
 interface VisitScreenProps {
   profile: Profile;
@@ -40,6 +41,7 @@ export function VisitScreen({
   const [savingVisit, setSavingVisit] = useState(false);
 
   const [todos, setTodos] = useState<DecryptedTodo[]>([]);
+  const [visitTab, setVisitTab] = useState<'countdown' | 'map'>('countdown');
   const [todoDraft, setTodoDraft] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
   const [loadingTodos, setLoadingTodos] = useState(true);
@@ -281,9 +283,39 @@ export function VisitScreen({
 
   return (
     <>
-      {error && <div className="notice notice-danger">{error}</div>}
+      <div className="segmented" role="tablist" aria-label="Visit views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={visitTab === 'countdown'}
+          className={`seg-btn ${visitTab === 'countdown' ? 'active' : ''}`}
+          onClick={() => setVisitTab('countdown')}
+        >
+          Countdown
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={visitTab === 'map'}
+          className={`seg-btn ${visitTab === 'map' ? 'active' : ''}`}
+          onClick={() => setVisitTab('map')}
+        >
+          Memory Map
+        </button>
+      </div>
 
-      <section className="card countdown-card">
+      {visitTab === 'map' ? (
+        <MemoryMapPanel
+          couple={couple}
+          profile={profile}
+          partner={partner}
+          aesKey={aesKey}
+        />
+      ) : (
+        <>
+          {error && <div className="notice notice-danger">{error}</div>}
+
+          <section className="card countdown-card">
         {!couple.next_visit_at && !editing && (
           <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h2 className="card-title">Plan your next visit</h2>
@@ -463,6 +495,8 @@ export function VisitScreen({
           </div>
         )}
       </section>
+        </>
+      )}
     </>
   );
 }
