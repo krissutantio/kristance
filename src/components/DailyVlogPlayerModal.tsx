@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { Play, Volume2, VolumeX, X } from 'lucide-react';
 import { motion, useDragControls } from 'motion/react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { formatError, type ClipRow, type Profile } from '../lib/supabase';
@@ -266,10 +258,28 @@ export function DailyVlogPlayerModal({
                   </span>
                 )}
               </div>
-              <button type="button" className="vlog-close-btn inline-icon" onClick={onClose}>
-                <X size={16} strokeWidth={2.2} aria-hidden="true" />
-                <span>Done</span>
-              </button>
+              <div className="vlog-header-actions">
+                <button
+                  type="button"
+                  className="vlog-icon-btn"
+                  aria-label={muted ? 'Unmute vlog' : 'Mute vlog'}
+                  onClick={() => setMuted((m) => !m)}
+                >
+                  {muted ? (
+                    <VolumeX size={18} strokeWidth={2.1} aria-hidden="true" />
+                  ) : (
+                    <Volume2 size={18} strokeWidth={2.1} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="vlog-icon-btn"
+                  aria-label="Close"
+                  onClick={onClose}
+                >
+                  <X size={19} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -355,50 +365,6 @@ export function DailyVlogPlayerModal({
             {currentCaption && (
               <div className="vlog-caption-box">{currentCaption}</div>
             )}
-          </div>
-
-          <div className="vlog-controls">
-            <button
-              type="button"
-              className="vlog-ctrl-btn"
-              disabled={index === 0}
-              onClick={handlePrev}
-            >
-              <SkipBack size={15} strokeWidth={2.2} aria-hidden="true" />
-              <span>Prev</span>
-            </button>
-            <button
-              type="button"
-              className="vlog-ctrl-btn"
-              onClick={handleTogglePlay}
-            >
-              {paused ? (
-                <Play size={15} fill="currentColor" aria-hidden="true" />
-              ) : (
-                <Pause size={15} fill="currentColor" aria-hidden="true" />
-              )}
-              <span>{paused ? 'Play' : 'Pause'}</span>
-            </button>
-            <button
-              type="button"
-              className="vlog-ctrl-btn"
-              onClick={() => setMuted((m) => !m)}
-            >
-              {muted ? (
-                <VolumeX size={15} strokeWidth={2.2} aria-hidden="true" />
-              ) : (
-                <Volume2 size={15} strokeWidth={2.2} aria-hidden="true" />
-              )}
-              <span>{muted ? 'Unmute' : 'Sound'}</span>
-            </button>
-            <button
-              type="button"
-              className="vlog-ctrl-btn"
-              onClick={handleNext}
-            >
-              <span>Next</span>
-              <SkipForward size={15} strokeWidth={2.2} aria-hidden="true" />
-            </button>
           </div>
         </motion.div>
       </motion.div>

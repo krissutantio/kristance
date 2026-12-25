@@ -36,6 +36,12 @@
 
 ## Changelog
 
+### 2026-12-25 — Instagram Stories Clip Viewer, Collapsed-Card Reactions & Streamlined Day Vlog
+- **Streamlined Daily Vlog Player (`DailyVlogPlayerModal.tsx`):** Removed the bottom 4-button playback bar (`Prev / Pause / Sound / Next`) in favor of fluid edge taps, center pause tap, pull-down-to-exit, and sleek top-right circular Mute + `X` buttons.
+- **Instagram Stories Clip Viewer (`ClipViewerModal.tsx`, `src/lib/reactions.ts`):** Redesigned the full-screen clip viewer with pull-down-to-dismiss (scale/radius/backdrop fade), slim top progress bar, Mute + `⋯` overflow menu (`Save to iPhone`, `Delete Clip` with confirm) + `X` button, single-tap play/pause, bottom IG-style Reply & Reaction Dock (encrypted `reply:` text replies inside existing `clip_reactions.emoji_ciphertext` with zero SQL migrations, quick heart, emoji + plushie sticker tray, and up-to-15s voice note recording with Cancel), plus a tappable Activity Pill opening the **Reactions & Replies** drawer.
+- **Collapsed MomentDeck Double-Tap & Corner React (`MomentDeck.tsx`, `TodayScreen.tsx`):** Moved double-tap floating heart bursts onto collapsed clip cards on **Today**, added a bottom-right corner React button opening a compact emoji/sticker/Reply popover, and rendered a tappable reactions/replies pill to inspect who reacted or jump straight into the Activity Drawer.
+- **Tests (`scripts/test-reactions.mjs`):** Added unit tests for `encodeClipReply`, `parseClipReply`, `classifyTextReaction`, and `formatReactionBadge`.
+
 ### 2026-12-25 — iOS Status Bar Theme Fix + Wave B: Today & Emotional Moments
 - **iOS Status Bar Theme Fix (`index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/main.tsx`):** Removed hardcoded `manifest.theme_color` and switched to a single dynamic `<meta name="theme-color">` (replaced cleanly on every theme/OS change) plus a pre-paint inline `<script>` and `black-translucent` status bar mode so switching between **Midnight Navy**, **Forest Pine**, **Linen & Rose**, and **Blush & Velvet** repaints the very top iPhone bar immediately.
 - **Wave B.1 — Live Sky Backdrop on Partner Pulse (`src/lib/pulse.ts`, `PartnerPulseStrip.tsx`):** Reflects Tiff's real-time local sky/weather (`sunrise`, `day`, `golden`, `rain`, `snow`, `night`) with subtle CSS stars, rain shimmer, snow drift, and golden-hour glow.

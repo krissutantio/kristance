@@ -1,23 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
+  Heart,
+  Lock,
+  MessageCircle,
   Mic,
   Moon,
   Play,
   Plus,
+  SmilePlus,
   Volume2,
   VolumeX,
   WifiOff,
 } from 'lucide-react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
-import { formatReactionBadge, parseStickerReaction } from '../lib/reactions';
+import { playCozyPop } from '../lib/cozyAudio';
+import {
+  PLUSHIE_STICKER_REACTIONS,
+  classifyTextReaction,
+  type PlushieStickerReaction,
+} from '../lib/reactions';
 import type { ClipRow } from '../lib/supabase';
 import {
   formatSyncedHourBadge,
   type SyncedMomentSlot,
 } from '../lib/timeline';
 import type { DecryptedReaction } from './ClipViewerModal';
+import { PlushieArt } from './PlushieArt';
+
+const QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥', '🫂', '✨'];
 
 interface MomentDeckProps {
   slots: SyncedMomentSlot<ClipRow>[];
@@ -34,9 +47,18 @@ interface MomentDeckProps {
   aesKey: CryptoKey;
   paused: boolean;
   totalClipsCount: number;
-  onOpenClip: (clip: ClipRow) => void;
+  onOpenClip: (clip: ClipRow, initialPanel?: 'none' | 'reactions' | 'reply') => void;
+  onQuickReact: (clip: ClipRow, payload: string) => Promise<void> | void;
   onRecordCurrentHour: () => void;
   onPlayDayVlog: () => void;
+}
+
+interface BurstHeart {
+  id: number;
+  clipId: string;
+  x: number;
+  y: number;
+  dx: number;
 }
 
 function formatRecordedTime(iso: string, timeZone: string): string {
@@ -70,6 +92,7 @@ export function MomentDeck({
   paused,
   totalClipsCount,
   onOpenClip,
+  onQuickReact,
   onRecordCurrentHour,
   onPlayDayVlog,
 }: MomentDeckProps) {
@@ -81,15 +104,27 @@ export function MomentDeck({
   const partnerVideoRef = useRef<HTMLVideoElement | null>(null);
   const myVideoRef = useRef<HTMLVideoElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastTapRef = useRef<{ clipId: string; time: number; x: number; y: number } | null>(null);
+  const singleTapTimerRef = useRef<number | null>(null);
 
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const [unmutedClipId, setUnmutedClipId] = useState<string | null>(null);
+  const [reactMenuClipId, setReactMenuClipId] = useState<string | null>(null);
+  const [burstHearts, setBurstHearts] = useState<BurstHeart[]>([]);
+
+  const clearSingleTapTimer = () => {
+    if (singleTapTimerRef.current !== null) {
+      window.clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = null;
+    }
+  };
 
   // Revoke all object URLs on unmount or when key changes
   useEffect(() => {
     const cache = urlCacheRef.current;
     return () => {
+      clearSingleTapTimer();
       for (const url of cache.values()) {
         URL.revokeObjectURL(url);
       }
@@ -98,9 +133,11 @@ export function MomentDeck({
     };
   }, [aesKey]);
 
-  // Reset sound whenever changing hour or opening a modal
+  // Reset sound & quick-react popover whenever changing hour or opening a modal
   useEffect(() => {
     setUnmutedClipId(null);
+    setReactMenuClipId(null);
+    clearSingleTapTimer();
   }, [safeIndex, paused]);
 
   // Pause/play underlying looping videos cleanly when modals open/close
@@ -128,7 +165,9 @@ export function MomentDeck({
       if (urlCacheRef.current.has(clip.id)) {
         const existingUrl = urlCacheRef.current.get(clip.id)!;
         if (active) {
-          setClipUrls((prev) => (prev[clip.id] === existingUrl ? prev : { ...prev, [clip.id]: existingUrl }));
+          setClipUrls((prev) =>
+            prev[clip.id] === existingUrl ? prev : { ...prev, [clip.id]: existingUrl },
+          );
         }
         return;
       }
@@ -162,7 +201,9 @@ export function MomentDeck({
       }
     };
 
-    const currentClips = [activeSlot.partner, activeSlot.mine].filter((c): c is ClipRow => Boolean(c));
+    const currentClips = [activeSlot.partner, activeSlot.mine].filter((c): c is ClipRow =>
+      Boolean(c),
+    );
     for (const clip of currentClips) {
       void loadOne(clip);
     }
@@ -190,6 +231,19 @@ export function MomentDeck({
     if (!activeSlot) return null;
     return formatSyncedHourBadge(activeSlot.utcHourBucket, myTz, partnerTz);
   }, [activeSlot, myTz, partnerTz]);
+
+  const spawnHearts = (clipId: string, x: number, y: number) => {
+    const baseId = Date.now();
+    const spawned: BurstHeart[] = [
+      { id: baseId, clipId, x, y, dx: 0 },
+      { id: baseId + 1, clipId, x: x - 18, y: y + 8, dx: -16 },
+      { id: baseId + 2, clipId, x: x + 18, y: y + 8, dx: 16 },
+    ];
+    setBurstHearts((curr) => [...curr, ...spawned]);
+    window.setTimeout(() => {
+      setBurstHearts((curr) => curr.filter((h) => h.id < baseId || h.id > baseId + 2));
+    }, 860);
+  };
 
   if (!activeSlot) {
     return (
@@ -238,6 +292,7 @@ export function MomentDeck({
             aria-label="Previous hour"
             onClick={(e) => {
               e.stopPropagation();
+              setReactMenuClipId(null);
               onChangeIndex(safeIndex - 1);
             }}
           />
@@ -249,12 +304,59 @@ export function MomentDeck({
             aria-label="Next hour"
             onClick={(e) => {
               e.stopPropagation();
+              setReactMenuClipId(null);
               onChangeIndex(safeIndex + 1);
             }}
           />
         )}
       </>
     );
+  };
+
+  const handlePaneClick = (clip: ClipRow, e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest(
+        '.moment-pane-top, .moment-edge-zone, .moment-pane-scrim, .moment-quick-popover',
+      )
+    ) {
+      return;
+    }
+
+    if (reactMenuClipId !== null) {
+      setReactMenuClipId(null);
+      clearSingleTapTimer();
+      lastTapRef.current = null;
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const relY = e.clientY - rect.top;
+    const now = Date.now();
+    const prev = lastTapRef.current;
+
+    if (
+      prev &&
+      prev.clipId === clip.id &&
+      now - prev.time < 260 &&
+      Math.hypot(relX - prev.x, relY - prev.y) < 64
+    ) {
+      clearSingleTapTimer();
+      lastTapRef.current = null;
+      spawnHearts(clip.id, relX, relY);
+      playCozyPop();
+      void onQuickReact(clip, '❤️');
+      return;
+    }
+
+    lastTapRef.current = { clipId: clip.id, time: now, x: relX, y: relY };
+    clearSingleTapTimer();
+    singleTapTimerRef.current = window.setTimeout(() => {
+      singleTapTimerRef.current = null;
+      lastTapRef.current = null;
+      onOpenClip(clip, 'none');
+    }, 260);
   };
 
   const renderPane = (
@@ -297,15 +399,35 @@ export function MomentDeck({
     const failed = Boolean(failedIds[clip.id]);
     const caption = captions[clip.id];
     const clipReactions = reactions[clip.id] ?? [];
-    const emojiList = clipReactions
-      .filter((r) => r.row.kind === 'emoji' && r.emoji)
-      .slice(0, 4)
-      .map((r) => (parseStickerReaction(r.emoji) ? '🐾' : formatReactionBadge(r.emoji)))
-      .join('');
-    const voiceCount = clipReactions.filter((r) => r.row.kind === 'voice').length;
+    const badgeItems: Array<{
+      id: string;
+      emoji?: string;
+      sticker?: PlushieStickerReaction;
+    }> = [];
+    let replyCount = 0;
+    let voiceCount = 0;
+
+    for (const r of clipReactions) {
+      if (r.row.kind === 'voice') {
+        voiceCount += 1;
+        continue;
+      }
+      const classified = classifyTextReaction(r.emoji);
+      if (classified.kind === 'reply') {
+        replyCount += 1;
+      } else if (classified.kind === 'sticker') {
+        badgeItems.push({ id: r.row.id, sticker: classified.sticker });
+      } else {
+        badgeItems.push({ id: r.row.id, emoji: classified.emoji || undefined });
+      }
+    }
+
+    const totalReactionsCount = badgeItems.length + replyCount + voiceCount;
     const isUnmuted = unmutedClipId === clip.id && !paused;
+    const isReactOpen = reactMenuClipId === clip.id;
     const timeLabel = formatRecordedTime(clip.recorded_at, ownerTz);
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const paneHearts = burstHearts.filter((h) => h.clipId === clip.id);
 
     return (
       <div
@@ -313,11 +435,11 @@ export function MomentDeck({
         role="button"
         tabIndex={0}
         aria-label={`Open ${ownerName}'s clip from ${timeLabel}`}
-        onClick={() => onOpenClip(clip)}
+        onClick={(e) => handlePaneClick(clip, e)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            onOpenClip(clip);
+            onOpenClip(clip, 'none');
           }
         }}
       >
@@ -343,6 +465,28 @@ export function MomentDeck({
         )}
 
         {renderEdgeZones()}
+
+        <AnimatePresence>
+          {paneHearts.map((h) => (
+            <motion.span
+              key={h.id}
+              className="clip-heart-burst"
+              style={{ left: h.x, top: h.y }}
+              initial={{ opacity: 1, scale: 0.4, x: '-50%', y: '-50%' }}
+              animate={{
+                opacity: 0,
+                scale: 1.25,
+                x: `calc(-50% + ${h.dx}px)`,
+                y: 'calc(-50% - 76px)',
+              }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
+              aria-hidden="true"
+            >
+              <Heart size={36} fill="currentColor" strokeWidth={1.5} />
+            </motion.span>
+          ))}
+        </AnimatePresence>
 
         <div className="moment-pane-top">
           <span className="moment-pane-pill">
@@ -370,21 +514,130 @@ export function MomentDeck({
           )}
         </div>
 
-        <div className="moment-pane-scrim">
-          <div className="moment-pane-caption">
-            {caption ? caption : <span className="muted">Tap to react</span>}
-          </div>
-          {(emojiList || voiceCount > 0) && (
-            <span className="moment-pane-reactions">
-              {emojiList}
-              {voiceCount > 0 && (
-                <span className="inline-icon" style={{ gap: 2 }}>
-                  <Mic size={12} strokeWidth={2.2} aria-hidden="true" />
-                  {voiceCount}
-                </span>
-              )}
-            </span>
+        <AnimatePresence>
+          {isReactOpen && (
+            <motion.div
+              className="moment-quick-popover"
+              role="group"
+              aria-label="Quick reactions"
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.96 }}
+              transition={{ duration: 0.14 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="moment-quick-emojis">
+                {QUICK_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className="moment-quick-emoji"
+                    aria-label={`React with ${emoji}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playCozyPop();
+                      setReactMenuClipId(null);
+                      spawnHearts(clip.id, 210, 120);
+                      void onQuickReact(clip, emoji);
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="moment-quick-reply"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setReactMenuClipId(null);
+                    onOpenClip(clip, 'reply');
+                  }}
+                >
+                  <MessageCircle size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Reply</span>
+                </button>
+              </div>
+              <div className="moment-quick-stickers">
+                {PLUSHIE_STICKER_REACTIONS.map((sticker) => (
+                  <button
+                    key={sticker.token}
+                    type="button"
+                    className="moment-quick-sticker"
+                    aria-label={`${sticker.label} sticker`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playCozyPop();
+                      setReactMenuClipId(null);
+                      void onQuickReact(clip, sticker.token);
+                    }}
+                  >
+                    <PlushieArt id={sticker.plushieId} size={22} />
+                  </button>
+                ))}
+              </div>
+            </motion.div>
           )}
+        </AnimatePresence>
+
+        <div className="moment-pane-scrim">
+          <div className="moment-pane-meta">
+            {caption ? (
+              <div className="moment-pane-caption">{caption}</div>
+            ) : totalReactionsCount === 0 ? (
+              <div className="moment-pane-caption">
+                <span className="muted">Double-tap ❤️</span>
+              </div>
+            ) : null}
+
+            {totalReactionsCount > 0 && (
+              <button
+                type="button"
+                className="moment-reactions-pill"
+                aria-label="View reactions and replies"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReactMenuClipId(null);
+                  onOpenClip(clip, 'reactions');
+                }}
+              >
+                {badgeItems.slice(0, 3).map((item) =>
+                  item.sticker ? (
+                    <PlushieArt key={item.id} id={item.sticker.plushieId} size={17} />
+                  ) : (
+                    <span key={item.id}>{item.emoji ?? <Lock size={11} aria-hidden="true" />}</span>
+                  ),
+                )}
+                {badgeItems.length > 3 && (
+                  <span className="moment-reactions-more">+{badgeItems.length - 3}</span>
+                )}
+                {replyCount > 0 && (
+                  <span className="inline-icon" style={{ gap: 2 }}>
+                    <MessageCircle size={11} strokeWidth={2.2} aria-hidden="true" />
+                    {replyCount}
+                  </span>
+                )}
+                {voiceCount > 0 && (
+                  <span className="inline-icon" style={{ gap: 2 }}>
+                    <Mic size={11} strokeWidth={2.2} aria-hidden="true" />
+                    {voiceCount}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={`moment-react-btn ${isReactOpen ? 'active' : ''}`}
+            aria-label={isReactOpen ? 'Close reactions' : 'React to clip'}
+            aria-expanded={isReactOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setReactMenuClipId((curr) => (curr === clip.id ? null : clip.id));
+            }}
+          >
+            <SmilePlus size={17} strokeWidth={2.1} aria-hidden="true" />
+          </button>
         </div>
       </div>
     );

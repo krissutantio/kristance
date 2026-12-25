@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, PenTool, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { warmMediaCache } from '../lib/clipsApi';
+import { sendEmojiReaction, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
 import {
@@ -100,7 +100,10 @@ export function TodayScreen({
   const [error, setError] = useState<string | null>(null);
 
   const [recordHour, setRecordHour] = useState<number | null>(null);
-  const [viewingClip, setViewingClip] = useState<ClipRow | null>(null);
+  const [viewingClip, setViewingClip] = useState<{
+    clip: ClipRow;
+    initialPanel?: 'none' | 'reactions' | 'reply';
+  } | null>(null);
   const [playingDay, setPlayingDay] = useState(false);
   const [pulseOpen, setPulseOpen] = useState(false);
   const [dailyQOpen, setDailyQOpen] = useState(false);
@@ -605,7 +608,7 @@ export function TodayScreen({
           const deletedId = (payload.old as { id?: string }).id;
           if (!deletedId) return;
           setClips((prev) => prev.filter((c) => c.id !== deletedId));
-          setViewingClip((curr) => (curr?.id === deletedId ? null : curr));
+          setViewingClip((curr) => (curr?.clip.id === deletedId ? null : curr));
         },
       )
       .on(
@@ -741,11 +744,35 @@ export function TodayScreen({
       setSelectedDate(todayDate);
     }
     if (myCurrentClip) {
-      setViewingClip(myCurrentClip);
+      setViewingClip({ clip: myCurrentClip });
       return;
     }
     setRecordHour(currentHour);
   };
+
+  const handleQuickReact = useCallback(
+    async (clip: ClipRow, payload: string) => {
+      try {
+        const created = await sendEmojiReaction({
+          clipId: clip.id,
+          coupleId: couple.id,
+          userId: profile.id,
+          aesKey,
+          emoji: payload,
+        });
+        const decoded = await decryptReaction(created);
+        setReactions((prev) => {
+          const list = prev[created.clip_id] ?? [];
+          if (list.some((r) => r.row.id === created.id)) return prev;
+          return { ...prev, [created.clip_id]: [...list, decoded] };
+        });
+        void notifyPartnerActivity('clip_reaction');
+      } catch (err) {
+        setError(formatError(err, 'Could not send reaction.'));
+      }
+    },
+    [couple.id, profile.id, aesKey, decryptReaction],
+  );
 
   const markLatestDoodleSeen = useCallback(
     (id: string | undefined) => {
@@ -919,7 +946,8 @@ export function TodayScreen({
           aesKey={aesKey}
           paused={Boolean(viewingClip || playingDay || recordHour !== null || doodleOpen)}
           totalClipsCount={chronologicalClips.length}
-          onOpenClip={(clip) => setViewingClip(clip)}
+          onOpenClip={(clip, initialPanel) => setViewingClip({ clip, initialPanel })}
+          onQuickReact={handleQuickReact}
           onRecordCurrentHour={handleRecordNow}
           onPlayDayVlog={() => setPlayingDay(true)}
         />
@@ -955,11 +983,11 @@ export function TodayScreen({
 
       {viewingClip && (
         <ClipViewerModal
-          clip={viewingClip}
-          captionText={captions[viewingClip.id] ?? null}
-          reactions={reactions[viewingClip.id] ?? []}
+          clip={viewingClip.clip}
+          captionText={captions[viewingClip.clip.id] ?? null}
+          reactions={reactions[viewingClip.clip.id] ?? []}
           posterName={
-            viewingClip.user_id === profile.id
+            viewingClip.clip.user_id === profile.id
               ? profile.display_name
               : partner?.display_name ?? 'Partner'
           }
@@ -967,6 +995,7 @@ export function TodayScreen({
           partnerProfile={partner}
           coupleId={couple.id}
           aesKey={aesKey}
+          initialPanel={viewingClip.initialPanel}
           onReactionAdded={async (row) => {
             const decoded = await decryptReaction(row);
             setReactions((prev) => {
