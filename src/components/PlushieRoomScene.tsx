@@ -8,6 +8,7 @@ import {
   getRoomThemeInfo,
   getTimeOfDayBucket,
   pickPlushieQuip,
+  type KidTummyInfo,
   type PlushieId,
   type TimeOfDayBucket,
 } from '../lib/petLogic';
@@ -28,7 +29,8 @@ interface PlushieRoomSceneProps {
   heartsPerSnack: number;
   hasSnacks: boolean;
   hungryIds: PlushieId[];
-  selectedWellFedHoursLeft: number;
+  tummyLevels: Record<PlushieId, 0 | 1 | 2 | 3>;
+  selectedTummy: KidTummyInfo;
   onStepPlushie: (delta: -1 | 1) => void;
   onCareInteract: (event: {
     id: PlushieId;
@@ -86,7 +88,8 @@ export function PlushieRoomScene({
   heartsPerTap,
   hasSnacks,
   hungryIds,
-  selectedWellFedHoursLeft,
+  tummyLevels,
+  selectedTummy,
   onStepPlushie,
   onCareInteract,
 }: PlushieRoomSceneProps) {
@@ -334,7 +337,6 @@ export function PlushieRoomScene({
     0,
     PLUSHIE_ROSTER.findIndex((p) => p.id === selectedId),
   );
-  const hungryIdsSet = new Set(hungryIds);
 
   const renderPlushieContent = (id: PlushieId, size: number, staggerIdx: number) => {
     const isSelected = id === selectedId;
@@ -414,12 +416,33 @@ export function PlushieRoomScene({
           <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
         </span>
 
-        {/* Subtle hungry badge in group view (never flipped) */}
-        {viewMode === 'group' && !sleeping && hungryIdsSet.has(id) && (
-          <span className="room-hungry-dot" aria-label="Hungry">
-            <Cookie size={9} strokeWidth={2.5} aria-hidden="true" />
-          </span>
-        )}
+        {/* Subtle multi-level tummy indicator in group view (never flipped) */}
+        {viewMode === 'group' && !sleeping && (() => {
+          const lvl = tummyLevels[id] ?? 0;
+          if (lvl === 0) {
+            return (
+              <span className="room-hungry-dot" aria-label="Hungry (0/3)">
+                <Cookie size={9} strokeWidth={2.5} aria-hidden="true" />
+              </span>
+            );
+          }
+          if (lvl === 1 || lvl === 2) {
+            return (
+              <span
+                className="room-tummy-dots"
+                aria-label={`Tummy ${lvl} of 3`}
+              >
+                {[1, 2, 3].map((idx) => (
+                  <span
+                    key={idx}
+                    className={`room-tummy-dot ${idx <= lvl ? (lvl === 1 ? 'low' : 'mid') : ''}`}
+                  />
+                ))}
+              </span>
+            );
+          }
+          return null;
+        })()}
       </motion.button>
     );
   };
@@ -715,17 +738,34 @@ export function PlushieRoomScene({
               <span className="closeup-counter">{selectedIndex + 1}/{PLUSHIE_ROSTER.length}</span>
             </div>
 
-            {selectedWellFedHoursLeft > 0 ? (
-              <span className="closeup-status-pill fed">
-                <Check size={11} strokeWidth={2.6} aria-hidden="true" />
-                <span>Well Fed · {selectedWellFedHoursLeft}h</span>
-              </span>
-            ) : (
-              <span className="closeup-status-pill hungry">
-                <Cookie size={11} strokeWidth={2.3} aria-hidden="true" />
-                <span>Hungry</span>
-              </span>
-            )}
+            <div className="closeup-tummy-wrap">
+              <div className="tummy-meter" role="meter" aria-valuemin={0} aria-valuemax={3} aria-valuenow={selectedTummy.level} aria-label={`${selectedInfo.name} tummy fullness`}>
+                {[1, 2, 3].map((bar) => (
+                  <span
+                    key={bar}
+                    className={`tummy-seg ${
+                      bar <= selectedTummy.level
+                        ? selectedTummy.level === 3
+                          ? 'full'
+                          : selectedTummy.level === 2
+                            ? 'mid'
+                            : 'low'
+                        : ''
+                    }`}
+                  />
+                ))}
+              </div>
+              {selectedTummy.isFull ? (
+                <span className="closeup-status-pill fed">
+                  <Check size={10} strokeWidth={2.6} aria-hidden="true" />
+                  <span>Full · {selectedTummy.hoursUntilNextDrop}h</span>
+                </span>
+              ) : (
+                <span className="closeup-status-pill hungry">
+                  <span>{selectedTummy.label}</span>
+                </span>
+              )}
+            </div>
           </div>
         </>
       )}

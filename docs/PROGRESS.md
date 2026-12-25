@@ -32,11 +32,14 @@
 
 ## Post-v1 wishlist (do not build until requested)
 
-- Make the plushie room much more engaging & immersive (richer interactions, room decor, animated group play).
-- Multi-level tummy meter per plushie kid (saved from V2 Phase B2 feedback).
-- Roadmap order (user-requested): **Idea #4 Memory Map** → **Multi-level tummy meter** → **Idea #3 Shared Watch/Listen Queue** → **Idea #5 Keepsake Visit Video** → **Idea #1 Open-When Capsules**.
+- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue** → **Idea #5 Keepsake Visit Video** → **Idea #1 Open-When Capsules**.
 
 ## Changelog
+
+### 2026-12-24 — Multi-Level 3-Bar Tummy Meter per Plushie Kid
+- Upgraded `pet_state.kid_fed_at` (zero SQL migrations, backwards-compatible with legacy ISO strings) to store `{ level, at }` entries powering a **3-bar tummy meter** per kid (`0/3 Hungry → 1/3 Peckish → 2/3 Happy → 3/3 Full`, decaying 1 bar every 6 hours).
+- Updated `src/lib/petLogic.ts`, `src/lib/petApi.ts`, and `scripts/test-pet.mjs` so feeding adds `+1` bar per kid (`1 🍪` each), partial feeds prioritize hungriest kids first, full (`3/3`) kids cannot be overfed, and `getTotalTummyBars` sums out of `30`.
+- Added 3-dot tummy pills in `All 10` view & Wardrobe strip, plus a visual 3-bar `.tummy-meter` with live label (`Hungry / Peckish / Happy / Full · Xh`) inside Close-Up Studio.
 
 ### 2026-12-24 — V2 Step 5 (Idea #4): Private Encrypted Memory Map
 - Added `supabase/migrations/015_v2_memory_map.sql` (`public.memory_pins` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync) and `MemoryPinRow` in `src/lib/supabase.ts`.

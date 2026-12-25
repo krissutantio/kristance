@@ -27,11 +27,13 @@ import {
   getActiveStreakDays,
   getCareUpgradeCost,
   getHungryPlushies,
+  getKidTummyInfo,
   getNextStreakOutfit,
   getPartnerDailyProgress,
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  getTotalTummyBars,
   getWellFedHoursLeft,
   isKidWellFed,
   pickPlushieQuip,
@@ -456,19 +458,44 @@ test('formatHeartCount formats compact Cozy Care numbers', () => {
   assert.equal(formatHeartCount(1200000), '1.2M');
 });
 
-test('per-kid fullness, 1-cookie-per-kid feeding plans, and Daily Treat Basket claim key', () => {
-  const nowMs = Date.parse('2026-12-24T12:00:00Z');
-  const fresh = '2026-12-24T08:00:00Z'; // 4h ago -> well fed
-  const stale = '2026-12-23T22:00:00Z'; // 14h ago -> hungry
+test('multi-level 3-bar tummy meter, decay, feeding order, and Daily Treat Basket claim key', () => {
+  const nowMs = Date.parse('2026-12-24T20:00:00Z');
+  const twoHoursAgo = '2026-12-24T18:00:00Z'; // legacy ISO -> 3/3 (Full)
+  const sevenHoursAgo = '2026-12-24T13:00:00Z'; // legacy ISO -> 2/3 (Happy)
+  const thirteenHoursAgo = '2026-12-24T07:00:00Z'; // legacy ISO -> 1/3 (Peckish)
+  const nineteenHoursAgo = '2026-12-24T01:00:00Z'; // legacy ISO -> 0/3 (Hungry)
 
-  const partialFed = { rogers: fresh, ellie: fresh, miffy: fresh, chubs: stale };
-  assert.equal(isKidWellFed(partialFed, 'rogers', nowMs), true);
-  assert.equal(isKidWellFed(partialFed, 'chubs', nowMs), false);
-  assert.equal(getWellFedHoursLeft(partialFed, 'rogers', nowMs), 8);
-  assert.equal(getWellFedHoursLeft(partialFed, 'chubs', nowMs), 0);
-  assert.equal(getWellFedHoursLeft(partialFed, 'bows', nowMs), 0);
-  assert.equal(countWellFedPlushies(partialFed, nowMs), 3);
-  assert.equal(getHungryPlushies(partialFed, nowMs).length, 7);
+  const mixed = {
+    rogers: twoHoursAgo, // 3/3 Full
+    ellie: sevenHoursAgo, // 2/3 Happy
+    miffy: thirteenHoursAgo, // 1/3 Peckish
+    chubs: nineteenHoursAgo, // 0/3 Hungry
+    bows: { level: 1, at: twoHoursAgo }, // 1/3 Peckish
+  };
+
+  assert.equal(getKidTummyInfo(mixed, 'rogers', nowMs).level, 3);
+  assert.equal(getKidTummyInfo(mixed, 'rogers', nowMs).label, 'Full');
+  assert.equal(getKidTummyInfo(mixed, 'ellie', nowMs).level, 2);
+  assert.equal(getKidTummyInfo(mixed, 'ellie', nowMs).label, 'Happy');
+  assert.equal(getKidTummyInfo(mixed, 'miffy', nowMs).level, 1);
+  assert.equal(getKidTummyInfo(mixed, 'miffy', nowMs).label, 'Peckish');
+  assert.equal(getKidTummyInfo(mixed, 'chubs', nowMs).level, 0);
+  assert.equal(getKidTummyInfo(mixed, 'chubs', nowMs).label, 'Hungry');
+  assert.equal(getKidTummyInfo(mixed, 'bows', nowMs).level, 1);
+
+  assert.equal(isKidWellFed(mixed, 'rogers', nowMs), true);
+  assert.equal(isKidWellFed(mixed, 'ellie', nowMs), false);
+  assert.equal(getWellFedHoursLeft(mixed, 'rogers', nowMs), 16);
+  assert.equal(getWellFedHoursLeft(mixed, 'chubs', nowMs), 0);
+  assert.equal(countWellFedPlushies(mixed, nowMs), 1);
+  assert.equal(getTotalTummyBars(mixed, nowMs).current, 7); // 3+2+1+0+1
+  assert.equal(getTotalTummyBars(mixed, nowMs).max, 30);
+
+  // Hungriest first: 0/3 kids appear before 1/3 kids, and 2/3 ('ellie') is last
+  const hungry = getHungryPlushies(mixed, nowMs);
+  assert.equal(hungry.length, 9);
+  assert.equal(hungry[hungry.length - 1], 'ellie');
+  assert.equal(getKidTummyInfo(mixed, hungry[0], nowMs).level, 0);
 
   // All 10 hungry with >=10 cookies -> consumes 10
   const all10 = computeFeedPlan({ foodCount: 14, kidFedAt: {}, nowMs });
@@ -476,26 +503,34 @@ test('per-kid fullness, 1-cookie-per-kid feeding plans, and Daily Treat Basket c
   assert.equal(all10.kidsToFeed.length, 10);
   assert.equal(all10.allAlreadyFed, false);
 
-  // 7 hungry -> consumes 7
-  const seven = computeFeedPlan({ foodCount: 20, kidFedAt: partialFed, nowMs });
-  assert.equal(seven.cookiesNeeded, 7);
-  assert.equal(seven.kidsToFeed.length, 7);
-
-  // 10 hungry with only 4 cookies -> feeds 4 for 4 cookies
-  const partialCookies = computeFeedPlan({ foodCount: 4, kidFedAt: {}, nowMs });
+  // 10 hungry with only 4 cookies -> feeds 4 hungriest for 4 cookies
+  const partialCookies = computeFeedPlan({ foodCount: 4, kidFedAt: mixed, nowMs });
   assert.equal(partialCookies.cookiesNeeded, 4);
   assert.equal(partialCookies.kidsToFeed.length, 4);
+  assert.ok(partialCookies.kidsToFeed.every((id) => getKidTummyInfo(mixed, id, nowMs).level === 0));
 
-  // All 10 full -> already fed
-  const everyoneFull = Object.fromEntries(PLUSHIE_ROSTER.map((p) => [p.id, fresh]));
+  // All 10 full (3/3) -> already fed
+  const everyoneFull = Object.fromEntries(
+    PLUSHIE_ROSTER.map((p) => [p.id, { level: 3, at: twoHoursAgo }]),
+  );
   const fullPlan = computeFeedPlan({ foodCount: 10, kidFedAt: everyoneFull, nowMs });
   assert.equal(fullPlan.allAlreadyFed, true);
   assert.equal(fullPlan.cookiesNeeded, 0);
 
-  // Single targeted kid -> consumes 1 cookie
+  // Single full targetKidId cannot be overfed
+  const overfeedAttempt = computeFeedPlan({
+    foodCount: 5,
+    kidFedAt: mixed,
+    targetKidId: 'rogers',
+    nowMs,
+  });
+  assert.equal(overfeedAttempt.allAlreadyFed, true);
+  assert.equal(overfeedAttempt.cookiesNeeded, 0);
+
+  // Single non-full kid -> consumes 1 cookie
   const oneKid = computeFeedPlan({
     foodCount: 5,
-    kidFedAt: partialFed,
+    kidFedAt: mixed,
     targetKidId: 'bows',
     nowMs,
   });

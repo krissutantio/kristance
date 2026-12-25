@@ -47,15 +47,16 @@ import {
   getCareUpgradeCost,
   getCareUpgradeLevel,
   getHungryPlushies,
+  getKidTummyInfo,
   getNextStreakOutfit,
   getOutfitInfo,
   getPartnerDailyProgress,
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
-  getWellFedHoursLeft,
-  isKidWellFed,
+  getTotalTummyBars,
   type CareUpgradeId,
+  type KidTummyInfo,
   type PlushieId,
   type RoomThemeId,
 } from '../lib/petLogic';
@@ -620,10 +621,25 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const activeDecorSet = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
   const currentTheme = getRoomThemeInfo(petState.room_theme);
   const displayedHearts = (petState.hearts_count ?? 0) + localHeartsBump;
+  const tummyMap = useMemo(() => {
+    const map = {} as Record<PlushieId, KidTummyInfo>;
+    for (const kid of PLUSHIE_ROSTER) {
+      map[kid.id] = getKidTummyInfo(petState.kid_fed_at, kid.id, nowMs);
+    }
+    return map;
+  }, [petState.kid_fed_at, nowMs]);
+
+  const tummyLevels = useMemo(() => {
+    const map = {} as Record<PlushieId, 0 | 1 | 2 | 3>;
+    for (const kid of PLUSHIE_ROSTER) {
+      map[kid.id] = tummyMap[kid.id].level;
+    }
+    return map;
+  }, [tummyMap]);
+
+  const totalTummy = getTotalTummyBars(petState.kid_fed_at, nowMs);
   const hungryIds = getHungryPlushies(petState.kid_fed_at, nowMs);
-  const wellFedCount = PLUSHIE_ROSTER.length - hungryIds.length;
-  const selectedWellFedHoursLeft = getWellFedHoursLeft(petState.kid_fed_at, featured.id, nowMs);
-  const selectedIsHungry = selectedWellFedHoursLeft === 0;
+  const selectedTummy = tummyMap[featured.id];
   const feedPlan = computeFeedPlan({
     foodCount: petState.food_count,
     kidFedAt: petState.kid_fed_at,
@@ -635,22 +651,22 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
   const isCloseup = viewMode === 'closeup';
   const feedDisabled = isCloseup
-    ? busy || !selectedIsHungry || petState.food_count <= 0
+    ? busy || selectedTummy.isFull || petState.food_count <= 0
     : busy || feedPlan.allAlreadyFed || petState.food_count <= 0;
-  const feedIsWellFedState = isCloseup ? !selectedIsHungry : feedPlan.allAlreadyFed;
+  const feedIsWellFedState = isCloseup ? selectedTummy.isFull : feedPlan.allAlreadyFed;
   const feedBtnLabel = isCloseup
-    ? !selectedIsHungry
-      ? `${featured.name} is well fed! (${selectedWellFedHoursLeft}h left)`
+    ? selectedTummy.isFull
+      ? `${featured.name} is full! (3/3)`
       : petState.food_count <= 0
         ? `No cookies left for ${featured.name}`
-        : `Feed ${featured.name} (1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
+        : `Feed ${featured.name} (${selectedTummy.level}→${selectedTummy.level + 1}/3 · 1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
     : feedPlan.allAlreadyFed
-      ? 'All 10 kids are well fed!'
+      ? `All 10 kids are full! (${totalTummy.current}/${totalTummy.max})`
       : petState.food_count <= 0
         ? 'No cookies left — claim basket or post!'
         : plannedCount === PLUSHIE_ROSTER.length
-          ? `Feed All 10 (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
-          : `Feed ${plannedCount} Hungry ${plannedCount === 1 ? 'Kid' : 'Kids'} (${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
+          ? `Feed All 10 (+1 bar · 10 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
+          : `Feed ${plannedCount} ${plannedCount === 1 ? 'Kid' : 'Kids'} (+1 bar · ${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
 
   const activeStreak = getActiveStreakDays(
     petState.streak_days ?? 0,
@@ -733,7 +749,8 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           heartsPerSnack={careStats.heartsPerSnack}
           hasSnacks={petState.food_count > 0}
           hungryIds={hungryIds}
-          selectedWellFedHoursLeft={selectedWellFedHoursLeft}
+          tummyLevels={tummyLevels}
+          selectedTummy={selectedTummy}
           onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
@@ -788,7 +805,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         </button>
 
         <div className="pet-stats-row">
-          <span>Well Fed: <strong>{wellFedCount}/10</strong></span>
+          <span>Tummies: <strong>{totalTummy.current}/{totalTummy.max}</strong></span>
           <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}×</strong></span>
           <span>Outfits: <strong>{unlockedSet.size}/{PET_OUTFITS.length}</strong></span>
         </div>
@@ -902,7 +919,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             {PLUSHIE_ROSTER.map((kid) => {
               const active = kid.id === featured.id;
               const kidOutfit = getPlushieOutfit(petState, kid.id);
-              const kidHungry = !isKidWellFed(petState.kid_fed_at, kid.id, nowMs);
+              const lvl = tummyMap[kid.id].level;
               return (
                 <motion.button
                   key={kid.id}
@@ -913,9 +930,6 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                   className={`plushie-tile strip-item ${active ? 'active' : ''}`}
                   onClick={() => handleSelectPlushie(kid.id)}
                 >
-                  {kidHungry && (
-                    <span className="strip-hungry-dot" aria-label="Hungry" />
-                  )}
                   <PlushieArt
                     id={kid.id}
                     size={42}
@@ -923,6 +937,16 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                     outfitId={kidOutfit}
                   />
                   <span className="plushie-name">{kid.name}</span>
+                  <span className="strip-tummy-dots" aria-label={`Tummy ${lvl} of 3`}>
+                    {[1, 2, 3].map((dot) => (
+                      <span
+                        key={dot}
+                        className={`strip-tummy-dot ${
+                          dot <= lvl ? (lvl === 3 ? 'full' : lvl === 2 ? 'mid' : 'low') : ''
+                        }`}
+                      />
+                    ))}
+                  </span>
                 </motion.button>
               );
             })}

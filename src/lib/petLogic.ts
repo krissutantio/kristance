@@ -874,47 +874,124 @@ export function formatHeartCount(n: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Phase B2: Per-Kid Fullness (1 cookie per kid) & Daily Treat Basket (+10)
+// Phase B2+: Multi-Level 3-Bar Tummy Meter (0/3→3/3) & Daily Treat Basket (+10)
 // ---------------------------------------------------------------------------
 
 export const DAILY_TREAT_BASKET_AMOUNT = 10;
-export const KID_WELL_FED_HOURS = 12;
+export const MAX_TUMMY_LEVEL = 3;
+export const TUMMY_DECAY_HOURS = 6;
+export const KID_WELL_FED_HOURS = MAX_TUMMY_LEVEL * TUMMY_DECAY_HOURS;
+
+export type TummyEntry = string | { level: number; at: string };
+
+export interface KidTummyInfo {
+  level: 0 | 1 | 2 | 3;
+  maxLevel: 3;
+  label: 'Hungry' | 'Peckish' | 'Happy' | 'Full';
+  hoursUntilNextDrop: number;
+  isFull: boolean;
+}
 
 export function buildDailyTreatsClaimKey(localDate: string): string {
   return `daily_treats:${localDate}`;
 }
 
+export function getKidTummyInfo(
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
+  id: PlushieId,
+  nowMs = Date.now(),
+): KidTummyInfo {
+  const raw = kidFedAt?.[id];
+  if (!raw) {
+    return { level: 0, maxLevel: 3, label: 'Hungry', hoursUntilNextDrop: 0, isFull: false };
+  }
+
+  let storedLevel = MAX_TUMMY_LEVEL;
+  let atIso = '';
+  if (typeof raw === 'string') {
+    // Legacy ISO timestamp entries are treated as a full 3/3 meal decaying over time
+    storedLevel = MAX_TUMMY_LEVEL;
+    atIso = raw;
+  } else if (typeof raw === 'object' && raw !== null) {
+    storedLevel = Math.max(1, Math.min(MAX_TUMMY_LEVEL, Math.floor(raw.level || 0)));
+    atIso = raw.at;
+  }
+
+  const fedMs = Date.parse(atIso);
+  if (!Number.isFinite(fedMs)) {
+    return { level: 0, maxLevel: 3, label: 'Hungry', hoursUntilNextDrop: 0, isFull: false };
+  }
+
+  const decayMs = TUMMY_DECAY_HOURS * 3_600_000;
+  const elapsedMs = Math.max(0, nowMs - fedMs);
+  const barsLost = Math.floor(elapsedMs / decayMs);
+  const level = Math.max(0, storedLevel - barsLost) as 0 | 1 | 2 | 3;
+
+  if (level === 0) {
+    return { level: 0, maxLevel: 3, label: 'Hungry', hoursUntilNextDrop: 0, isFull: false };
+  }
+
+  const msIntoCurrentSlice = elapsedMs - barsLost * decayMs;
+  const hoursUntilNextDrop = Math.max(1, Math.ceil((decayMs - msIntoCurrentSlice) / 3_600_000));
+  const label = level === 3 ? 'Full' : level === 2 ? 'Happy' : 'Peckish';
+
+  return {
+    level,
+    maxLevel: 3,
+    label,
+    hoursUntilNextDrop,
+    isFull: level === MAX_TUMMY_LEVEL,
+  };
+}
+
+export function getTotalTummyBars(
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
+  nowMs = Date.now(),
+): { current: number; max: number } {
+  let current = 0;
+  for (const kid of PLUSHIE_ROSTER) {
+    current += getKidTummyInfo(kidFedAt, kid.id, nowMs).level;
+  }
+  return { current, max: PLUSHIE_ROSTER.length * MAX_TUMMY_LEVEL };
+}
+
 export function isKidWellFed(
-  kidFedAt: Record<string, string> | null | undefined,
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
   id: PlushieId,
   nowMs = Date.now(),
 ): boolean {
-  return getWellFedHoursLeft(kidFedAt, id, nowMs) > 0;
+  return getKidTummyInfo(kidFedAt, id, nowMs).isFull;
 }
 
 export function getWellFedHoursLeft(
-  kidFedAt: Record<string, string> | null | undefined,
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
   id: PlushieId,
   nowMs = Date.now(),
 ): number {
-  const raw = kidFedAt?.[id];
-  if (!raw) return 0;
-  const fedMs = Date.parse(raw);
-  if (!Number.isFinite(fedMs)) return 0;
-  const remainingMs = KID_WELL_FED_HOURS * 3_600_000 - (nowMs - fedMs);
-  if (remainingMs <= 0) return 0;
-  return Math.max(1, Math.ceil(remainingMs / 3_600_000));
+  const info = getKidTummyInfo(kidFedAt, id, nowMs);
+  if (info.level === 0) return 0;
+  return (info.level - 1) * TUMMY_DECAY_HOURS + info.hoursUntilNextDrop;
 }
 
+/**
+ * Returns all kids below 3/3 fullness, sorted hungriest-first (0 -> 1 -> 2)
+ * so partial feeds always prioritize the hungriest plushies first.
+ */
 export function getHungryPlushies(
-  kidFedAt: Record<string, string> | null | undefined,
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
   nowMs = Date.now(),
 ): PlushieId[] {
-  return PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !isKidWellFed(kidFedAt, id, nowMs));
+  return PLUSHIE_ROSTER.map((p) => ({
+    id: p.id,
+    level: getKidTummyInfo(kidFedAt, p.id, nowMs).level,
+  }))
+    .filter((item) => item.level < MAX_TUMMY_LEVEL)
+    .sort((a, b) => a.level - b.level)
+    .map((item) => item.id);
 }
 
 export function countWellFedPlushies(
-  kidFedAt: Record<string, string> | null | undefined,
+  kidFedAt: Record<string, TummyEntry> | null | undefined,
   nowMs = Date.now(),
 ): number {
   return PLUSHIE_ROSTER.length - getHungryPlushies(kidFedAt, nowMs).length;
@@ -929,12 +1006,21 @@ export interface FeedPlan {
 
 export function computeFeedPlan(params: {
   foodCount: number;
-  kidFedAt: Record<string, string> | null | undefined;
+  kidFedAt: Record<string, TummyEntry> | null | undefined;
   targetKidId?: PlushieId;
   nowMs?: number;
 }): FeedPlan {
   const hungry = getHungryPlushies(params.kidFedAt, params.nowMs);
   if (params.targetKidId) {
+    const info = getKidTummyInfo(params.kidFedAt, params.targetKidId, params.nowMs);
+    if (info.isFull) {
+      return {
+        kidsToFeed: [],
+        cookiesNeeded: 0,
+        hungryCount: hungry.length,
+        allAlreadyFed: true,
+      };
+    }
     return {
       kidsToFeed: [params.targetKidId],
       cookiesNeeded: 1,

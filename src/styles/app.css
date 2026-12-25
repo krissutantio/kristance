@@ -3826,6 +3826,103 @@ details.sub-panel summary {
   color: var(--amber-text);
 }
 
+/* Multi-Level 3-Bar Tummy Meter */
+
+.room-tummy-dots {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  padding: 2px 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(45, 36, 32, 0.14);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.room-tummy-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: rgba(45, 36, 32, 0.18);
+}
+
+.room-tummy-dot.low {
+  background: var(--amber);
+}
+
+.room-tummy-dot.mid {
+  background: var(--sage);
+}
+
+.closeup-tummy-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tummy-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tummy-seg {
+  width: 11px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(45, 36, 32, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tummy-seg {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.tummy-seg.low {
+  background: var(--amber);
+}
+
+.tummy-seg.mid {
+  background: #92b88f;
+}
+
+.tummy-seg.full {
+  background: var(--sage);
+}
+
+.strip-tummy-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 1px;
+}
+
+.strip-tummy-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.strip-tummy-dot.low {
+  background: var(--amber);
+}
+
+.strip-tummy-dot.mid {
+  background: #92b88f;
+}
+
+.strip-tummy-dot.full {
+  background: var(--sage);
+}
+
 /* V2 Step 4 (Idea #2): Encrypted Doodle Board & Sticky Notes */
 
 .doodle-glance-pill {

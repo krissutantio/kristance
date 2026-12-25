@@ -1,6 +1,7 @@
 import { buildDailyQuestionClaimKey } from './dailyQuestion';
 import {
   DAILY_TREAT_BASKET_AMOUNT,
+  MAX_TUMMY_LEVEL,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
@@ -15,6 +16,7 @@ import {
   computeOotdReward,
   computeShopPurchase,
   computeThemePurchase,
+  getKidTummyInfo,
   getOutfitInfo,
   toggleActiveDecor,
   type CareUpgradeId,
@@ -25,7 +27,7 @@ import {
   type RoomTheme,
   type RoomThemeId,
 } from './petLogic';
-import { supabase, type PetStateRow } from './supabase';
+import { supabase, type KidFedEntry, type PetStateRow } from './supabase';
 
 export async function ensurePetState(coupleId: string): Promise<PetStateRow> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -346,9 +348,13 @@ export async function feedPetCrew(
   const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
 
   const nowIso = new Date().toISOString();
-  const nextKidFedAt: Record<string, string> = { ...(current.kid_fed_at ?? {}) };
+  const nextKidFedAt: Record<string, KidFedEntry> = { ...(current.kid_fed_at ?? {}) };
   for (const kidId of plan.kidsToFeed) {
-    nextKidFedAt[kidId] = nowIso;
+    const prevLevel = getKidTummyInfo(current.kid_fed_at, kidId).level;
+    nextKidFedAt[kidId] = {
+      level: Math.min(MAX_TUMMY_LEVEL, prevLevel + 1),
+      at: nowIso,
+    };
   }
 
   const { data, error } = await supabase
