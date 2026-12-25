@@ -252,7 +252,8 @@ Every new screen, modal, or interaction in Kristance MUST follow these invariant
 
 6. **Framer Motion Centering Invariant (Critical):**
    - **Never** combine CSS `transform: translateX(-50%)` or `translateY(-50%)` with Framer Motion `x` / `y` / `scale` on the same element — Motion's inline transform overwrites CSS centering and shifts/drops the element on first press or animation.
-   - Always place centered animated elements inside a **non-animated positioning wrapper** (`.floating-toast-wrap`, `.sheet-toast-wrap`, `.cameo-bubble-anchor`, `.room-need-anchor`) or position fixed-size controls with `calc(50% - halfSize)` instead of `translate`. Use `overflow-x: clip; overflow-y: visible;` on containers holding pop-above bubbles.
+   - Always place centered animated elements inside a **non-animated positioning wrapper** (`.floating-toast-wrap`, `.sheet-toast-wrap`, `.cameo-bubble-anchor`, `.room-need-anchor`, `.story-react-pop-anchor`) or position fixed-size controls with `calc(50% - halfSize)` instead of `translate`. Use `overflow-x: clip; overflow-y: visible;` on containers holding pop-above bubbles.
+   - Anchor edge-placed `<PlushieCameo>` bubbles inward so they never clip off narrow iPhones: centered inside centered cards, left-anchored (`left: 0; transform: none;`) on left-edge strips (`ctx-ootd`), and right-anchored (`right: 0; transform: none;`) on right-edge headers (`is-compact` on Visit/Settings).
 
 7. **iOS Sheet, Story Viewer & Ghost-Click Invariants:**
    - Wrap every portaled sheet/modal in `<AnimatePresence>` with matching `exit` animations, separate backdrop mount fade from 1:1 drag fade (`.sheet-backdrop-scrim`), add `Escape` key dismissal + focus restoration, and keep pull-down drag tracking responsive (`dragElastic: 0.92` + animated fly-out on dismiss).

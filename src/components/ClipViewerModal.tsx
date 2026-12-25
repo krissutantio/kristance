@@ -1135,28 +1135,29 @@ export function ClipViewerModal({
               </button>
             )}
 
-            <AnimatePresence>
-              {reactFeedback && (
-                <motion.div
-                  key={reactFeedback.id}
-                  className="story-react-pop"
-                  initial={{ opacity: 0, scale: 0.55, y: 24 }}
-                  animate={{ opacity: 1, scale: 1.08, y: -12 }}
-                  exit={{ opacity: 0, scale: 0.9, y: -38 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                  aria-hidden="true"
-                >
-                  {reactFeedback.sticker ? (
-                    <span className="story-react-pop-sticker">
-                      <PlushieArt id={reactFeedback.sticker.plushieId} size={46} />
-                      <span>{reactFeedback.sticker.label}</span>
-                    </span>
-                  ) : (
-                    <span>{reactFeedback.emoji}</span>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <div className="story-react-pop-anchor" aria-hidden="true">
+              <AnimatePresence>
+                {reactFeedback && (
+                  <motion.div
+                    key={reactFeedback.id}
+                    className="story-react-pop"
+                    initial={{ opacity: 0, scale: 0.55, y: 24 }}
+                    animate={{ opacity: 1, scale: 1.08, y: -12 }}
+                    exit={{ opacity: 0, scale: 0.9, y: -38 }}
+                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {reactFeedback.sticker ? (
+                      <span className="story-react-pop-sticker">
+                        <PlushieArt id={reactFeedback.sticker.plushieId} size={46} />
+                        <span>{reactFeedback.sticker.label}</span>
+                      </span>
+                    ) : (
+                      <span>{reactFeedback.emoji}</span>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {error && videoUrl && (
               <div className="story-toast danger" role="alert">{error}</div>

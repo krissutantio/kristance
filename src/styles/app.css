@@ -1029,164 +1029,15 @@ details.sub-panel summary {
   padding: 0 4px;
 }
 
-.timeline-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.timeline-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.hour-divider {
-  display: flex;
-  justify-content: center;
-}
-
-.hour-pill {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-muted);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 3px 10px;
-}
-
 .pair-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.clip-tile {
-  appearance: none;
-  font-family: inherit;
-  text-align: left;
-  border-radius: 16px;
-  padding: 12px;
-  min-height: 116px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-card);
-  cursor: pointer;
-  transition: transform 0.08s ease;
-}
-
-.clip-tile:active:not(.empty-slot) {
-  transform: scale(0.98);
-}
-
-.clip-tile.mine {
-  background: var(--mine-bg);
-  border-color: var(--mine-border);
-}
-
-.clip-tile.partner {
-  background: var(--partner-bg);
-  border-color: var(--partner-border);
-}
-
-.clip-tile.empty-slot {
-  background: var(--empty-bg);
-  border: 1px dashed var(--border);
-  box-shadow: none;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--empty-text);
-  font-size: 12.5px;
-  font-style: italic;
-  cursor: default;
-}
-
-.clip-tile.record-cta {
-  background: var(--primary-soft);
-  border: 1.5px dashed var(--primary);
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--primary-pressed);
-}
-
-.record-cta-plus {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .record-cta-label {
   font-size: 13px;
   font-weight: 700;
-}
-
-.clip-tile-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.clip-play-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--primary);
-  color: #fff;
-  font-size: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding-left: 2px;
-}
-
-.clip-tile.partner .clip-play-badge {
-  background: var(--sage);
-}
-
-.clip-dur {
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.clip-tile-body {
-  width: 100%;
-}
-
-.clip-caption {
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
-}
-
-.clip-caption.muted {
-  color: var(--text-muted);
-  font-style: italic;
-}
-
-.clip-tile-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  width: 100%;
 }
 
 .sheet-backdrop {
@@ -1886,45 +1737,6 @@ details.sub-panel summary {
   gap: 12px;
 }
 
-.pet-room {
-  position: relative;
-  border-radius: 18px;
-  padding: 20px 16px 14px;
-  background: linear-gradient(
-    180deg,
-    var(--room-wall-top) 0%,
-    var(--room-wall-bot) 68%,
-    var(--room-floor-top) 68%,
-    var(--room-floor-bot) 100%
-  );
-  border: 1px solid var(--room-border);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
-  min-height: 184px;
-  overflow: hidden;
-}
-
-.pet-room.napping {
-  background: linear-gradient(
-    180deg,
-    var(--room-nap-top) 0%,
-    var(--room-nap-bot) 68%,
-    var(--room-nap-floor-top) 68%,
-    var(--room-nap-floor-bot) 100%
-  );
-  border-color: var(--room-nap-border);
-}
-
-.pet-spotlight.alive {
-  animation: plushieBob 3.4s ease-in-out infinite;
-}
-
-.pet-spotlight.asleep {
-  animation: plushieBreathe 4.4s ease-in-out infinite;
-}
-
 .suitcase-wrap {
   margin-bottom: 4px;
   animation: plushieBob 4s ease-in-out infinite;
@@ -1939,16 +1751,6 @@ details.sub-panel summary {
   letter-spacing: 0.14em;
   color: var(--zzz-color);
   animation: zzzFloat 2.8s ease-in-out infinite;
-}
-
-.heart-pop {
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 28px;
-  animation: heartRise 0.85s ease-out forwards;
-  pointer-events: none;
 }
 
 @keyframes plushieBob {
@@ -1966,24 +1768,12 @@ details.sub-panel summary {
   50% { transform: translateY(-7px); opacity: 0.95; }
 }
 
-@keyframes heartRise {
-  0% { transform: translate(-50%, 10px) scale(0.7); opacity: 0; }
-  35% { transform: translate(-50%, -6px) scale(1.2); opacity: 1; }
-  100% { transform: translate(-50%, -26px) scale(1); opacity: 0; }
-}
-
 .pet-stats-row {
   display: flex;
   justify-content: space-around;
   font-size: 13px;
   color: var(--text-muted);
   padding-top: 2px;
-}
-
-.plushie-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
 }
 
 .plushie-tile {
@@ -2144,151 +1934,12 @@ details.sub-panel summary {
   border-radius: 12px;
 }
 
-.vlog-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--story-bg);
-  z-index: 220;
-  display: flex;
-  justify-content: center;
-}
-
-.vlog-sheet {
-  width: 100%;
-  max-width: 480px;
-  height: 100%;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--story-bg);
-  color: #fff;
-  overflow: hidden;
-}
-
-.vlog-top {
-  flex: 0 0 auto;
-  position: relative;
-  z-index: 5;
-  transform: translateZ(0);
-  padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.vlog-progress-row {
-  display: flex;
-  gap: 4px;
-}
-
-.vlog-progress-seg {
-  flex: 1 1 0;
-  height: 3.5px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.28);
-  overflow: hidden;
-}
-
-.vlog-progress-fill {
-  height: 100%;
-  background: #fff;
-  transition: width 0.08s linear;
-}
-
-.vlog-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.vlog-header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.vlog-icon-btn {
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  cursor: pointer;
-}
-
-.vlog-icon-btn:active {
-  transform: scale(0.94);
-}
-
-.vlog-stage {
-  flex: 1 1 0;
-  min-height: 0;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 0 10px;
-}
-
-.vlog-video {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  border-radius: 16px;
-}
-
 .vlog-status {
   color: rgba(255, 255, 255, 0.86);
   font-size: 14px;
   font-weight: 600;
   text-align: center;
   padding: 16px;
-}
-
-.vlog-tap-zones {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: 28% 44% 28%;
-  z-index: 2;
-}
-
-.vlog-tap-zone {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-}
-
-.vlog-caption-box {
-  position: absolute;
-  bottom: max(env(safe-area-inset-bottom), 18px);
-  left: 18px;
-  right: 18px;
-  z-index: 3;
-  background: rgba(23, 18, 16, 0.72);
-  color: #fff;
-  font-size: 14.5px;
-  line-height: 1.4;
-  text-align: center;
-  padding: 10px 14px;
-  border-radius: 14px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  pointer-events: none;
 }
 
 .vlog-tap-play {
@@ -2308,64 +1959,6 @@ details.sub-panel summary {
   gap: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-}
-
-.vlog-paused-pill {
-  position: absolute;
-  z-index: 4;
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(23, 18, 16, 0.78);
-  color: #fff;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  padding: 10px 18px;
-  border-radius: var(--radius-pill);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  cursor: pointer;
-}
-
-.vlog-controls {
-  flex: 0 0 auto;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 5;
-  transform: translateZ(0);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 12px 14px max(env(safe-area-inset-bottom), 14px);
-  background: rgba(23, 18, 16, 0.92);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.vlog-ctrl-btn {
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  min-height: 44px;
-  padding: 0 6px;
-  white-space: nowrap;
-  border-radius: var(--radius-pill);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  cursor: pointer;
-}
-
-.vlog-ctrl-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 /* Step 6b Additions: Daily Streak Tracker, 5-Task Grid & Snack Shop Wardrobe */
@@ -2481,11 +2074,9 @@ details.sub-panel summary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pet-spotlight.alive,
-  .pet-spotlight.asleep,
   .suitcase-wrap,
   .zzz-float,
-  .heart-pop {
+  .cameo-bob {
     animation: none;
   }
 
@@ -2493,9 +2084,7 @@ details.sub-panel summary {
   .ios-switch-thumb,
   .tab-item,
   .btn,
-  .clip-tile,
-  .progress-fill,
-  .vlog-progress-fill {
+  .progress-fill {
     transition-duration: 0.01ms !important;
   }
 }
@@ -2686,45 +2275,7 @@ details.sub-panel summary {
   cursor: pointer;
 }
 
-/* V2 Step 2 Additions: Daily Question Strip, Blind-Reveal Cards & Journal */
-
-.dq-strip {
-  appearance: none;
-  width: 100%;
-  text-align: left;
-  font-family: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 11px 12px 11px 14px;
-  box-shadow: var(--shadow-card);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.dq-strip.needs-reply {
-  background: var(--amber-soft);
-  border-color: var(--amber-border);
-}
-
-.dq-strip-title {
-  font-weight: 700;
-  font-size: 13.5px;
-  color: var(--primary-pressed);
-}
-
-.dq-strip-prompt {
-  font-size: 13px;
-  line-height: 1.32;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
+/* V2 Step 2 Additions: Daily Question Blind-Reveal Cards & Journal */
 
 .dq-prompt-card {
   gap: 10px;
@@ -3062,72 +2613,6 @@ details.sub-panel summary {
 }
 
 /* Phase A: Setlog-Style Synchronized Today Deck & Full-App Tab Declutter */
-
-.today-glance-row {
-  display: grid;
-  gap: 8px;
-}
-
-.today-glance-row.three-col {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px;
-  gap: 6px;
-}
-
-.today-glance-row.two-col {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.today-glance-row.one-col {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.pulse-strip.compact,
-.dq-strip.compact {
-  min-width: 0;
-  overflow: hidden;
-  min-height: 58px;
-  padding: 9px 10px;
-  border-radius: 16px;
-  gap: 6px;
-}
-
-.pulse-strip-top.compact {
-  gap: 4px;
-  font-size: 12.5px;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.pulse-strip-top.compact .pulse-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pulse-strip-top.compact .pulse-clock {
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-.pulse-strip-sub.compact {
-  font-size: 11.5px;
-  line-height: 1.25;
-}
-
-.dq-strip-title.compact {
-  font-size: 12px;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.dq-strip-prompt.compact {
-  font-size: 11.5px;
-  line-height: 1.25;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .moment-deck {
   display: flex;
@@ -4112,59 +3597,6 @@ details.sub-panel summary {
 
 /* V2 Step 4 (Idea #2): Encrypted Doodle Board & Sticky Notes */
 
-.doodle-glance-pill {
-  appearance: none;
-  font-family: inherit;
-  width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  min-height: 58px;
-  padding: 9px 4px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-  cursor: pointer;
-}
-
-.doodle-glance-pill.has-fresh {
-  background: var(--mine-bg);
-  border-color: var(--primary-border);
-}
-
-.doodle-glance-top {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--primary-pressed);
-  white-space: nowrap;
-}
-
-.doodle-glance-sub {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.doodle-glance-pill.has-fresh .doodle-glance-sub {
-  color: var(--primary-pressed);
-  font-weight: 700;
-}
-
 .doodle-canvas-frame {
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -4173,11 +3605,6 @@ details.sub-panel summary {
   border: 1px solid var(--border);
   box-shadow: inset 0 1px 2px rgba(45, 36, 32, 0.06);
   background: var(--surface-soft);
-}
-
-.doodle-board-hero {
-  max-height: 360px;
-  margin: 0 auto;
 }
 
 .doodle-canvas-el {
@@ -6716,14 +6143,18 @@ details.sub-panel summary {
   display: block;
 }
 
-.story-react-pop {
+.story-react-pop-anchor {
   position: absolute;
   left: 50%;
   top: 46%;
   transform: translate(-50%, -50%);
-  font-size: 56px;
   pointer-events: none;
   z-index: 6;
+}
+
+.story-react-pop {
+  font-size: 56px;
+  pointer-events: none;
   filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.4));
 }
 
@@ -8140,6 +7571,22 @@ details.sub-panel summary {
   left: auto;
   right: 0;
   transform: none;
+  max-width: min(210px, 62vw);
+}
+
+.cameo-wrap.is-compact .cameo-bubble {
+  text-align: right;
+}
+
+.cameo-wrap.ctx-ootd .cameo-bubble-anchor {
+  left: 0;
+  right: auto;
+  transform: none;
+  max-width: min(230px, 68vw);
+}
+
+.cameo-wrap.ctx-ootd .cameo-bubble {
+  text-align: left;
 }
 
 .cameo-bubble {
@@ -9301,7 +8748,7 @@ details.sub-panel summary {
 .memories-chip.active {
   background: var(--primary-soft);
   border-color: var(--primary-border);
-  color: var(--primary);
+  color: var(--primary-pressed);
 }
 
 .memories-action-btn {
@@ -9339,7 +8786,7 @@ details.sub-panel summary {
   appearance: none;
   border: 1px solid var(--primary-border);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-pressed);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 700;

@@ -195,7 +195,10 @@ export function HomeScreen({
   return (
     <>
       {!storedKey.recoverySaved && recoveryCode && (
-        <section className="card" style={{ borderColor: '#ecd9b2', background: '#fffaf0' }}>
+        <section
+          className="card"
+          style={{ borderColor: 'var(--recovery-border)', background: 'var(--recovery-bg)' }}
+        >
           <div className="card-header">
             <div>
               <h2 className="card-title">Save your recovery code</h2>
