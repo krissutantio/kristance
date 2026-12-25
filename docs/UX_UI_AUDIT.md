@@ -156,6 +156,13 @@
 5. Plain-English copy cleanup (remove `Step 0`, `Step 1`, raw SQL filenames from main UI) + safer `Delete` placement in viewers.
 6. Softer streak framing decision (optional cozy grace day / cumulative 5/5 count).
 
+### 2026-12-24 — Memory Map UX Revamp (Impeccable + Intent Polish Pass)
+- Applied `DESIGN.md` ("The Linen Scrapbook"), `impeccable` (`craft-floor`, `operate`, `polish`), and `intent` (`evaluate`, `organize`) directly to `MemoryMapCanvas.tsx`, `MemoryMapPanel.tsx`, `tokens.css`, and `app.css`:
+  - **Progressive Disclosure & Recognition:** Tapping any pin or list row opens the inline **Spotlight Card** immediately beneath the map with the **note/description first**, optional encrypted keepsake photo, and clearly separated destructive 2-tap `Delete` action.
+  - **Predictable Information Architecture:** Replaced unstructured list cards with hairline-divided iOS grouped rows, `All | Visited | Dream` segmented filtering, `Timeline | Recent | A–Z` sorting, and Country section headers (`Country A–Z → City A–Z`).
+  - **Hardened Real-World States:** Added shimmer skeletons while decrypting photos, graceful offline uncached placeholders, background cache warming, drag-vs-tap gating on the map canvas, generous invisible hit circles on pins, `44px` close hit target, and `prefers-reduced-motion` guard.
+  - **Zero Hardcoded Map Colors:** Consolidated all ocean, land, grid, pin, and home marker colors into semantic Light/Dark tokens (`--map-*`) in `src/styles/tokens.css`.
+
 ### Wave 2 — Native Feel & Visual Elevation (3 tiny MIT libs, ~35–40 KB gzipped total)
 1. **`lucide-react`** — unified crisp icons across bottom bar, Daily Vlog controls, Streak pills, Shop, and viewers.
 2. **`vaul`** — true iOS swipe-down-to-dismiss sheets for clips & OOTDs.

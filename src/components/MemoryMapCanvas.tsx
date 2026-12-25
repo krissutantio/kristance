@@ -158,6 +158,7 @@ export function MemoryMapCanvas({
     startCy: number;
     moved: boolean;
   } | null>(null);
+  const wasDragRef = useRef(false);
 
   const [view, setView] = useState<{ cx: number; cy: number; zoom: number }>({
     cx: 500,
@@ -166,7 +167,7 @@ export function MemoryMapCanvas({
   });
   const [activeRegion, setActiveRegion] = useState<'world' | 'us' | 'europe' | 'asia' | null>('world');
 
-  // Focus smoothly onto a specific pin when tapped from the list
+  // Focus smoothly onto a specific pin when tapped from the list or map
   useEffect(() => {
     if (!focusTarget) return;
     const pt = projectLatLon(focusTarget.lat, focusTarget.lon);
@@ -201,6 +202,7 @@ export function MemoryMapCanvas({
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    wasDragRef.current = false;
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -219,7 +221,10 @@ export function MemoryMapCanvas({
 
     const dxPx = e.clientX - drag.startX;
     const dyPx = e.clientY - drag.startY;
-    if (Math.abs(dxPx) > 3 || Math.abs(dyPx) > 3) drag.moved = true;
+    if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) {
+      drag.moved = true;
+      wasDragRef.current = true;
+    }
 
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -240,7 +245,7 @@ export function MemoryMapCanvas({
 
   return (
     <div className="map-stage">
-      <div className="map-region-bar">
+      <div className="map-region-bar" role="group" aria-label="Map region shortcuts">
         {MAP_REGIONS.map((region) => (
           <button
             key={region.id}
@@ -292,7 +297,7 @@ export function MemoryMapCanvas({
           <path key={idx} d={d} className="map-land" />
         ))}
 
-        {/* Dashed flight arc connecting both home cities */}
+        {/* Dashed flight arc connecting both home cities (non-clickable) */}
         {homePoints.arc && (
           <path
             d={homePoints.arc}
@@ -302,11 +307,11 @@ export function MemoryMapCanvas({
           />
         )}
 
-        {/* Home city dots (distinct sky-blue from Visited & Dream pins) */}
+        {/* Home city markers (distinct sky-blue, strictly non-clickable) */}
         {[homePoints.mine, homePoints.theirs].map(
           (home, idx) =>
             home && (
-              <g key={`home-${idx}`}>
+              <g key={`home-${idx}`} style={{ pointerEvents: 'none' }} aria-hidden="true">
                 <circle
                   cx={home.x}
                   cy={home.y}
@@ -324,47 +329,64 @@ export function MemoryMapCanvas({
             ),
         )}
 
-        {/* Memory & dream pins */}
-        {pins.map(({ row, payload }) => {
-          const pt = projectLatLon(payload.lat, payload.lon);
-          const isSelected = row.id === selectedPinId;
-          const isVisited = row.kind === 'visited';
-          const radius = (isSelected ? 10.5 : 8.2) * pinScale;
+        {/* Memory & dream pins (non-selected first so selected always sits on top) */}
+        {[...pins]
+          .sort((a, b) => Number(a.row.id === selectedPinId) - Number(b.row.id === selectedPinId))
+          .map(({ row, payload }) => {
+            const pt = projectLatLon(payload.lat, payload.lon);
+            const isSelected = row.id === selectedPinId;
+            const isVisited = row.kind === 'visited';
+            const radius = (isSelected ? 11 : 8.4) * pinScale;
 
-          return (
-            <g
-              key={row.id}
-              className="map-pin-group"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectPin(row.id);
-              }}
-            >
-              {isSelected && (
+            return (
+              <g
+                key={row.id}
+                className="map-pin-group"
+                role="button"
+                tabIndex={0}
+                aria-label={`${payload.placeName} (${isVisited ? 'Visited' : 'Dream spot'})`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (wasDragRef.current) {
+                    wasDragRef.current = false;
+                    return;
+                  }
+                  onSelectPin(row.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectPin(row.id);
+                  }
+                }}
+              >
+                {/* Invisible generous thumb hit zone */}
+                <circle cx={pt.x} cy={pt.y} r={16 * pinScale} fill="transparent" />
+
+                {isSelected && (
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={17 * pinScale}
+                    className={isVisited ? 'map-pin-halo-visited' : 'map-pin-halo-dream'}
+                  />
+                )}
                 <circle
                   cx={pt.x}
                   cy={pt.y}
-                  r={16.5 * pinScale}
-                  fill={isVisited ? 'rgba(214,110,99,0.28)' : 'rgba(217,155,43,0.3)'}
+                  r={radius}
+                  className={isVisited ? 'map-pin-visited' : 'map-pin-dream'}
+                  strokeWidth={2 * pinScale}
                 />
-              )}
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r={radius}
-                fill={isVisited ? '#D66E63' : '#D99B2B'}
-                stroke="#FFFFFF"
-                strokeWidth={2 * pinScale}
-              />
-              {/* Tiny heart or star glyph inside pin */}
-              {isVisited ? (
-                <circle cx={pt.x} cy={pt.y} r={2.4 * pinScale} fill="#FFFFFF" />
-              ) : (
-                <circle cx={pt.x} cy={pt.y} r={2.4 * pinScale} fill="#FFF7D6" />
-              )}
-            </g>
-          );
-        })}
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={2.5 * pinScale}
+                  className={isVisited ? 'map-pin-dot-visited' : 'map-pin-dot-dream'}
+                />
+              </g>
+            );
+          })}
       </svg>
 
       <div className="map-zoom-controls">

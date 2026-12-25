@@ -31,10 +31,11 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 ## V2 Step 5 (Idea #4) architecture: Private Encrypted Memory Map
 
-- `supabase/migrations/015_v2_memory_map.sql`: Creates `public.memory_pins` (`kind`: `'visited' | 'dream'`, encrypted `payload_ciphertext` + `payload_iv` covering place name, coordinates, date, and note) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.
-- `src/lib/memoryMap.ts` & `src/lib/memoryMapApi.ts`: Equirectangular projection (`lat: 82..-62`), Haversine distance in miles between home cities, curved flight-arc path builder, encrypted CRUD, and generic `'memory_map'` push alert.
-- `src/components/MemoryMapCanvas.tsx`: Offline stylized SVG world atlas projected from real `[lat, lon]` continent outlines (zero paid map APIs, zero GPS tracking), drag-to-pan, region pills (`World | US | Europe | Asia`), `+ / - / Reset` zoom controls, and Light/Dark Mode tokens.
-- `src/components/MemoryMapPanel.tsx`: Integrated inside `VisitScreen.tsx` via a `Countdown | Map` segmented toggle, with Open-Meteo place search, `Visited` / `Dream Spot` filters, **Mark Visited** upgrade, edit, and delete.
+- `supabase/migrations/015_v2_memory_map.sql`: Creates `public.memory_pins` (`kind`: `'visited' | 'dream'`, encrypted `payload_ciphertext` + `payload_iv` covering place name, city, country, coordinates, structured `dateIso`/legacy `date`, note, and optional encrypted keepsake photo metadata) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.
+- `src/lib/weather.ts`: Extends Open-Meteo `searchCities()` results with `city`, `country`, and `countryCode` (zero GPS, zero API key) for clean Country → City A–Z sorting.
+- `src/lib/memoryMap.ts` & `src/lib/memoryMapApi.ts`: Equirectangular projection (`lat: 82..-62`), Haversine distance, curved flight-arc builder, `inferCountryAndCity`, structured `buildDateIso` / `parseDateIsoParts` / `formatPinDate`, `sortMemoryPins` (`timeline`, `recent`, `az` Country→City), `groupPinsByCountry`, and encrypted keepsake photo helpers (`uploadMemoryPinPhoto` compressing to `<= 1080px` JPEG with `upsert: false` to `{coupleId}/memory/{photoId}.enc`, `removeMemoryPinPhoto`, and automatic cleanup on replace/delete — zero SQL migrations or new storage policies required).
+- `src/components/MemoryMapCanvas.tsx`: Offline stylized SVG world atlas driven by Light/Dark semantic tokens (`--map-*`), drag-vs-tap gating, generous invisible thumb hit targets on pins, strictly non-clickable sky-blue home markers (`pointer-events: none`), pan/zoom/region pills.
+- `src/components/MemoryMapPanel.tsx`: Integrated inside `VisitScreen.tsx` via `Countdown | Memory Map` toggle. Pairs the map card with an animated inline **Pin Spotlight Card** (note/description first, optional encrypted keepsake photo + Save/Lightbox, 2-tap Delete) and a hairline-divided **Places Directory** (`All | Visited | Dream`, `Timeline | Recent | A–Z` with Country headers, `42×42px` thumbnails, and background `warmMediaCache`).
 
 ## V2 Step 4 (Idea #2) architecture: Encrypted Doodle Board
 

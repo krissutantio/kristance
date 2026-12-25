@@ -11,6 +11,9 @@ export interface CityOption {
   lat: number;
   lon: number;
   timezone?: string;
+  city?: string;
+  country?: string;
+  countryCode?: string;
 }
 
 export interface CachedWeather {
@@ -53,6 +56,9 @@ export async function searchCities(query: string): Promise<CityOption[]> {
       lat: Number(item.latitude.toFixed(2)),
       lon: Number(item.longitude.toFixed(2)),
       timezone: item.timezone,
+      city: item.name,
+      country: item.country || item.country_code,
+      countryCode: item.country_code,
     };
   });
 }

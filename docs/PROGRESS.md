@@ -36,6 +36,13 @@
 
 ## Changelog
 
+### 2026-12-24 — Memory Map UX Revamp & Encrypted Keepsake Photo
+- **Tap-Pin Spotlight Card:** Tapping a map pin or directory row opens an inline spotlight card immediately beneath the map showing the **note/description first** (or a prompt to add one), formatted date, optional encrypted keepsake photo with frosted **Save** button and fullscreen lightbox, and cleanly separated `Mark Visited` / `Edit` vs 2-tap `Delete` actions.
+- **Organization & Sorting (`All | Visited | Dream` + `Timeline | Recent | A–Z`):** Added structured optional `Month / Day / Year` date selectors for chronological **Timeline** sorting (visited newest-first, dream soonest-first, undated at the bottom), **Recent** added order, and **A–Z grouped by Country A–Z first, then City A–Z** (with legacy comma-separated label inference and Open-Meteo `city`/`country` fields).
+- **Optional 1 Encrypted Keepsake Photo per Pin:** Zero SQL migrations — metadata (`photoPath`, `photoIv`, `photoMime`) lives inside the existing encrypted `memory_pins.payload_ciphertext` JSON, and compressed `<= 1080px` JPEG ciphertext uploads to `{coupleId}/memory/{photoId}.enc` (`upsert: false` matching `couple-media` RLS) with local IndexedDB caching, background cache warming, and automatic cleanup on replace/remove/delete.
+- **Map Ergonomics & Tokens:** Moved all map colors to semantic Light/Dark tokens in `src/styles/tokens.css`, added generous invisible thumb hit targets and drag-vs-tap gating on pins, and kept the two sky-blue home-city dots strictly non-clickable (`pointer-events: none`).
+- **Impeccable & Intent Polish:** Flattened nested list cards into hairline-divided iOS grouped rows with `42×42px` rounded photo thumbnails, consistent `44px` close hit target, skeleton photo loaders, offline empty fallback, and `prefers-reduced-motion` guard.
+
 ### 2026-12-24 — Multi-Level 3-Bar Tummy Meter per Plushie Kid
 - Upgraded `pet_state.kid_fed_at` (zero SQL migrations, backwards-compatible with legacy ISO strings) to store `{ level, at }` entries powering a **3-bar tummy meter** per kid (`0/3 Hungry → 1/3 Peckish → 2/3 Happy → 3/3 Full`, decaying 1 bar every 6 hours).
 - Updated `src/lib/petLogic.ts`, `src/lib/petApi.ts`, and `scripts/test-pet.mjs` so feeding adds `+1` bar per kid (`1 🍪` each), partial feeds prioritize hungriest kids first, full (`3/3`) kids cannot be overfed, and `getTotalTummyBars` sums out of `30`.

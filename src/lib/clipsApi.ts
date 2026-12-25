@@ -129,7 +129,7 @@ function setMemoryBlob(storagePath: string, iv: string, blob: Blob): void {
   }
 }
 
-function evictMemoryByPath(storagePath: string): void {
+export function evictMemoryByPath(storagePath: string): void {
   const prefix = `${storagePath}:`;
   for (const key of [...memoryBlobCache.keys()]) {
     if (key.startsWith(prefix)) {

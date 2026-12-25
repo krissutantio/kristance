@@ -69,6 +69,23 @@
   --recovery-bg: #fffaf0;
   --recovery-border: #ecd9b2;
 
+  /* Private Memory Map */
+  --map-ocean-top: #dfecee;
+  --map-ocean-bot: #eef4f2;
+  --map-land: #e7ddcf;
+  --map-land-stroke: #cbbca9;
+  --map-grid: rgba(88, 108, 114, 0.14);
+  --map-home: #4a89b8;
+  --map-home-halo: rgba(74, 137, 184, 0.24);
+  --map-home-stroke: #ffffff;
+  --map-visited: #d66e63;
+  --map-visited-halo: rgba(214, 110, 99, 0.28);
+  --map-dream: #d99b2b;
+  --map-dream-halo: rgba(217, 155, 43, 0.3);
+  --map-ctrl-bg: rgba(255, 252, 248, 0.9);
+  --map-ctrl-border: rgba(45, 36, 32, 0.12);
+  --map-ctrl-text: #2d2420;
+
   /* Toggle switch */
   --switch-track: #dfd4cb;
   --switch-thumb: #ffffff;
@@ -144,6 +161,23 @@
 
     --recovery-bg: #332919;
     --recovery-border: #594626;
+
+    /* Private Memory Map */
+    --map-ocean-top: #1f2a33;
+    --map-ocean-bot: #27333b;
+    --map-land: #453c36;
+    --map-land-stroke: #63574f;
+    --map-grid: rgba(255, 255, 255, 0.08);
+    --map-home: #6ba9d8;
+    --map-home-halo: rgba(107, 169, 216, 0.28);
+    --map-home-stroke: #1f2a33;
+    --map-visited: #e68176;
+    --map-visited-halo: rgba(230, 129, 118, 0.3);
+    --map-dream: #e3aa4b;
+    --map-dream-halo: rgba(227, 170, 75, 0.3);
+    --map-ctrl-bg: rgba(34, 28, 25, 0.84);
+    --map-ctrl-border: rgba(255, 255, 255, 0.14);
+    --map-ctrl-text: #f6ede6;
 
     --switch-track: #4a3d37;
     --switch-thumb: #f7efe9;
