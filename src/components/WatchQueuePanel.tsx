@@ -454,7 +454,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
     );
     if (chosen) {
       setPickedId(chosen.row.id);
-      setExpandedId(chosen.row.id);
+      setExpandedId(null);
     }
   };
 
@@ -731,7 +731,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           ))}
         </div>
 
-        {tab !== 'done' && (
+        {tab !== 'done' && !pickedItem && (
           <div className="queue-spin-row">
             <button
               type="button"
@@ -741,7 +741,7 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
               onClick={handlePickRandom}
             >
               <Shuffle size={13} strokeWidth={2.3} aria-hidden="true" />
-              <span>{pickedItem ? 'Spin again' : 'Pick for us'}</span>
+              <span>Pick for us</span>
             </button>
             {spinPool.length < 2 && (
               <span className="helper-text">Add 2+ queued items to spin</span>
@@ -749,44 +749,123 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           </div>
         )}
 
-        <AnimatePresence initial={false}>
-          {pickedItem && tab !== 'done' && (
-            <motion.div
-              key={pickedItem.row.id}
-              className="queue-pick-banner"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16 }}
-            >
-              <div className="queue-pick-text">
-                <span className="queue-pick-label">Tonight&apos;s pick</span>
-                <strong className="queue-pick-title">{pickedItem.payload.title}</strong>
-              </div>
-              <div className="queue-pick-actions">
-                {pickedItem.row.status !== 'in_progress' && (
+        <AnimatePresence mode="wait" initial={false}>
+          {pickedItem && tab !== 'done' && (() => {
+            const mediaMeta = getMediaOption(pickedItem.row.media_type);
+            const metaParts = [
+              pickedItem.payload.platform || mediaMeta.label,
+              pickedItem.payload.progress || '',
+              `Added by ${authorName(pickedItem.row.created_by)}`,
+            ].filter(Boolean);
+
+            return (
+              <motion.div
+                key={pickedItem.row.id}
+                className="queue-spotlight"
+                initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="map-spotlight-head">
+                  <div className="map-spotlight-badges">
+                    <span className="map-kind-pill dream">
+                      <Shuffle size={11} strokeWidth={2.4} aria-hidden="true" />
+                      <span>Tonight&apos;s Pick</span>
+                    </span>
+                    <span className={`queue-spotlight-type ${pickedItem.row.media_type}`}>
+                      <MediaGlyph type={pickedItem.row.media_type} size={11} />
+                      <span>{mediaMeta.label}</span>
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    className="map-action-pill sage"
-                    style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
-                    disabled={busyId === pickedItem.row.id}
-                    onClick={() => void handleSetStatus(pickedItem, 'in_progress')}
+                    className="map-spotlight-close"
+                    aria-label="Dismiss pick"
+                    onClick={() => setPickedId(null)}
                   >
-                    <Play size={11} fill="currentColor" aria-hidden="true" />
-                    <span>Start</span>
+                    <X size={18} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="map-spotlight-title-block">
+                  <h3 className="map-spotlight-title">{pickedItem.payload.title}</h3>
+                  <div className="map-spotlight-location">{metaParts.join(' · ')}</div>
+                </div>
+
+                {/* Note / Description appears first right below the title */}
+                {pickedItem.payload.note ? (
+                  <p className="map-spotlight-note">{pickedItem.payload.note}</p>
+                ) : (
+                  <button
+                    type="button"
+                    className="map-spotlight-note-empty"
+                    onClick={() => openEditItem(pickedItem)}
+                  >
+                    Add a note about this pick...
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="map-spotlight-close"
-                  aria-label="Dismiss pick"
-                  onClick={() => setPickedId(null)}
-                >
-                  <X size={16} strokeWidth={2.2} aria-hidden="true" />
-                </button>
-              </div>
-            </motion.div>
-          )}
+
+                {pickedItem.payload.link && (
+                  <a
+                    href={pickedItem.payload.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="queue-link-pill"
+                  >
+                    <ExternalLink size={13} strokeWidth={2.3} aria-hidden="true" />
+                    <span>Open on {pickedItem.payload.platform || 'Link'}</span>
+                  </a>
+                )}
+
+                <div className="map-spotlight-actions">
+                  <div className="map-spotlight-primary-actions">
+                    {pickedItem.row.status === 'queued' ? (
+                      <button
+                        type="button"
+                        className="map-action-pill sage"
+                        disabled={busyId === pickedItem.row.id}
+                        onClick={() => void handleSetStatus(pickedItem, 'in_progress')}
+                      >
+                        <Play size={12} fill="currentColor" aria-hidden="true" />
+                        <span>Start {mediaMeta.verb === 'Listen' ? 'Listening' : 'Watching'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="map-action-pill sage"
+                        disabled={busyId === pickedItem.row.id}
+                        onClick={() => void handleSetStatus(pickedItem, 'done')}
+                      >
+                        <Check size={13} strokeWidth={2.6} aria-hidden="true" />
+                        <span>Mark Done</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="map-action-pill queue-spin-btn ready"
+                      disabled={spinPool.length < 2}
+                      onClick={handlePickRandom}
+                    >
+                      <Shuffle size={12} strokeWidth={2.3} aria-hidden="true" />
+                      <span>Spin Again</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="map-action-pill"
+                      disabled={busyId === pickedItem.row.id}
+                      onClick={() => openEditItem(pickedItem)}
+                    >
+                      <Pencil size={12} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })()}
         </AnimatePresence>
 
         {loading ? (

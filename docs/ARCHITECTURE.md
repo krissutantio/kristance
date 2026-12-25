@@ -31,6 +31,12 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 - **Native vlog camera (`src/components/ClipRecorderModal.tsx`):** Floating circular **Flash** and **Flip** buttons + centered circular shutter button that morphs into a stop square while recording. Selfie mode provides a warm-white **Front Screen Flash** OLED glow frame; rear mode attempts WebKit `torch` constraints via `applyConstraints()` with automatic cleanup and a calm fallback note if Safari does not expose the rear LED torch on that camera.
 
+## V2 Step 7 architecture: Per-Partner Interaction Counter & Weekly Cozy Cup
+
+- `supabase/migrations/017_v2_weekly_competition.sql`: Creates `public.partner_weekly_stats` (composite PK `(couple_id, week_key, user_id)` using UTC Monday `YYYY-MM-DD` keys) and `security invoker` RPC `increment_weekly_stat(...)` with explicit `authenticated` + `service_role` grants, self-write RLS (`user_id = auth.uid()`), paired-couple reads, and Realtime sync.
+- `src/lib/weeklyStats.ts` & `src/lib/weeklyStatsApi.ts`: Pure UTC week math, weighted scoring (cuddles capped at 100 pts/week while raw counts stay unlimited), head-to-head percentage split, completed-week crown calculation, and non-blocking `trackWeeklyStat()` helper wired across `PetsScreen`, `TodayScreen`, and `OotdScreen`.
+- `src/components/WeeklyCompetitionCard.tsx`: Rendered atop **Pets → Stats** with `This Week | Last Week | All Time` toggle, Two-Tone tug-of-war bar, all-time crown counts, last week's champ callout, hairline-divided 7-category breakdown, and optimistic live cuddle bumping.
+
 ## V2 Step 6 (Idea #3) architecture: Shared Watch / Listen Queue
 
 - `supabase/migrations/016_v2_watch_queue.sql`: Creates `public.watch_queue_items` (`media_type`: `'movie' | 'show' | 'music' | 'podcast' | 'video'`, `status`: `'queued' | 'in_progress' | 'done'`, encrypted `payload_ciphertext` + `payload_iv` holding title, note, sanitized link, platform, episode/progress, and per-partner 1–5 star ratings) with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync.

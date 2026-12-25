@@ -5657,3 +5657,203 @@ details.sub-panel summary {
   border-color: var(--primary-border);
   color: var(--primary-pressed);
 }
+
+/* Watch Queue Spin Spotlight Card */
+
+.queue-spotlight {
+  border-radius: 16px;
+  border: 1px solid var(--amber-border);
+  background: linear-gradient(180deg, var(--amber-soft) 0%, var(--surface) 100%);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-spotlight-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+/* V2 Step 7: Weekly Cozy Cup Competition Card */
+
+.cup-card {
+  gap: 12px;
+}
+
+.cup-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px 0;
+}
+
+.cup-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cup-side.mine {
+  align-items: flex-start;
+}
+
+.cup-side.partner {
+  align-items: flex-end;
+}
+
+.cup-side-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.cup-side-score {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.cup-side.mine .cup-side-score {
+  color: var(--primary-pressed);
+}
+
+.cup-side.partner .cup-side-score {
+  color: var(--sage-text);
+}
+
+.cup-vs-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.cup-bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--surface-soft);
+  gap: 2px;
+}
+
+.cup-bar-mine {
+  background: var(--primary);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  transition: width 0.28s ease;
+}
+
+.cup-bar-partner {
+  background: var(--sage);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  transition: width 0.28s ease;
+}
+
+.cup-lead-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+}
+
+.cup-crowns-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cup-last-champ {
+  opacity: 0.9;
+}
+
+.cup-table {
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+}
+
+.cup-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cup-row:last-child {
+  border-bottom: none;
+}
+
+.cup-val {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.cup-val.mine {
+  text-align: left;
+}
+
+.cup-val.partner {
+  text-align: right;
+}
+
+.cup-val.mine.lead {
+  color: var(--primary-pressed);
+  font-weight: 800;
+}
+
+.cup-val.partner.lead {
+  color: var(--sage-text);
+  font-weight: 800;
+}
+
+.cup-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cup-cat-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cup-cat-pts {
+  font-size: 11px;
+  color: var(--text-muted);
+}

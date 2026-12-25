@@ -65,6 +65,8 @@ import { getLocalDateString } from '../lib/timeline';
 import { PlushieArt } from './PlushieArt';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
+import { WeeklyCompetitionCard } from './WeeklyCompetitionCard';
+import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 
 interface PetsScreenProps {
   couple: Couple;
@@ -161,6 +163,9 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         pendingPetsRef.current += petDelta;
         pendingHeartsRef.current += heartDelta;
       });
+    if (petDelta > 0) {
+      void trackWeeklyStat(couple.id, { cuddles: petDelta });
+    }
   };
 
   useEffect(() => {
@@ -286,6 +291,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       setLocalHeartsBump(0);
       writeOfflineCache(cacheKey, updated);
       setFeedBurstKey((k) => k + 1);
+      void trackWeeklyStat(couple.id, { feeds: fedCount, cuddles: petDelta });
       if (message) {
         showToast(`${message} (+${formatHeartCount(heartsEarned)} ❤️)`);
         fireCozyConfetti();
@@ -405,6 +411,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       writeOfflineCache(cacheKey, updated);
       fireCozyConfetti();
       showToast(`${upgrade.label} upgraded to Lv ${newLevel}!`);
+      if (petDelta > 0) void trackWeeklyStat(couple.id, { cuddles: petDelta });
     } catch (err) {
       pendingPetsRef.current += petDelta;
       pendingHeartsRef.current += heartDelta;
@@ -443,6 +450,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       setNowMs(Date.now());
       fireCozyConfetti();
       showToast(`Collected +${formatHeartCount(collected)} ❤️ from Music Box!`);
+      if (petDelta > 0) void trackWeeklyStat(couple.id, { cuddles: petDelta });
     } catch (err) {
       pendingPetsRef.current += petDelta;
       pendingHeartsRef.current += heartDelta;
@@ -848,7 +856,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           className={`seg-btn ${panelTab === 'streak' ? 'active' : ''}`}
           onClick={() => setPanelTab('streak')}
         >
-          Streak
+          Stats
         </button>
       </div>
 
@@ -1128,7 +1136,14 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       )}
 
       {panelTab === 'streak' && (
-        <section className="card streak-card">
+        <>
+          <WeeklyCompetitionCard
+            couple={couple}
+            profile={profile}
+            partner={partner}
+            localPendingCuddles={localPetBump}
+          />
+          <section className="card streak-card">
           <div className="card-header">
             <div>
               <h2 className="card-title">Both-Partner Daily Streak</h2>
@@ -1193,6 +1208,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             Both finish 5 daily tasks (1 OOTD · 2 hourly clips · 2 feeds) to grow the streak.
           </p>
         </section>
+        </>
       )}
     </>
   );

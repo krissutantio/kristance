@@ -12,6 +12,7 @@ import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
 import { Portal } from './Portal';
+import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 
 interface OotdScreenProps {
   profile: Profile;
@@ -573,6 +574,9 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               })
               .catch(() => {});
             void notifyPartnerActivity('new_ootd');
+            if (!myTodayPost) {
+              void trackWeeklyStat(couple.id, { ootds: 1 });
+            }
           }}
           onClose={() => setPendingFile(null)}
         />

@@ -4,6 +4,22 @@ This guide covers putting **Kristance** online for free using **Cloudflare Pages
 
 ---
 
+## V2 Step 7: Weekly Cozy Cup (Per-Partner Competition) Setup (1 minute)
+
+No Edge Function redeploy needed!
+
+### 1. Push to GitHub
+```bash
+git push
+```
+
+### 2. Run the Weekly Competition database script
+1. Open **Supabase** → **SQL Editor** → **New query**.
+2. Paste [supabase/migrations/017_v2_weekly_competition.sql](../supabase/migrations/017_v2_weekly_competition.sql) and click **Run**.
+   *(Creates `public.partner_weekly_stats` and atomic `increment_weekly_stat()` RPC with explicit `authenticated` + `service_role` grants, self-write RLS, and Realtime sync.)*
+
+---
+
 ## V2 Step 6 (Idea #3): Shared Watch / Listen Queue Setup (1 minute)
 
 No Edge Function redeploy needed (the `'watch_queue'` alert was already added in Step 4)!

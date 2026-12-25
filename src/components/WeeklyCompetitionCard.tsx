@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Crown, Trophy } from 'lucide-react';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
+import { supabase, type Couple, type PartnerWeeklyStatRow, type Profile } from '../lib/supabase';
+import {
+  WEEKLY_STAT_CATEGORIES,
+  computeHeadToHead,
+  computeWeeklyCrowns,
+  emptyWeeklyCounts,
+  formatWeekRange,
+  formatWeekTimeRemaining,
+  getPreviousWeekKey,
+  getUtcWeekKey,
+  sumWeeklyCounts,
+} from '../lib/weeklyStats';
+import { fetchCoupleWeeklyStats } from '../lib/weeklyStatsApi';
+
+interface WeeklyCompetitionCardProps {
+  couple: Couple;
+  profile: Profile;
+  partner: Profile | null;
+  localPendingCuddles?: number;
+}
+
+type CupRange = 'this' | 'last' | 'all';
+
+export function WeeklyCompetitionCard({
+  couple,
+  profile,
+  partner,
+  localPendingCuddles = 0,
+}: WeeklyCompetitionCardProps) {
+  const cacheKey = `weekly_stats:${couple.id}`;
+  const [rows, setRows] = useState<PartnerWeeklyStatRow[]>(() =>
+    readOfflineCache<PartnerWeeklyStatRow[]>(cacheKey) ?? [],
+  );
+  const [range, setRange] = useState<CupRange>('this');
+  const [loading, setLoading] = useState(() => !readOfflineCache<PartnerWeeklyStatRow[]>(cacheKey));
+  const [setupNeeded, setSetupNeeded] = useState(false);
+
+  const currentWeekKey = useMemo(() => getUtcWeekKey(), []);
+  const lastWeekKey = useMemo(() => getPreviousWeekKey(currentWeekKey), [currentWeekKey]);
+  const partnerId = partner?.id ?? null;
+
+  const refresh = useCallback(async () => {
+    if (!supabase) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const next = await fetchCoupleWeeklyStats(couple.id);
+      setRows(next);
+      setSetupNeeded(false);
+      writeOfflineCache(cacheKey, next);
+    } catch {
+      if (rows.length === 0) {
+        setSetupNeeded(true);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [couple.id, cacheKey, rows.length]);
+
+  useEffect(() => {
+    void refresh();
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel(`weekly-stats-${couple.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'partner_weekly_stats',
+          filter: `couple_id=eq.${couple.id}`,
+        },
+        (payload) => {
+          const incoming = payload.new as PartnerWeeklyStatRow | undefined;
+          if (!incoming || !incoming.week_key || !incoming.user_id) return;
+          setRows((prev) => {
+            const next = [
+              incoming,
+              ...prev.filter(
+                (r) => !(r.week_key === incoming.week_key && r.user_id === incoming.user_id),
+              ),
+            ];
+            writeOfflineCache(cacheKey, next);
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [couple.id, cacheKey]);
+
+  const { myCounts, partnerCounts } = useMemo(() => {
+    const mineRows =
+      range === 'this'
+        ? rows.filter((r) => r.user_id === profile.id && r.week_key === currentWeekKey)
+        : range === 'last'
+          ? rows.filter((r) => r.user_id === profile.id && r.week_key === lastWeekKey)
+          : rows.filter((r) => r.user_id === profile.id);
+
+    const partnerRows =
+      !partnerId
+        ? []
+        : range === 'this'
+          ? rows.filter((r) => r.user_id === partnerId && r.week_key === currentWeekKey)
+          : range === 'last'
+            ? rows.filter((r) => r.user_id === partnerId && r.week_key === lastWeekKey)
+            : rows.filter((r) => r.user_id === partnerId);
+
+    const mine = sumWeeklyCounts(mineRows.length > 0 ? mineRows : [emptyWeeklyCounts()]);
+    if (localPendingCuddles > 0 && (range === 'this' || range === 'all')) {
+      mine.cuddles += localPendingCuddles;
+    }
+    const theirs = sumWeeklyCounts(partnerRows.length > 0 ? partnerRows : [emptyWeeklyCounts()]);
+    return { myCounts: mine, partnerCounts: theirs };
+  }, [rows, range, profile.id, partnerId, currentWeekKey, lastWeekKey, localPendingCuddles]);
+
+  const h2h = useMemo(
+    () => computeHeadToHead(myCounts, partnerCounts),
+    [myCounts, partnerCounts],
+  );
+
+  const crowns = useMemo(
+    () => computeWeeklyCrowns(rows, currentWeekKey, profile.id, partnerId),
+    [rows, currentWeekKey, profile.id, partnerId],
+  );
+
+  const myName = profile.display_name;
+  const partnerName = partner?.display_name ?? 'Partner';
+
+  const subtitle =
+    range === 'this'
+      ? formatWeekRange(currentWeekKey)
+      : range === 'last'
+        ? formatWeekRange(lastWeekKey)
+        : 'All recorded weeks';
+
+  const leadText =
+    h2h.myScore === 0 && h2h.partnerScore === 0
+      ? range === 'this'
+        ? 'No points yet this week — cuddle a kiddo to kick it off!'
+        : 'No activity recorded for this range yet.'
+      : h2h.leader === 'me'
+        ? range === 'this'
+          ? `You're leading by ${h2h.diff} pts!`
+          : `You won by ${h2h.diff} pts!`
+        : h2h.leader === 'partner'
+          ? range === 'this'
+            ? `${partnerName} leads by ${h2h.diff} pts — time to cuddle the kids!`
+            : `${partnerName} won by ${h2h.diff} pts!`
+          : 'All tied up — neck and neck!';
+
+  return (
+    <section className="card cup-card">
+      <div className="card-header" style={{ alignItems: 'center' }}>
+        <div style={{ minWidth: 0 }}>
+          <h2 className="card-title inline-icon" style={{ gap: 6 }}>
+            <Trophy size={17} strokeWidth={2.2} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+            <span>Weekly Cozy Cup</span>
+          </h2>
+          <p className="card-desc">{subtitle}</p>
+        </div>
+        {range === 'this' && (
+          <span className="badge badge-soft">{formatWeekTimeRemaining()}</span>
+        )}
+      </div>
+
+      <div className="segmented-3" role="tablist" aria-label="Competition period">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={range === 'this'}
+          className={`seg-btn ${range === 'this' ? 'active' : ''}`}
+          onClick={() => setRange('this')}
+        >
+          This Week
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={range === 'last'}
+          className={`seg-btn ${range === 'last' ? 'active' : ''}`}
+          onClick={() => setRange('last')}
+        >
+          Last Week
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={range === 'all'}
+          className={`seg-btn ${range === 'all' ? 'active' : ''}`}
+          onClick={() => setRange('all')}
+        >
+          All Time
+        </button>
+      </div>
+
+      {setupNeeded ? (
+        <p className="helper-text" style={{ textAlign: 'center', padding: '8px 0' }}>
+          Run <code>017_v2_weekly_competition.sql</code> in Supabase SQL Editor to start tracking weekly scores!
+        </p>
+      ) : loading ? (
+        <p className="helper-text" style={{ textAlign: 'center', padding: '10px 0' }}>
+          Loading weekly scores...
+        </p>
+      ) : (
+        <>
+          <div className="cup-versus">
+            <div className="cup-side mine">
+              <span className="cup-side-name">{myName}</span>
+              <span className="cup-side-score">{h2h.myScore}</span>
+            </div>
+            <span className="cup-vs-label">vs</span>
+            <div className="cup-side partner">
+              <span className="cup-side-name">{partnerName}</span>
+              <span className="cup-side-score">{h2h.partnerScore}</span>
+            </div>
+          </div>
+
+          <div className="cup-bar" aria-label={`${myName} ${h2h.myPct}% vs ${partnerName} ${h2h.partnerPct}%`}>
+            <div className="cup-bar-mine" style={{ width: `${h2h.myPct}%` }} />
+            <div className="cup-bar-partner" style={{ width: `${h2h.partnerPct}%` }} />
+          </div>
+
+          <p className="cup-lead-text">{leadText}</p>
+
+          {(crowns.myCrowns > 0 || crowns.partnerCrowns > 0 || crowns.lastWeekWinner) && (
+            <div className="cup-crowns-strip">
+              <span className="inline-icon" style={{ gap: 4 }}>
+                <Crown size={13} strokeWidth={2.2} style={{ color: 'var(--amber)' }} aria-hidden="true" />
+                <span>
+                  {myName}: <strong>{crowns.myCrowns}</strong> · {partnerName}:{' '}
+                  <strong>{crowns.partnerCrowns}</strong>
+                </span>
+              </span>
+              {crowns.lastWeekWinner && (
+                <span className="cup-last-champ">
+                  Last wk:{' '}
+                  <strong>
+                    {crowns.lastWeekWinner === 'me'
+                      ? myName
+                      : crowns.lastWeekWinner === 'partner'
+                        ? partnerName
+                        : 'Tie'}
+                  </strong>
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="cup-table">
+            {WEEKLY_STAT_CATEGORIES.map(({ key, label, pointsLabel }) => {
+              const myVal = myCounts[key];
+              const pVal = partnerCounts[key];
+              const myLeads = myVal > pVal;
+              const pLeads = pVal > myVal;
+              return (
+                <div key={key} className="cup-row">
+                  <span className={`cup-val mine ${myLeads ? 'lead' : ''}`}>{myVal}</span>
+                  <span className="cup-cat">
+                    <span className="cup-cat-label">{label}</span>
+                    <span className="cup-cat-pts">{pointsLabel}</span>
+                  </span>
+                  <span className={`cup-val partner ${pLeads ? 'lead' : ''}`}>{pVal}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="helper-text" style={{ textAlign: 'center' }}>
+            Resets every Monday (UTC) · Cuddles cap at 100 pts/week so every moment counts.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

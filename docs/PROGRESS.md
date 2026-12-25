@@ -32,10 +32,17 @@
 
 ## Post-v1 wishlist (do not build until requested)
 
-- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue ✅** → **Per-Partner Interaction Counter & Weekly Competition (#2, next)** → **Keepsake Visit Video (#3)** → **Open-When Capsules (#4)**.
-- **Per-partner interaction counter & weekly competition** — Track how much each person interacts with the plushie kiddos (cuddles, feeds, bubbles, etc.) and other app moments, with a cozy weekly head-to-head leaderboard.
+- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue ✅** → **Per-Partner Interaction Counter & Weekly Competition ✅** → **Keepsake Visit Video (next)** → **Open-When Capsules**.
 
 ## Changelog
+
+### 2026-12-24 — Watch Queue Spin Spotlight + V2 Step 7: Weekly Cozy Cup Competition
+- **Watch Queue Spin Spotlight Card (`src/components/WatchQueuePanel.tsx`):** Upgraded **Pick for us** so spinning reveals a full **Tonight's Pick** Spotlight Card right above the list (mirroring Memory Map's spotlight UX) with the note/description first, media badge, optional Open Link pill, **Start Watching/Listening** (or **Mark Done**), **Spin Again**, and **Edit** — without auto-expanding a duplicate list row below.
+- **Per-Partner Interaction Counter & Weekly Cozy Cup (`017_v2_weekly_competition.sql`, `weeklyStats.ts`, `weeklyStatsApi.ts`, `WeeklyCompetitionCard.tsx`):**
+  - Added `public.partner_weekly_stats` and atomic `increment_weekly_stat()` RPC (self-write RLS, explicit `authenticated` + `service_role` grants, Realtime sync).
+  - Pure week math (`UTC Mon–Sun`), weighted scoring (`Cuddles +1 cap 100/wk · Feeds +3 · Check-ins +4 · Doodles +6 · Clips +8 · OOTD & Daily Q +10`), head-to-head tug-of-war bar, completed-week crowns, and last week's champion.
+  - Wired non-blocking tracking across `PetsScreen` (`cuddles`, `feeds`), `TodayScreen` (`clips`, `checkins`, `questions` guarded against edits, `doodles`), and `OotdScreen` (`ootds` guarded once-a-day).
+  - Placed **Weekly Cozy Cup** right inside **Pets → Stats** above the existing Both-Partner Daily Streak card with `This Week | Last Week | All Time` switcher and live local cuddle bump.
 
 ### 2026-12-24 — V2 Step 6 (Idea #3): Shared Watch / Listen Queue
 - Added `supabase/migrations/016_v2_watch_queue.sql` (`public.watch_queue_items` with explicit `authenticated` + `service_role` grants, paired-couple RLS, and Realtime sync) and `WatchQueueRow` in `src/lib/supabase.ts`. *(No Edge Function redeploy needed — `'watch_queue'` alerts were already deployed in Step 4!)*

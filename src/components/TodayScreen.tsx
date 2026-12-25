@@ -53,6 +53,7 @@ import { MomentDeck } from './MomentDeck';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
 import { PulseSheetModal } from './PulseSheetModal';
+import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 
 interface TodayScreenProps {
   profile: Profile;
@@ -946,6 +947,7 @@ export function TodayScreen({
               })
               .catch(() => {});
             void notifyPartnerActivity('new_clip');
+            void trackWeeklyStat(couple.id, { clips: 1 });
           }}
           onClose={() => setRecordHour(null)}
         />
@@ -1031,6 +1033,7 @@ export function TodayScreen({
             setMyFreshCheckinKind(kind);
             const prev = readOfflineCache<PartnerCheckinRow[]>(`checkins:${couple.id}`) ?? [];
             writeOfflineCache(`checkins:${couple.id}`, [row, ...prev.filter((r) => r.id !== row.id)].slice(0, 10));
+            void trackWeeklyStat(couple.id, { checkins: 1 });
           }}
           onClose={() => setPulseOpen(false)}
         />
@@ -1046,6 +1049,9 @@ export function TodayScreen({
           answers={dailyQAnswers}
           onRefresh={() => void refreshDailyQuestions()}
           onAnswerSaved={(saved) => {
+            const alreadyAnswered = dailyQAnswers.some(
+              (r) => r.question_date === saved.question_date && r.user_id === saved.user_id,
+            );
             setDailyQAnswers((prev) => {
               const next = [
                 saved,
@@ -1058,6 +1064,9 @@ export function TodayScreen({
               writeOfflineCache(`daily_questions:${couple.id}`, next);
               return next;
             });
+            if (!alreadyAnswered) {
+              void trackWeeklyStat(couple.id, { questions: 1 });
+            }
           }}
           onRewardToast={(msg) => {
             setRewardToast(msg);
@@ -1082,6 +1091,7 @@ export function TodayScreen({
               writeOfflineCache(`doodles:${couple.id}`, next);
               return next;
             });
+            void trackWeeklyStat(couple.id, { doodles: 1 });
           }}
           onDoodleUpdated={(updated) => {
             setDoodles((prev) => {

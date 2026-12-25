@@ -230,6 +230,20 @@ export interface WatchQueueRow {
   updated_at: string;
 }
 
+export interface PartnerWeeklyStatRow {
+  couple_id: string;
+  week_key: string;
+  user_id: string;
+  cuddles: number;
+  feeds: number;
+  clips: number;
+  ootds: number;
+  questions: number;
+  doodles: number;
+  checkins: number;
+  updated_at: string;
+}
+
 export const MEDIA_BUCKET = 'couple-media';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
