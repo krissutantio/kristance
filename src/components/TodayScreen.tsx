@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, PenTool, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, PenTool, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { sendEmojiReaction, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
@@ -49,6 +49,7 @@ import { DailyQuestionFlyer } from './DailyQuestionFlyer';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
+import { DatePickerModal } from './DatePickerModal';
 import { DoodleSheetModal } from './DoodleSheetModal';
 import { MomentDeck } from './MomentDeck';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
@@ -106,6 +107,7 @@ export function TodayScreen({
     initialPanel?: 'none' | 'reactions' | 'reply';
   } | null>(null);
   const [playingDay, setPlayingDay] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [pulseOpen, setPulseOpen] = useState(false);
   const [dailyQOpen, setDailyQOpen] = useState(false);
   const [dailyQAnswers, setDailyQAnswers] = useState<DailyQuestionAnswerRow[]>([]);
@@ -840,7 +842,13 @@ export function TodayScreen({
 
   const flyerKey = `${todayDate}:${todayDailyQState}`;
   const anyModalOpen = Boolean(
-    viewingClip || playingDay || recordHour !== null || pulseOpen || dailyQOpen || doodleOpen,
+    viewingClip ||
+      playingDay ||
+      recordHour !== null ||
+      pulseOpen ||
+      dailyQOpen ||
+      doodleOpen ||
+      calendarOpen,
   );
   const showDailyQFlyer =
     !loading &&
@@ -928,7 +936,15 @@ export function TodayScreen({
           >
             <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
           </button>
-          <span className="date-label">{formatDateHeader(selectedDate, todayDate)}</span>
+          <button
+            type="button"
+            className="date-label-btn"
+            aria-label="Open calendar to switch date"
+            onClick={() => setCalendarOpen(true)}
+          >
+            <CalendarDays size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span>{formatDateHeader(selectedDate, todayDate)}</span>
+          </button>
           <button
             type="button"
             className="date-arrow"
@@ -989,7 +1005,9 @@ export function TodayScreen({
           captions={captions}
           reactions={reactions}
           aesKey={aesKey}
-          paused={Boolean(viewingClip || playingDay || recordHour !== null || doodleOpen)}
+          paused={Boolean(
+            viewingClip || playingDay || recordHour !== null || doodleOpen || calendarOpen,
+          )}
           totalClipsCount={chronologicalClips.length}
           onOpenClip={(clip, initialPanel) => setViewingClip({ clip, initialPanel })}
           onQuickReact={handleQuickReact}
@@ -1061,6 +1079,17 @@ export function TodayScreen({
           onReactionDeleted={handleReactionDeleted}
           onClipDeleted={handleClipDeleted}
           onClose={() => setPlayingDay(false)}
+        />
+      )}
+
+      {calendarOpen && (
+        <DatePickerModal
+          coupleId={couple.id}
+          myTz={myTz}
+          selectedDate={selectedDate}
+          todayDate={todayDate}
+          onSelectDate={(dateStr) => setSelectedDate(dateStr)}
+          onClose={() => setCalendarOpen(false)}
         />
       )}
 

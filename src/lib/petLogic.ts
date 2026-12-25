@@ -727,7 +727,7 @@ export const CARE_UPGRADES: CareUpgradeItem[] = [
     id: 'soft_paws',
     label: 'Fluffier Hugs',
     subtitle: 'Every tap gives extra cozy warmth',
-    effectLabel: '+1 ❤️ per cuddle tap',
+    effectLabel: '+1 heart per cuddle tap',
     baseCost: 15,
     costGrowth: 1.65,
     maxLevel: 25,
@@ -735,8 +735,8 @@ export const CARE_UPGRADES: CareUpgradeItem[] = [
   {
     id: 'cozy_blanket',
     label: 'Heart Magnet',
-    subtitle: 'Answering ❤️ requests pays huge',
-    effectLabel: '+5 ❤️ per ❤️ request bubble',
+    subtitle: 'Answering cuddle requests pays huge',
+    effectLabel: '+5 hearts per cuddle bubble',
     baseCost: 30,
     costGrowth: 1.7,
     maxLevel: 20,
@@ -745,7 +745,7 @@ export const CARE_UPGRADES: CareUpgradeItem[] = [
     id: 'snack_crumb_joy',
     label: 'Happy Tummies',
     subtitle: 'Bigger joy every time you share a snack',
-    effectLabel: '+15 ❤️ per snack fed',
+    effectLabel: '+15 hearts per snack fed',
     baseCost: 45,
     costGrowth: 1.75,
     maxLevel: 15,
@@ -753,8 +753,8 @@ export const CARE_UPGRADES: CareUpgradeItem[] = [
   {
     id: 'lullaby_box',
     label: 'Music Box',
-    subtitle: 'Crew gathers ❤️ while you are away (12h cap)',
-    effectLabel: '+2 ❤️/min while away',
+    subtitle: 'Crew gathers hearts while you are away (12h cap)',
+    effectLabel: '+2 hearts/min while away',
     baseCost: 60,
     costGrowth: 1.8,
     maxLevel: 20,
@@ -762,8 +762,8 @@ export const CARE_UPGRADES: CareUpgradeItem[] = [
   {
     id: 'snuggle_pile',
     label: 'Snuggle Pile',
-    subtitle: 'All 10 kids multiply every ❤️ together',
-    effectLabel: '+25% to all ❤️ earned',
+    subtitle: 'All 10 kids multiply every heart together',
+    effectLabel: '+25% to all hearts earned',
     baseCost: 180,
     costGrowth: 2.1,
     maxLevel: 10,
@@ -849,7 +849,7 @@ export function computeCareUpgradePurchase(params: {
   const cost = getCareUpgradeCost(upgrade.id, currentLevel);
   if (params.heartsCount < cost) {
     throw new Error(
-      `Need ${formatHeartCount(cost)} ❤️ for ${upgrade.label} (${formatHeartCount(params.heartsCount)} available).`,
+      `Need ${formatHeartCount(cost)} hearts for ${upgrade.label} (${formatHeartCount(params.heartsCount)} available).`,
     );
   }
   const newLevel = currentLevel + 1;

@@ -197,7 +197,7 @@ export async function awardClipPosted(
     : `+${reward.foodEarned} snacks! (${taskRes.userTaskCount}/5 daily)`;
 
   if (taskRes.streakIncremented) {
-    message = `🔥 ${taskRes.nextStreakDays}-day streak! ${message}`;
+    message = `${taskRes.nextStreakDays}-day streak! ${message}`;
   }
   message += formatUnlockSuffix(allNewUnlocks);
 
@@ -263,7 +263,7 @@ export async function awardOotdPosted(
 
   let message = `OOTD reward! +${reward.foodEarned} snacks! (${taskRes.userTaskCount}/5 daily)`;
   if (taskRes.streakIncremented) {
-    message = `🔥 ${taskRes.nextStreakDays}-day streak! ${message}`;
+    message = `${taskRes.nextStreakDays}-day streak! ${message}`;
   }
   message += formatUnlockSuffix(taskRes.newlyUnlockedIds);
 
@@ -383,7 +383,7 @@ export async function feedPetCrew(
 
   let message: string | null = null;
   if (streakIncremented) {
-    message = `🔥 ${workingStreakDays}-day couple streak!${formatUnlockSuffix(allNewUnlocks)}`;
+    message = `${workingStreakDays}-day couple streak!${formatUnlockSuffix(allNewUnlocks)}`;
   } else if (allNewUnlocks.length > 0) {
     message = `Crew milestone!${formatUnlockSuffix(allNewUnlocks)}`;
   }

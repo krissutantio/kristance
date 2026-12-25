@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Download, Star, Trash2 } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { formatBytes, saveBlobToDevice } from '../lib/media';
@@ -8,6 +9,7 @@ import { formatError, type OotdPostRow, type OotdReactionRow, type Profile } fro
 import { daysUntilExpiry } from '../lib/timeline';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { Portal } from './Portal';
 
 export interface DecryptedOotdReaction {
   row: OotdReactionRow;
@@ -58,6 +60,19 @@ export function OotdViewerModal({
   const [deleting, setDeleting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showStatus = (msg: string, ms = 1600) => {
+    setStatusMsg(msg);
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => setStatusMsg(null), ms);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -101,6 +116,7 @@ export function OotdViewerModal({
         void warmMediaCache([post.storage_path]);
       }
       onFavoriteChanged(updated);
+      showStatus(nextFav ? 'Favorited!' : 'Removed from favorites');
     } catch (err) {
       setError(formatError(err, 'Could not update favorite.'));
     } finally {
@@ -144,9 +160,9 @@ export function OotdViewerModal({
     setStatusMsg(null);
     const outcome = await saveBlobToDevice(photoBlob, `kristance-ootd-${post.local_date}.jpg`);
     if (outcome === 'shared') {
-      setStatusMsg('Opened Share Sheet — tap "Save Image" to add to Photos.');
+      showStatus('Opened Share Sheet');
     } else if (outcome === 'downloaded') {
-      setStatusMsg('Saved image to device.');
+      showStatus('Saved image');
     }
   };
 
@@ -181,7 +197,22 @@ export function OotdViewerModal({
       }
     >
       {error && <div className="notice notice-danger">{error}</div>}
-      {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
+      <Portal>
+        <AnimatePresence>
+          {statusMsg && (
+            <motion.div
+              className="sheet-toast-pill"
+              role="status"
+              initial={{ opacity: 0, y: 12, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              transition={{ duration: 0.16 }}
+            >
+              {statusMsg}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
 
       <div className="photo-frame">
         {loading && <div className="video-loading-overlay">Decrypting photo...</div>}

@@ -7656,3 +7656,239 @@ details.sub-panel summary {
     animation: none;
   }
 }
+
+/* iOS Live Status Bar Sampling Probe */
+
+.ios-statusbar-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(env(safe-area-inset-top), 2px);
+  background: var(--bg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Clickable Date Label & Calendar Date Picker on Today */
+
+.date-label-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.date-label-btn:active {
+  background: var(--surface-soft);
+}
+
+.cal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 215;
+  background: var(--backdrop-scrim);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.cal-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  color: var(--text);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-top: 1px solid var(--border);
+  padding: 6px 16px max(env(safe-area-inset-bottom), 18px);
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cal-month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  min-width: 146px;
+  text-align: center;
+}
+
+.cal-nav-btn,
+.cal-close-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-day-blank {
+  height: 44px;
+}
+
+.cal-day {
+  appearance: none;
+  position: relative;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cal-day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.cal-day:active:not(:disabled) {
+  background: var(--surface-soft);
+}
+
+.cal-day.today {
+  border-color: var(--primary-border);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.cal-day.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 800;
+}
+
+.cal-day-dot {
+  position: absolute;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.cal-day.selected .cal-day-dot {
+  background: var(--on-primary);
+}
+
+.cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cal-legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.cal-today-btn {
+  appearance: none;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+/* Non-Shifting Floating Confirmation Pill inside Modals */
+
+.sheet-toast-pill {
+  position: fixed;
+  left: 50%;
+  bottom: max(env(safe-area-inset-bottom), 28px);
+  transform: translateX(-50%);
+  z-index: 260;
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+  pointer-events: none;
+}

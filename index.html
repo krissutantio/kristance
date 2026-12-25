@@ -10,7 +10,6 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Kristance" />
-    <meta id="kristance-theme-color" name="theme-color" content="#0b1324" />
     <script>
       (function () {
         try {
@@ -27,10 +26,11 @@
           var color = dark ? pair[1] : pair[0];
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.backgroundColor = color;
-          var meta = document.getElementById('kristance-theme-color');
-          if (meta) {
-            meta.setAttribute('content', color);
-          }
+          document.addEventListener('DOMContentLoaded', function () {
+            if (document.body) document.body.style.backgroundColor = color;
+            var probe = document.getElementById('ios-statusbar-probe');
+            if (probe) probe.style.backgroundColor = color;
+          });
         } catch (e) {}
       })();
     </script>
@@ -40,6 +40,7 @@
     <title>Kristance</title>
   </head>
   <body>
+    <div id="ios-statusbar-probe" class="ios-statusbar-probe" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

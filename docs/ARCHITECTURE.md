@@ -33,7 +33,8 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 
 ## Wave B architecture: Today & Emotional Moments + iOS Status Bar Sync
 
-- `index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/styles/app.css`: Uses `apple-mobile-web-app-status-bar-style="default"` with a single persistent `meta#kristance-theme-color` updated in-place (plus rAF repaint flush) and solid `var(--bg)` on `.ios-topbar` (moving `--ambient-glow` onto `.ios-content`) so the iOS status bar and top header match pixel-for-pixel across all 4 themes.
+- `index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/styles/app.css`: Removes static `manifest.background_color` and `<meta name="theme-color">` so iOS 26 standalone PWAs use live DOM background sampling instead of locking onto the launch `#0b1324` hex; updates `html`, `body`, and a top-edge `#ios-statusbar-probe` strip synchronously on every theme/OS change alongside solid `var(--bg)` on `.ios-topbar`.
+- `src/components/DatePickerModal.tsx`: Bottom frosted calendar sheet triggered by tapping Today's date label, querying recorded clip timestamps for the visible month (cached per month in `offlineCache`) to show activity dots.
 - `src/components/IosSheet.tsx`: Native spring pull-down dismissal plus left-edge horizontal slide-to-go-back (`clientX <= 36`, skipping `<canvas>` touches).
 - `src/lib/pulse.ts` & `src/components/PartnerPulseStrip.tsx`: `getPartnerSkyMood()` maps partner local hour + WMO weather codes to `sunrise | day | golden | rain | snow | night` ambient CSS effects.
 - `src/components/DailyQuestionFlyer.tsx` & `src/components/DailyQuestionSheetModal.tsx`: Floating heart-sealed SVG envelope flies in on Today when the Daily Question is waiting; sheet displays a folded wax-seal envelope (`ready` / `waiting`), spring unfurl reveal, and `GlidingTabs`.

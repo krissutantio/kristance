@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { playCozyPop } from '../lib/cozyAudio';
+import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
+import { supabase } from '../lib/supabase';
+import { getDayUtcBounds } from '../lib/timeline';
+import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
+import { Portal } from './Portal';
+
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+interface DatePickerModalProps {
+  coupleId: string;
+  myTz: string;
+  selectedDate: string;
+  todayDate: string;
+  onSelectDate: (dateStr: string) => void;
+  onClose: () => void;
+}
+
+function parseYm(dateStr: string): { year: number; month: number } {
+  const [y, m] = dateStr.split('-').map((n) => Number.parseInt(n, 10));
+  const now = new Date();
+  return {
+    year: Number.isFinite(y) ? y : now.getFullYear(),
+    month: Number.isFinite(m) ? Math.max(0, Math.min(11, m - 1)) : now.getMonth(),
+  };
+}
+
+function toLocalYmd(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export function DatePickerModal({
+  coupleId,
+  myTz,
+  selectedDate,
+  todayDate,
+  onSelectDate,
+  onClose,
+}: DatePickerModalProps) {
+  const todayYm = useMemo(() => parseYm(todayDate), [todayDate]);
+  const [view, setView] = useState(() => parseYm(selectedDate));
+  const [activeDays, setActiveDays] = useState<Set<string>>(() => {
+    const initYm = parseYm(selectedDate);
+    const cached = readOfflineCache<string[]>(
+      `clip_days:${coupleId}:${initYm.year}-${initYm.month}:${myTz}`,
+    );
+    return new Set(cached ?? []);
+  });
+
+  const isAtCurrentMonth =
+    view.year > todayYm.year || (view.year === todayYm.year && view.month >= todayYm.month);
+
+  useEffect(() => {
+    let active = true;
+    const cacheKey = `clip_days:${coupleId}:${view.year}-${view.month}:${myTz}`;
+    const cached = readOfflineCache<string[]>(cacheKey);
+    if (cached) {
+      setActiveDays(new Set(cached));
+    } else {
+      setActiveDays(new Set());
+    }
+
+    if (!supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return;
+    }
+
+    const mm = String(view.month + 1).padStart(2, '0');
+    const lastDay = String(new Date(view.year, view.month + 1, 0).getDate()).padStart(2, '0');
+    const startIso = getDayUtcBounds(`${view.year}-${mm}-01`, myTz).startIso;
+    const endIso = getDayUtcBounds(`${view.year}-${mm}-${lastDay}`, myTz).endIso;
+
+    void supabase
+      .from('clips')
+      .select('recorded_at')
+      .eq('couple_id', coupleId)
+      .gte('recorded_at', startIso)
+      .lt('recorded_at', endIso)
+      .then(({ data, error }) => {
+        if (!active || error || !data) return;
+        const found = new Set<string>();
+        for (const row of data as Array<{ recorded_at: string }>) {
+          found.add(toLocalYmd(row.recorded_at, myTz));
+        }
+        setActiveDays(found);
+        writeOfflineCache(cacheKey, [...found]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [coupleId, view.year, view.month, myTz]);
+
+  const cells = useMemo(
+    () => buildMonthCalendarGrid(view.year, view.month),
+    [view.year, view.month],
+  );
+
+  const shiftMonth = (delta: -1 | 1) => {
+    setView((curr) => {
+      const next = new Date(curr.year, curr.month + delta, 1);
+      return { year: next.getFullYear(), month: next.getMonth() };
+    });
+  };
+
+  const handlePick = (dateStr: string) => {
+    playCozyPop();
+    onSelectDate(dateStr);
+    onClose();
+  };
+
+  const showTodayJump = selectedDate !== todayDate || !isAtCurrentMonth;
+
+  return (
+    <Portal>
+      <motion.div
+        className="cal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Choose a day"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        onClick={onClose}
+      >
+        <motion.div
+          className="cal-sheet"
+          initial={{ y: 40, opacity: 0.96 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0, bottom: 0.45 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 90 || info.velocity.y > 420) onClose();
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="sheet-grabber-bar" aria-hidden="true">
+            <span className="sheet-grabber" />
+          </div>
+
+          <div className="cal-header">
+            <div className="cal-month-nav">
+              <button
+                type="button"
+                className="cal-nav-btn"
+                aria-label="Previous month"
+                onClick={() => shiftMonth(-1)}
+              >
+                <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+              <h2 className="cal-title">{formatMonthTitle(view.year, view.month)}</h2>
+              <button
+                type="button"
+                className="cal-nav-btn"
+                aria-label="Next month"
+                disabled={isAtCurrentMonth}
+                onClick={() => shiftMonth(1)}
+              >
+                <ChevronRight size={18} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="cal-close-btn"
+              aria-label="Close calendar"
+              onClick={onClose}
+            >
+              <X size={17} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="cal-weekdays" aria-hidden="true">
+            {WEEKDAYS.map((d, i) => (
+              <span key={i}>{d}</span>
+            ))}
+          </div>
+
+          <div className="cal-grid" role="grid" aria-label={formatMonthTitle(view.year, view.month)}>
+            {cells.map((cell, idx) => {
+              if (!cell.dateStr || cell.day === null) {
+                return <span key={`b-${idx}`} className="cal-day-blank" aria-hidden="true" />;
+              }
+              const dateStr = cell.dateStr;
+              const isFuture = dateStr > todayDate;
+              const isSelected = dateStr === selectedDate;
+              const isToday = dateStr === todayDate;
+              const hasMoments = activeDays.has(dateStr);
+
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  disabled={isFuture}
+                  aria-label={`${dateStr}${hasMoments ? ' (has moments)' : ''}`}
+                  aria-pressed={isSelected}
+                  className={`cal-day ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''} ${
+                    hasMoments ? 'has-dot' : ''
+                  }`}
+                  onClick={() => handlePick(dateStr)}
+                >
+                  <span>{cell.day}</span>
+                  {hasMoments && <span className="cal-day-dot" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="cal-footer">
+            <span className="cal-legend">
+              <span className="cal-legend-dot" aria-hidden="true" />
+              <span>Moments recorded</span>
+            </span>
+
+            {showTodayJump && (
+              <button
+                type="button"
+                className="cal-today-btn"
+                onClick={() => handlePick(todayDate)}
+              >
+                Today
+              </button>
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+    </Portal>
+  );
+}

@@ -1,13 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Check,
+  ChefHat,
+  Coffee,
   Cookie,
+  Crown,
+  Disc3,
   Flame,
+  Flower2,
   Gift,
+  Glasses,
+  Headphones,
   Heart,
+  Layers,
   Lock,
   Music,
+  Palette,
+  PartyPopper,
+  Ribbon,
+  Shirt,
+  Snowflake,
   Sparkles,
+  Sprout,
+  Sun,
   Trophy,
   Users,
   X,
@@ -58,6 +74,7 @@ import {
   type CareUpgradeId,
   type KidTummyInfo,
   type PlushieId,
+  type RoomDecorId,
   type RoomThemeId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
@@ -91,6 +108,56 @@ function UpgradeGlyph({ id }: { id: CareUpgradeId }) {
       return <Music {...props} />;
     case 'snuggle_pile':
       return <Users {...props} />;
+  }
+}
+
+function OutfitGlyph({ id }: { id: string }) {
+  const props = { size: 17, strokeWidth: 2.05, 'aria-hidden': true as const };
+  switch (id) {
+    case 'none':
+      return <Sparkles {...props} />;
+    case 'bow_tie':
+      return <Ribbon {...props} />;
+    case 'scarf':
+      return <Shirt {...props} />;
+    case 'flower_crown':
+      return <Flower2 {...props} />;
+    case 'beret':
+      return <Palette {...props} />;
+    case 'crown':
+      return <Crown {...props} />;
+    case 'beanie':
+      return <Snowflake {...props} />;
+    case 'sunglasses':
+      return <Glasses {...props} />;
+    case 'bucket_hat':
+      return <Sun {...props} />;
+    case 'headphones':
+      return <Headphones {...props} />;
+    case 'party_hat':
+      return <PartyPopper {...props} />;
+    case 'chef_hat':
+      return <ChefHat {...props} />;
+    default:
+      return <Sparkles {...props} />;
+  }
+}
+
+function DecorGlyph({ id }: { id: RoomDecorId }) {
+  const props = { size: 16, strokeWidth: 2.05, 'aria-hidden': true as const };
+  switch (id) {
+    case 'fairy_lights':
+      return <Sparkles {...props} />;
+    case 'cozy_rug':
+      return <Layers {...props} />;
+    case 'potted_plant':
+      return <Sprout {...props} />;
+    case 'tea_table':
+      return <Coffee {...props} />;
+    case 'bookshelf':
+      return <BookOpen {...props} />;
+    case 'record_player':
+      return <Disc3 {...props} />;
   }
 }
 
@@ -137,7 +204,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     setToast(msg);
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
-    }, 4800);
+    }, 2400);
   };
 
   // Tick clock every 30s so passive Music Box hearts update live
@@ -296,11 +363,11 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       void trackWeeklyStat(couple.id, { feeds: fedCount, cuddles: petDelta });
       if (message) {
         playCozyChime();
-        showToast(`${message} (+${formatHeartCount(heartsEarned)} ❤️)`);
+        showToast(`${message} (+${formatHeartCount(heartsEarned)} hearts)`);
         fireCozyConfetti();
       } else if (!targetKidId && fedCount >= 10) {
         playCozyChime();
-        showToast(`All 10 kids are well fed! (+${formatHeartCount(heartsEarned)} ❤️)`);
+        showToast(`All 10 kids are well fed! (+${formatHeartCount(heartsEarned)} hearts)`);
         fireCozyConfetti();
       } else {
         playCozyPop();
@@ -363,7 +430,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         void handleFeed(id);
         return {
           heartsAwarded: careStats.heartsPerSnack,
-          customQuip: `Yum! -1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️`,
+          customQuip: `Yum! -1 snack · +${formatHeartCount(careStats.heartsPerSnack)} hearts`,
         };
       }
       // Out of snacks → still give a sweet cuddle reward
@@ -457,7 +524,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       writeOfflineCache(cacheKey, updated);
       setNowMs(Date.now());
       fireCozyConfetti();
-      showToast(`Collected +${formatHeartCount(collected)} ❤️ from Music Box!`);
+      showToast(`Collected +${formatHeartCount(collected)} hearts from Music Box!`);
       if (petDelta > 0) void trackWeeklyStat(couple.id, { cuddles: petDelta });
     } catch (err) {
       pendingPetsRef.current += petDelta;
@@ -672,19 +739,38 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     ? busy || selectedTummy.isFull || petState.food_count <= 0
     : busy || feedPlan.allAlreadyFed || petState.food_count <= 0;
   const feedIsWellFedState = isCloseup ? selectedTummy.isFull : feedPlan.allAlreadyFed;
-  const feedBtnLabel = isCloseup
-    ? selectedTummy.isFull
-      ? `${featured.name} is full! (3/3)`
-      : petState.food_count <= 0
-        ? `No cookies left for ${featured.name}`
-        : `Feed ${featured.name} (${selectedTummy.level}→${selectedTummy.level + 1}/3 · 1 🍪 · +${formatHeartCount(careStats.heartsPerSnack)} ❤️)`
-    : feedPlan.allAlreadyFed
-      ? `All 10 kids are full! (${totalTummy.current}/${totalTummy.max})`
-      : petState.food_count <= 0
-        ? 'No cookies left — claim basket or post!'
-        : plannedCount === PLUSHIE_ROSTER.length
-          ? `Feed All 10 (+1 bar · 10 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`
-          : `Feed ${plannedCount} ${plannedCount === 1 ? 'Kid' : 'Kids'} (+1 bar · ${plannedCount} 🍪 · +${formatHeartCount(plannedHearts)} ❤️)`;
+  const feedBtnContent = isCloseup ? (
+    selectedTummy.isFull ? (
+      <span>{featured.name} is full! (3/3)</span>
+    ) : petState.food_count <= 0 ? (
+      <span>No cookies left for {featured.name}</span>
+    ) : (
+      <span className="inline-icon" style={{ gap: 5, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <span>Feed {featured.name} ({selectedTummy.level}→{selectedTummy.level + 1}/3 · 1</span>
+        <Cookie size={14} strokeWidth={2.2} aria-hidden="true" />
+        <span>· +{formatHeartCount(careStats.heartsPerSnack)}</span>
+        <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+        <span>)</span>
+      </span>
+    )
+  ) : feedPlan.allAlreadyFed ? (
+    <span>All 10 kids are full! ({totalTummy.current}/{totalTummy.max})</span>
+  ) : petState.food_count <= 0 ? (
+    <span>No cookies left — claim basket or post!</span>
+  ) : (
+    <span className="inline-icon" style={{ gap: 5, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <span>
+        {plannedCount === PLUSHIE_ROSTER.length
+          ? 'Feed All 10'
+          : `Feed ${plannedCount} ${plannedCount === 1 ? 'Kid' : 'Kids'}`}{' '}
+        (+1 bar · {plannedCount}
+      </span>
+      <Cookie size={14} strokeWidth={2.2} aria-hidden="true" />
+      <span>· +{formatHeartCount(plannedHearts)}</span>
+      <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+      <span>)</span>
+    </span>
+  );
 
   const activeStreak = getActiveStreakDays(
     petState.streak_days ?? 0,
@@ -819,7 +905,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           ) : (
             <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
           )}
-          <span>{feedBtnLabel}</span>
+          {feedBtnContent}
         </button>
 
         <div className="pet-stats-row">
@@ -992,9 +1078,9 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                     else if (canBuy) void handleBuyOutfit(item.id);
                   }}
                 >
-                  <span style={{ fontSize: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
                     {unlocked || item.unlock.kind === 'shop' ? (
-                      item.icon
+                      <OutfitGlyph id={item.id} />
                     ) : (
                       <Lock size={16} strokeWidth={2.1} aria-hidden="true" />
                     )}
@@ -1092,7 +1178,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
                       {unlocked ? (
-                        <Sparkles size={16} strokeWidth={2.1} aria-hidden="true" />
+                        <DecorGlyph id={item.id} />
                       ) : (
                         <Lock size={15} strokeWidth={2.1} aria-hidden="true" />
                       )}

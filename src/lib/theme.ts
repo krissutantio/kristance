@@ -193,27 +193,24 @@ export function syncStatusBarColor(id: AppThemeId): void {
     window.matchMedia('(prefers-color-scheme: dark)').matches;
   const activeColor = isDark ? meta.darkThemeColor : meta.lightThemeColor;
 
-  let themeMeta =
-    (document.getElementById('kristance-theme-color') as HTMLMetaElement | null) ??
-    (document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null);
-  if (!themeMeta) {
-    themeMeta = document.createElement('meta');
-    themeMeta.id = 'kristance-theme-color';
-    themeMeta.setAttribute('name', 'theme-color');
-    document.head.appendChild(themeMeta);
-  }
-  themeMeta.setAttribute('content', activeColor);
+  // Omit static theme-color meta tags so iOS 26 standalone PWAs use live DOM background sampling
+  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
 
   document.documentElement.style.backgroundColor = activeColor;
   if (document.body) {
     document.body.style.backgroundColor = activeColor;
   }
-
-  // Schedule a single frame flush so iOS WebKit repaints the top bar immediately on theme toggle
-  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-    window.requestAnimationFrame(() => {
-      themeMeta?.setAttribute('content', activeColor);
-    });
+  const probe = document.getElementById('ios-statusbar-probe');
+  if (probe) {
+    probe.style.backgroundColor = activeColor;
+    // Brief opacity nudge encourages iOS WebKit to re-sample the top edge immediately
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      probe.style.opacity = '0.999';
+      window.requestAnimationFrame(() => {
+        probe.style.backgroundColor = activeColor;
+        probe.style.opacity = '1';
+      });
+    }
   }
 }
 

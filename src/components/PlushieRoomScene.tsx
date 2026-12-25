@@ -416,33 +416,12 @@ export function PlushieRoomScene({
           <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
         </span>
 
-        {/* Subtle multi-level tummy indicator in group view (never flipped) */}
-        {viewMode === 'group' && !sleeping && (() => {
-          const lvl = tummyLevels[id] ?? 0;
-          if (lvl === 0) {
-            return (
-              <span className="room-hungry-dot" aria-label="Hungry (0/3)">
-                <Cookie size={9} strokeWidth={2.5} aria-hidden="true" />
-              </span>
-            );
-          }
-          if (lvl === 1 || lvl === 2) {
-            return (
-              <span
-                className="room-tummy-dots"
-                aria-label={`Tummy ${lvl} of 3`}
-              >
-                {[1, 2, 3].map((idx) => (
-                  <span
-                    key={idx}
-                    className={`room-tummy-dot ${idx <= lvl ? (lvl === 1 ? 'low' : 'mid') : ''}`}
-                  />
-                ))}
-              </span>
-            );
-          }
-          return null;
-        })()}
+        {/* Food icon only when hungry in All 10 view (never flipped) */}
+        {viewMode === 'group' && !sleeping && (tummyLevels[id] ?? 0) === 0 && (
+          <span className="room-hungry-dot" aria-label="Hungry">
+            <Cookie size={10} strokeWidth={2.5} aria-hidden="true" />
+          </span>
+        )}
       </motion.button>
     );
   };

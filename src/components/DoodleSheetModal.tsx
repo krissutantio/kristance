@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AnimatePresence,
   animate,
   motion,
   useMotionValue,
@@ -53,6 +54,7 @@ import {
 import { GlidingTabs } from './GlidingTabs';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { Portal } from './Portal';
 
 interface DrawSnapshot {
   strokes: DoodleStroke[];
@@ -122,6 +124,19 @@ export function DoodleSheetModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const showStatus = (msg: string, ms = 1600) => {
+    setStatusMsg(msg);
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => setStatusMsg(null), ms);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    };
+  }, []);
 
   // Swipe-to-peek stack MotionValues
   const dragX = useMotionValue(0);
@@ -313,7 +328,7 @@ export function DoodleSheetModal({
       setSelectedId(saved.id);
       setTab('board');
       fireCozyConfetti();
-      setStatusMsg('Sent to your partner’s Doodle Board!');
+      showStatus('Sent to Doodle Board!');
     } catch (err) {
       setError(formatError(err, 'Could not send doodle.'));
     } finally {
@@ -358,7 +373,7 @@ export function DoodleSheetModal({
     try {
       const updated = await toggleDoodleFavorite(activeDoodle.id, !activeDoodle.is_favorite);
       onDoodleUpdated(updated);
-      setStatusMsg(updated.is_favorite ? 'Starred! Saved beyond 30 days.' : 'Removed from favorites.');
+      showStatus(updated.is_favorite ? 'Starred!' : 'Unstarred');
     } catch (err) {
       setError(formatError(err, 'Could not update favorite.'));
     } finally {
@@ -374,8 +389,8 @@ export function DoodleSheetModal({
       const blob = await renderDoodleToPngBlob(activePayload, 1080);
       const datePart = activeDoodle.created_at.slice(0, 10);
       const res = await saveBlobToDevice(blob, `kristance-doodle-${datePart}.png`);
-      if (res === 'shared') setStatusMsg('Shared / saved!');
-      else if (res === 'downloaded') setStatusMsg('Downloaded PNG image.');
+      if (res === 'shared') showStatus('Shared / saved!');
+      else if (res === 'downloaded') showStatus('Downloaded PNG');
     } catch (err) {
       setError(formatError(err, 'Could not export image.'));
     } finally {
@@ -391,7 +406,7 @@ export function DoodleSheetModal({
       await deleteDoodle(activeDoodle.id);
       onDoodleDeleted(activeDoodle.id);
       setConfirmDelete(false);
-      setStatusMsg('Deleted doodle.');
+      showStatus('Deleted doodle');
     } catch (err) {
       setError(formatError(err, 'Could not delete doodle.'));
     } finally {
@@ -446,7 +461,22 @@ export function DoodleSheetModal({
       />
 
       {error && <div className="notice notice-danger">{error}</div>}
-      {statusMsg && <div className="notice notice-sage">{statusMsg}</div>}
+      <Portal>
+        <AnimatePresence>
+          {statusMsg && (
+            <motion.div
+              className="sheet-toast-pill"
+              role="status"
+              initial={{ opacity: 0, y: 12, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.94 }}
+              transition={{ duration: 0.16 }}
+            >
+              {statusMsg}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
 
       {tab === 'draw' ? (
         <section className="card" style={{ gap: 10 }}>
