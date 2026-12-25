@@ -54,16 +54,16 @@ interface HeartPopup {
 }
 
 const INITIAL_ACTORS: Record<PlushieId, RoamActor> = {
-  rogers: { x: 19, y: 60, facing: 1, walking: false, moveDuration: 2 },
-  charles: { x: 39, y: 59, facing: 1, walking: false, moveDuration: 2 },
-  lanabelle: { x: 61, y: 60, facing: -1, walking: false, moveDuration: 2 },
-  miffy: { x: 81, y: 59, facing: -1, walking: false, moveDuration: 2 },
-  ellie: { x: 15, y: 81, facing: 1, walking: false, moveDuration: 2 },
-  ella: { x: 31, y: 76, facing: 1, walking: false, moveDuration: 2 },
-  pammy: { x: 46, y: 86, facing: 1, walking: false, moveDuration: 2 },
-  bows: { x: 61, y: 78, facing: -1, walking: false, moveDuration: 2 },
-  chubs: { x: 75, y: 86, facing: -1, walking: false, moveDuration: 2 },
-  snowy: { x: 86, y: 77, facing: -1, walking: false, moveDuration: 2 },
+  rogers: { x: 19, y: 60, facing: 1, walking: false, moveDuration: 2.4 },
+  charles: { x: 39, y: 59, facing: 1, walking: false, moveDuration: 2.4 },
+  lanabelle: { x: 61, y: 60, facing: -1, walking: false, moveDuration: 2.4 },
+  miffy: { x: 81, y: 59, facing: -1, walking: false, moveDuration: 2.4 },
+  ellie: { x: 15, y: 81, facing: 1, walking: false, moveDuration: 2.4 },
+  ella: { x: 31, y: 76, facing: 1, walking: false, moveDuration: 2.4 },
+  pammy: { x: 46, y: 86, facing: 1, walking: false, moveDuration: 2.4 },
+  bows: { x: 61, y: 78, facing: -1, walking: false, moveDuration: 2.4 },
+  chubs: { x: 75, y: 86, facing: -1, walking: false, moveDuration: 2.4 },
+  snowy: { x: 86, y: 77, facing: -1, walking: false, moveDuration: 2.4 },
 };
 
 function skyGradient(tod: TimeOfDayBucket, sleeping: boolean): { top: string; bot: string } {
@@ -94,6 +94,10 @@ export function PlushieRoomScene({
   onCareInteract,
 }: PlushieRoomSceneProps) {
   const [actors, setActors] = useState<Record<PlushieId, RoamActor>>(INITIAL_ACTORS);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
+    width: 340,
+    height: 288,
+  });
   const [needs, setNeeds] = useState<Partial<Record<PlushieId, 'cuddle' | 'snack'>>>({});
   const [hopCounts, setHopCounts] = useState<Partial<Record<PlushieId, number>>>({});
   const [popups, setPopups] = useState<HeartPopup[]>([]);
@@ -102,6 +106,8 @@ export function PlushieRoomScene({
   );
   const [showFeedBurst, setShowFeedBurst] = useState(false);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const closeupDirRef = useRef<-1 | 1>(1);
   const quipTimerRef = useRef<number | null>(null);
   const feedTimerRef = useRef<number | null>(null);
   const walkTimersRef = useRef<Partial<Record<PlushieId, number>>>({});
@@ -119,6 +125,28 @@ export function PlushieRoomScene({
   const tod = getTimeOfDayBucket(new Date().getHours());
   const sky = skyGradient(tod, sleeping);
   const isDarkTheme = theme.id === 'starlight_attic' || sleeping;
+
+  // Measure room stage so roaming uses GPU translate3d() pixels instead of left/top layout
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize({ width: rect.width, height: rect.height });
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
 
   useEffect(() => {
     const walkTimers = walkTimersRef.current;
@@ -142,7 +170,7 @@ export function PlushieRoomScene({
     feedTimerRef.current = window.setTimeout(() => setShowFeedBurst(false), 1200);
   }, [feedBurstKey]);
 
-  // Autonomous roaming engine (paused when napping, in Close-Up, or reduced-motion)
+  // Calm autonomous roaming engine (paused when napping, in Close-Up, or reduced-motion)
   useEffect(() => {
     if (viewMode !== 'group' || sleeping || prefersReducedMotion()) return;
 
@@ -151,7 +179,7 @@ export function PlushieRoomScene({
         const idleIds = PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !prev[id].walking);
         if (idleIds.length === 0) return prev;
 
-        const moveCount = Math.random() < 0.45 && idleIds.length >= 2 ? 2 : 1;
+        const moveCount = Math.random() < 0.22 && idleIds.length >= 2 ? 2 : 1;
         const next: Record<PlushieId, RoamActor> = { ...prev };
 
         for (let m = 0; m < moveCount; m += 1) {
@@ -160,7 +188,6 @@ export function PlushieRoomScene({
           const curr = next[id];
           if (!curr) continue;
 
-          // Try up to 10 spots to keep natural personal space
           let chosenX = curr.x;
           let chosenY = curr.y;
           let found = false;
@@ -185,7 +212,7 @@ export function PlushieRoomScene({
 
           if (!found) continue;
           const dist = Math.hypot(chosenX - curr.x, chosenY - curr.y);
-          const duration = Math.min(3.1, Math.max(1.6, 1.3 + dist * 0.04));
+          const duration = Math.min(3.4, Math.max(2.0, 1.65 + dist * 0.045));
 
           next[id] = {
             x: chosenX,
@@ -207,7 +234,7 @@ export function PlushieRoomScene({
 
         return next;
       });
-    }, 2100);
+    }, 3400);
 
     return () => window.clearInterval(interval);
   }, [viewMode, sleeping]);
@@ -250,7 +277,7 @@ export function PlushieRoomScene({
         }
         return seeded;
       });
-    }, 900);
+    }, 1000);
 
     const spawner = window.setInterval(() => {
       setNeeds((prev) => {
@@ -266,13 +293,18 @@ export function PlushieRoomScene({
           [pick]: wantSnack ? 'snack' : 'cuddle',
         };
       });
-    }, 4200);
+    }, 4600);
 
     return () => {
       window.clearTimeout(seedTimer);
       window.clearInterval(spawner);
     };
   }, [sleeping]);
+
+  const stepCloseup = (delta: -1 | 1) => {
+    closeupDirRef.current = delta;
+    onStepPlushie(delta);
+  };
 
   const handleKidTap = (id: PlushieId) => {
     tapSeqRef.current += 1;
@@ -328,7 +360,7 @@ export function PlushieRoomScene({
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
     if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      onStepPlushie(dx < 0 ? 1 : -1);
+      stepCloseup(dx < 0 ? 1 : -1);
     }
   };
 
@@ -342,10 +374,15 @@ export function PlushieRoomScene({
     const actor = actors[id];
     const activeNeed = needs[id];
     const kidPopups = popups.filter((p) => p.id === id);
+    const isWalking = Boolean(actor?.walking && viewMode === 'group' && !sleeping);
+    const breatheDelay = `${-(staggerIdx * 0.43).toFixed(2)}s`;
+    const breatheDuration = sleeping
+      ? `${(4.8 + (staggerIdx % 3) * 0.35).toFixed(2)}s`
+      : `${(3.5 + (staggerIdx % 4) * 0.28).toFixed(2)}s`;
 
     return (
       <motion.button
-        key={`${id}-${hopCount}-${showFeedBurst ? feedBurstKey : 0}`}
+        key={id}
         type="button"
         className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'}`}
         aria-label={
@@ -355,62 +392,90 @@ export function PlushieRoomScene({
               ? `Feed ${info.name}`
               : `Pet ${info.name}`
         }
-        initial={false}
-        animate={
-          showFeedBurst
-            ? { y: [0, -14, 0, -7, 0], rotate: [0, -4, 4, 0] }
-            : hopCount > 0
-              ? { y: [0, -13, 0], rotate: [0, -5, 4, 0] }
-              : { y: 0, rotate: 0 }
-        }
-        transition={
-          showFeedBurst
-            ? { duration: 0.72, delay: staggerIdx * 0.045, ease: 'easeOut' }
-            : { duration: 0.42, ease: 'easeOut' }
-        }
         whileTap={{ scale: 0.9 }}
         onClick={() => handleKidTap(id)}
       >
-        {/* Floating request bubble (never flipped with sprite) */}
-        {!sleeping && activeNeed && (
-          <span
-            className={`room-need-bubble ${activeNeed}`}
-            aria-hidden="true"
-          >
-            {activeNeed === 'cuddle' ? (
-              <Heart size={12} fill="currentColor" strokeWidth={2.2} />
-            ) : (
-              <Cookie size={12} strokeWidth={2.2} />
+        {/* Non-animated centering anchor for bouncy request bubble (never clipped or flipped) */}
+        <div className="room-need-anchor" aria-hidden="true">
+          <AnimatePresence>
+            {!sleeping && activeNeed && (
+              <motion.span
+                key={activeNeed}
+                className={`room-need-bubble ${activeNeed}`}
+                initial={{ opacity: 0, scale: 0.3, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.25, y: -6 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 22 }}
+              >
+                {activeNeed === 'cuddle' ? (
+                  <Heart size={12} fill="currentColor" strokeWidth={2.2} />
+                ) : (
+                  <Cookie size={12} strokeWidth={2.2} />
+                )}
+              </motion.span>
             )}
-          </span>
-        )}
+          </AnimatePresence>
+        </div>
 
-        {/* Rising +N ❤️ popups (never flipped with sprite) */}
+        {/* Rising +N ❤️ popups (kept outside hop key so rapid taps never reset flight) */}
         <AnimatePresence>
           {kidPopups.map((popup) => (
             <motion.span
               key={popup.key}
-              className={`room-heart-float ${popup.kind !== 'cuddle' ? 'bonus' : ''}`}
-              initial={{ opacity: 0, y: 4, scale: 0.7 }}
-              animate={{ opacity: [0, 1, 1, 0], y: -28, scale: 1.06 }}
+              className={`room-heart-float-wrap`}
+              initial={{ opacity: 0, y: 4, scale: 0.72 }}
+              animate={{ opacity: [0, 1, 1, 0], y: -30, scale: 1.04 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.92, ease: 'easeOut' }}
               aria-hidden="true"
             >
-              +{popup.amount} <Heart size={10} fill="currentColor" strokeWidth={2} />
+              <span className={`room-heart-float ${popup.kind !== 'cuddle' ? 'bonus' : ''}`}>
+                +{popup.amount} <Heart size={9} fill="currentColor" strokeWidth={2.2} />
+              </span>
             </motion.span>
           ))}
         </AnimatePresence>
 
-        {/* Inner sprite handles facing flip & waddle walk animation */}
-        <span
-          className={`room-plushie-sprite ${actor?.walking && viewMode === 'group' && !sleeping ? 'is-walking' : ''}`}
-          style={{
-            transform: viewMode === 'group' ? `scaleX(${actor?.facing ?? 1})` : 'none',
-          }}
+        {/* Inner bounce key isolates tap hop / feed celebration without remounting bubbles or popups */}
+        <motion.span
+          key={`${hopCount}-${showFeedBurst ? feedBurstKey : 0}`}
+          className="room-plushie-bounce"
+          initial={false}
+          animate={
+            showFeedBurst
+              ? { y: [0, -14, 0, -7, 0], rotate: [0, -4, 4, 0] }
+              : hopCount > 0
+                ? { y: [0, -12, 0], rotate: [0, -5, 4, 0] }
+                : { y: 0, rotate: 0 }
+          }
+          transition={
+            showFeedBurst
+              ? { duration: 0.72, delay: staggerIdx * 0.045, ease: 'easeOut' }
+              : { type: 'spring', stiffness: 420, damping: 20 }
+          }
         >
-          <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
-        </span>
+          {/* Soft idle or nap breathing (GPU scale only) */}
+          <span
+            className={`room-plushie-breathe ${sleeping ? 'is-nap' : 'is-awake'}`}
+            style={{
+              animationDelay: breatheDelay,
+              animationDuration: breatheDuration,
+            }}
+          >
+            {/* Facing flip isolated on sprite */}
+            <span
+              className="room-plushie-sprite"
+              style={{
+                transform: viewMode === 'group' ? `scaleX(${actor?.facing ?? 1})` : 'none',
+              }}
+            >
+              {/* GPU translateY waddle while roaming */}
+              <span className={`room-plushie-waddle ${isWalking ? 'is-walking' : ''}`}>
+                <PlushieArt id={id} size={size} sleeping={sleeping} outfitId={outfitId} />
+              </span>
+            </span>
+          </span>
+        </motion.span>
 
         {/* Food icon only when hungry in All 10 view (never flipped) */}
         {viewMode === 'group' && !sleeping && (tummyLevels[id] ?? 0) === 0 && (
@@ -422,8 +487,11 @@ export function PlushieRoomScene({
     );
   };
 
+  const dir = closeupDirRef.current;
+
   return (
     <div
+      ref={stageRef}
       className={`room-stage ${viewMode === 'closeup' ? 'closeup' : 'group'} ${sleeping ? 'napping' : ''}`}
       style={{
         background: `linear-gradient(180deg, ${theme.palette.wallTop} 0%, ${theme.palette.wallBot} 60%, ${theme.palette.floorTop} 60%, ${theme.palette.floorBot} 100%)`,
@@ -435,7 +503,7 @@ export function PlushieRoomScene({
       {/* Dim cozy overlay when napping */}
       {sleeping && <div className="room-nap-tint" aria-hidden="true" />}
 
-      {/* Back-wall SVG architecture & decor props (matched 360x272 aspect so nothing crops) */}
+      {/* Back-wall SVG architecture & decor props */}
       <svg
         className="room-backdrop-svg"
         viewBox="0 0 360 272"
@@ -449,10 +517,8 @@ export function PlushieRoomScene({
           </linearGradient>
         </defs>
 
-        {/* Baseboard molding */}
         <rect x="0" y="159" width="360" height="7" fill={theme.palette.benchEdge} opacity="0.28" />
 
-        {/* Window centered on back wall */}
         <g transform="translate(136, 28)">
           <rect
             x="0"
@@ -490,7 +556,6 @@ export function PlushieRoomScene({
           <rect x="-5" y="66" width="98" height="6" rx="3" fill={isDarkTheme ? '#6B6275' : '#DEC8B6'} />
         </g>
 
-        {/* Polaroid wall shelf (upper-right wall) */}
         {activeDecor.has('bookshelf') && (
           <g transform="translate(246, 30)">
             <rect x="0" y="26" width="74" height="6" rx="3" fill="#B68B6B" />
@@ -502,7 +567,6 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Record player on right wall floating vinyl shelf */}
         {activeDecor.has('record_player') && (
           <g transform="translate(242, 78)">
             <rect x="0" y="22" width="68" height="7" rx="3" fill="#B88E6F" />
@@ -519,7 +583,6 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Potted monstera plant on a tall mid-century oak stand */}
         {activeDecor.has('potted_plant') && (
           <g transform="translate(28, 60)">
             <line x1="15" y1="64" x2="10" y2="104" stroke="#9E7454" strokeWidth="3.2" strokeLinecap="round" />
@@ -535,7 +598,6 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Fairy lights strung along top ceiling */}
         {activeDecor.has('fairy_lights') && (
           <g>
             <path
@@ -561,7 +623,6 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Cozy bench behind roaming couch sitters (group mode only) */}
         {viewMode === 'group' && (
           <g>
             <rect
@@ -587,7 +648,6 @@ export function PlushieRoomScene({
           </g>
         )}
 
-        {/* Woven oval rug on floor */}
         {activeDecor.has('cozy_rug') && (
           <g>
             <ellipse
@@ -608,14 +668,12 @@ export function PlushieRoomScene({
         )}
       </svg>
 
-      {/* Sleeping zzz indicator */}
       {sleeping && (
         <span className="zzz-float" aria-hidden="true">
           z z
         </span>
       )}
 
-      {/* Feed cookie burst */}
       <div className="room-overlay-center mid">
         <AnimatePresence>
           {showFeedBurst && (
@@ -635,7 +693,6 @@ export function PlushieRoomScene({
         </AnimatePresence>
       </div>
 
-      {/* Personality speech bubble */}
       <div className="room-overlay-center top">
         <AnimatePresence mode="wait">
           {activeQuip && (
@@ -646,104 +703,133 @@ export function PlushieRoomScene({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.95 }}
               transition={{ duration: 0.18 }}
+              role="status"
             >
-              <strong>{getPlushieInfo(activeQuip.id).name}:</strong> {activeQuip.text}
+              <span className="room-quip-name">{getPlushieInfo(activeQuip.id).name}:</span>{' '}
+              <span className="room-quip-text">{activeQuip.text}</span>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Roaming Plushie Actors */}
-      {viewMode === 'group' ? (
-        <div className="room-roam-layer">
-          {PLUSHIE_ROSTER.map((kid, idx) => {
-            const actor = actors[kid.id];
-            const size = actor.y < 68 ? 50 : 54;
-            return (
-              <div
-                key={kid.id}
-                className="room-roam-actor"
-                style={{
-                  left: `${actor.x}%`,
-                  top: `${actor.y}%`,
-                  zIndex: Math.round(actor.y),
-                  transitionDuration: `${actor.moveDuration}s`,
-                }}
-              >
-                {renderPlushieContent(kid.id, size, idx)}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="closeup-nav-btn left"
-            aria-label="Previous plushie"
-            onClick={() => onStepPlushie(-1)}
+      <AnimatePresence mode="wait">
+        {viewMode === 'group' ? (
+          <motion.div
+            key="room-group"
+            className="room-roam-layer"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           >
-            <ChevronLeft size={22} strokeWidth={2.3} aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            className="closeup-nav-btn right"
-            aria-label="Next plushie"
-            onClick={() => onStepPlushie(1)}
+            {PLUSHIE_ROSTER.map((kid, idx) => {
+              const actor = actors[kid.id];
+              const size = actor.y < 68 ? 50 : 54;
+              const px = (actor.x / 100) * stageSize.width;
+              const py = (actor.y / 100) * stageSize.height;
+              return (
+                <div
+                  key={kid.id}
+                  className="room-roam-actor"
+                  style={{
+                    transform: `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -92%)`,
+                    zIndex: Math.round(actor.y),
+                    transitionDuration: `${actor.moveDuration}s`,
+                  }}
+                >
+                  {renderPlushieContent(kid.id, size, idx)}
+                </div>
+              );
+            })}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="room-closeup"
+            className="room-closeup-shell"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           >
-            <ChevronRight size={22} strokeWidth={2.3} aria-hidden="true" />
-          </button>
-
-          <div className="room-closeup-layer">
-            <motion.div
-              key={selectedId}
-              initial={{ opacity: 0.4, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.16, ease: 'easeOut' }}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              className="closeup-nav-btn left"
+              aria-label="Previous plushie"
+              onClick={() => stepCloseup(-1)}
             >
-              {renderPlushieContent(selectedId, 168, 0)}
-            </motion.div>
-          </div>
+              <ChevronLeft size={22} strokeWidth={2.3} aria-hidden="true" />
+            </motion.button>
 
-          <div className="closeup-nameplate">
-            <div className="closeup-name-main">
-              <strong>{selectedInfo.name}</strong>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              className="closeup-nav-btn right"
+              aria-label="Next plushie"
+              onClick={() => stepCloseup(1)}
+            >
+              <ChevronRight size={22} strokeWidth={2.3} aria-hidden="true" />
+            </motion.button>
+
+            <div className="room-closeup-layer">
+              <AnimatePresence mode="wait" custom={dir}>
+                <motion.div
+                  key={selectedId}
+                  initial={{ opacity: 0.3, x: dir * 34, scale: 0.94 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0.2, x: -dir * 26, scale: 0.95 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {renderPlushieContent(selectedId, 162, 0)}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
-            <div className="closeup-tummy-wrap">
-              <div className="tummy-meter" role="meter" aria-valuemin={0} aria-valuemax={3} aria-valuenow={selectedTummy.level} aria-label={`${selectedInfo.name} tummy fullness`}>
-                {[1, 2, 3].map((bar) => (
-                  <span
-                    key={bar}
-                    className={`tummy-seg ${
-                      bar <= selectedTummy.level
-                        ? selectedTummy.level === 3
-                          ? 'full'
-                          : selectedTummy.level === 2
-                            ? 'mid'
-                            : 'low'
-                        : ''
-                    }`}
-                  />
-                ))}
+            <div className="closeup-nameplate">
+              <div className="closeup-name-main">
+                <strong>{selectedInfo.name}</strong>
               </div>
-              {selectedTummy.isFull ? (
-                <span className="closeup-status-pill fed">
-                  <Check size={10} strokeWidth={2.6} aria-hidden="true" />
-                  <span>Full · {selectedTummy.hoursUntilNextDrop}h</span>
-                </span>
-              ) : (
-                <span className="closeup-status-pill hungry">
-                  <span>{selectedTummy.label}</span>
-                </span>
-              )}
-            </div>
-          </div>
-        </>
-      )}
 
-      {/* Low wooden tea table with two steaming mugs (foreground center) */}
+              <div className="closeup-tummy-wrap">
+                <div
+                  className="tummy-meter"
+                  role="meter"
+                  aria-valuemin={0}
+                  aria-valuemax={3}
+                  aria-valuenow={selectedTummy.level}
+                  aria-label={`${selectedInfo.name} tummy fullness`}
+                >
+                  {[1, 2, 3].map((bar) => (
+                    <span
+                      key={bar}
+                      className={`tummy-seg ${
+                        bar <= selectedTummy.level
+                          ? selectedTummy.level === 3
+                            ? 'full'
+                            : selectedTummy.level === 2
+                              ? 'mid'
+                              : 'low'
+                          : ''
+                      }`}
+                    />
+                  ))}
+                </div>
+                {selectedTummy.isFull ? (
+                  <span className="closeup-status-pill fed">
+                    <Check size={10} strokeWidth={2.6} aria-hidden="true" />
+                    <span>Full · {selectedTummy.hoursUntilNextDrop}h</span>
+                  </span>
+                ) : (
+                  <span className="closeup-status-pill hungry">
+                    <span>{selectedTummy.label}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {activeDecor.has('tea_table') && viewMode === 'group' && (
         <svg className="room-tea-foreground" viewBox="0 0 84 30" aria-hidden="true">
           <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
@@ -763,7 +849,6 @@ export function PlushieRoomScene({
         </svg>
       )}
 
-      {/* Visit countdown suitcase */}
       {packingStage > 0 && (
         <div className="room-suitcase-wrap">
           <SuitcaseArt stage={packingStage as 1 | 2 | 3} />

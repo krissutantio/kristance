@@ -2781,22 +2781,29 @@ details.sub-panel summary {
 
 .room-view-toggle {
   appearance: none;
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 6px 10px;
-  min-height: 30px;
+  padding: 0 12px;
+  min-height: 34px;
   border-radius: var(--radius-pill);
   cursor: pointer;
+}
+
+.room-view-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
 }
 
 .room-stage {
   position: relative;
   width: 100%;
-  height: 272px;
+  height: 288px;
   border-radius: 18px;
   border: 1px solid var(--border);
   overflow: hidden;
@@ -2816,44 +2823,22 @@ details.sub-panel summary {
 .room-nap-tint {
   position: absolute;
   inset: 0;
-  background: rgba(20, 24, 38, 0.28);
+  background: rgba(14, 18, 32, 0.28);
   pointer-events: none;
   z-index: 1;
 }
 
-.room-crew-layers {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  padding: 0 8px 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0;
-}
-
-.room-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: end;
-  justify-items: center;
-  width: 100%;
-}
-
-.room-row.back {
-  margin-bottom: -14px;
-  padding: 0 12px;
-  z-index: 1;
-}
-
-.room-row.front {
-  z-index: 2;
-  padding: 0 2px;
-}
-
 .room-stage.closeup {
-  height: 304px;
+  height: 288px;
+}
+
+.room-closeup-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
 
 .room-closeup-layer {
@@ -2862,7 +2847,7 @@ details.sub-panel summary {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 48px;
+  padding-bottom: 52px;
 }
 
 .room-plushie-btn {
@@ -2875,15 +2860,53 @@ details.sub-panel summary {
   align-items: flex-end;
   justify-content: center;
   cursor: pointer;
-  filter: drop-shadow(0 3px 5px rgba(45, 36, 32, 0.14));
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.16));
 }
 
 .room-plushie-btn.is-selected {
-  filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0)) drop-shadow(0 4px 8px rgba(214, 110, 99, 0.42));
+  filter: drop-shadow(0 5px 11px rgba(0, 0, 0, 0.24));
 }
 
-.room-plushie-btn.alive svg {
+.room-plushie-bounce {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
   transform-origin: bottom center;
+}
+
+.room-plushie-breathe {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: bottom center;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.room-plushie-breathe.is-awake {
+  animation-name: plushieIdleBreathe;
+}
+
+.room-plushie-breathe.is-nap {
+  animation-name: plushieNapBreathe;
+}
+
+@keyframes plushieIdleBreathe {
+  0%, 100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(0.986, 1.032);
+  }
+}
+
+@keyframes plushieNapBreathe {
+  0%, 100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(0.982, 1.042);
+  }
 }
 
 .room-mini-heart {
@@ -2943,16 +2966,28 @@ details.sub-panel summary {
   max-width: 100%;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--paper-edge);
   border-radius: 14px;
   padding: 6px 13px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   text-align: center;
   white-space: normal;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-card);
   pointer-events: none;
+}
+
+.room-quip-name {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.room-quip-text {
+  font-family: var(--font-hand);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .room-feed-burst {
@@ -3666,9 +3701,11 @@ details.sub-panel summary {
 
 .room-roam-actor {
   position: absolute;
-  transform: translate(-50%, -92%);
-  transition-property: left, top;
+  left: 0;
+  top: 0;
+  transition-property: transform;
   transition-timing-function: ease-in-out;
+  will-change: transform;
   pointer-events: auto;
 }
 
@@ -3680,77 +3717,98 @@ details.sub-panel summary {
   transition: transform 0.16s ease;
 }
 
-.room-plushie-sprite.is-walking {
-  animation: plushieWaddle 0.42s ease-in-out infinite;
+.room-plushie-waddle {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.room-plushie-waddle.is-walking {
+  animation: plushieWaddle 0.48s ease-in-out infinite;
 }
 
 @keyframes plushieWaddle {
   0%, 100% {
-    margin-bottom: 0;
+    transform: translateY(0);
   }
   50% {
-    margin-bottom: 3.5px;
+    transform: translateY(-3.5px);
   }
 }
 
-.room-need-bubble {
+.room-need-anchor {
   position: absolute;
-  top: -16px;
+  top: -18px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.room-need-bubble {
   width: 24px;
   height: 24px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid #fff;
-  box-shadow: 0 3px 9px rgba(45, 36, 32, 0.24);
-  z-index: 6;
+  border: 1.5px solid var(--surface);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22);
   pointer-events: none;
-  animation: needBob 2.2s ease-in-out infinite;
+  animation: needBob 2.4s ease-in-out infinite;
 }
 
 .room-need-bubble.cuddle {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .room-need-bubble.snack {
-  background: var(--amber);
-  color: #fff;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border-color: var(--amber-border);
 }
 
 @keyframes needBob {
   0%, 100% {
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
   50% {
-    transform: translate(-50%, -4px);
+    transform: translateY(-4px);
   }
 }
 
-.room-heart-float {
+.room-heart-float-wrap {
   position: absolute;
-  top: -12px;
+  top: -14px;
   left: 0;
   right: 0;
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 11.5px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--primary-pressed);
-  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.9);
   pointer-events: none;
   z-index: 7;
 }
 
+.room-heart-float {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--primary-pressed);
+  box-shadow: var(--shadow-seg);
+}
+
 .room-heart-float.bonus {
-  font-size: 13px;
+  font-size: 12px;
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
   color: var(--amber-text);
 }
 
@@ -3806,16 +3864,16 @@ details.sub-panel summary {
   position: absolute;
   bottom: 2px;
   right: 1px;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--amber);
-  color: #fff;
-  border: 1.5px solid #fff;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border: 1.5px solid var(--amber-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 5px rgba(45, 36, 32, 0.25);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
   z-index: 5;
   pointer-events: none;
 }
@@ -3841,14 +3899,14 @@ details.sub-panel summary {
   height: 44px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.78);
-  color: #2d2420;
+  background: var(--map-ctrl-bg);
+  color: var(--text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 12px rgba(45, 36, 32, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-card);
   z-index: 6;
   cursor: pointer;
 }
@@ -3861,14 +3919,6 @@ details.sub-panel summary {
   right: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .closeup-nav-btn {
-    background: rgba(34, 28, 25, 0.72);
-    color: #f6ede6;
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-}
-
 .closeup-nameplate {
   position: absolute;
   left: 10px;
@@ -3879,22 +3929,14 @@ details.sub-panel summary {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.84);
+  background: var(--map-ctrl-bg);
   border: 1px solid var(--border);
-  color: #2d2420;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   pointer-events: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .closeup-nameplate {
-    background: rgba(34, 28, 25, 0.8);
-    color: #f6ede6;
-    border-color: rgba(255, 255, 255, 0.14);
-  }
 }
 
 .closeup-name-main {
@@ -3902,7 +3944,9 @@ details.sub-panel summary {
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9291,5 +9335,87 @@ details.sub-panel summary {
   .moment-polaroid.tilt-left,
   .moment-polaroid.tilt-right {
     transform: none;
+  }
+}
+
+/* ========================================================================== */
+/* Step 2 Refactor: Plushies Room Keepsake Stage, Skeleton & Motion Guards    */
+/* ========================================================================== */
+
+.pet-stage-card {
+  background: var(--paper-chin);
+  border-color: var(--paper-edge);
+  box-shadow: var(--shadow-polaroid);
+}
+
+.pet-stats-row,
+.care-rate-strip {
+  font-variant-numeric: tabular-nums;
+}
+
+.pet-skel-pill {
+  display: inline-block;
+  width: 68px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    var(--surface-soft) 0%,
+    var(--surface) 50%,
+    var(--surface-soft) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.4s ease-in-out infinite;
+}
+
+.pet-skel-pill.wide {
+  width: 92px;
+}
+
+.pet-skel-room {
+  width: 100%;
+  height: 288px;
+  border-radius: 18px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-soft) 0%,
+    var(--surface) 50%,
+    var(--surface-soft) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.4s ease-in-out infinite;
+}
+
+.pet-skel-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    var(--surface-soft) 0%,
+    var(--surface) 50%,
+    var(--surface-soft) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-plushie-breathe.is-awake,
+  .room-plushie-breathe.is-nap,
+  .room-plushie-waddle.is-walking,
+  .room-need-bubble,
+  .room-bulb,
+  .room-music-note,
+  .room-suitcase-wrap,
+  .zzz-float,
+  .pet-skel-pill,
+  .pet-skel-room,
+  .pet-skel-btn {
+    animation: none;
+  }
+
+  .room-roam-actor {
+    transition: none;
   }
 }

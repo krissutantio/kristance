@@ -28,7 +28,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import {
@@ -206,6 +206,23 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Compute tummy state BEFORE any early returns (React Rules of Hooks)
+  const tummyMap = useMemo(() => {
+    const map = {} as Record<PlushieId, KidTummyInfo>;
+    for (const kid of PLUSHIE_ROSTER) {
+      map[kid.id] = getKidTummyInfo(petState?.kid_fed_at ?? null, kid.id, nowMs);
+    }
+    return map;
+  }, [petState?.kid_fed_at, nowMs]);
+
+  const tummyLevels = useMemo(() => {
+    const map = {} as Record<PlushieId, 0 | 1 | 2 | 3>;
+    for (const kid of PLUSHIE_ROSTER) {
+      map[kid.id] = tummyMap[kid.id].level;
+    }
+    return map;
+  }, [tummyMap]);
 
   const flushPendingCare = () => {
     const petDelta = pendingPetsRef.current;
@@ -661,28 +678,32 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
 
   if (loading) {
     return (
-      <section className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-        Waking up the plushie crew...
+      <section className="card pet-stage-card" aria-busy="true" aria-label="Loading plushie room">
+        <div className="card-header" style={{ alignItems: 'center', gap: 8 }}>
+          <div className="currency-pills">
+            <span className="pet-skel-pill" />
+            <span className="pet-skel-pill" />
+          </div>
+          <span className="pet-skel-pill wide" />
+        </div>
+        <div className="pet-skel-room" />
+        <div className="pet-skel-btn" />
       </section>
     );
   }
 
   if (!petState) {
     return (
-      <section className="card">
-        <h2 className="card-title">Plushie room unavailable offline</h2>
-        {error && <div className="notice notice-danger">{error}</div>}
-        <p className="helper-text">
-          Reconnect once so your plushie room can save to this iPhone for offline visits.
-        </p>
-        <details className="sub-panel">
-          <summary>Troubleshooting</summary>
-          <div className="sub-panel-body">
-            <p className="helper-text">
-              If this keeps happening while online, check that the database setup scripts in <code>docs/SETUP.md</code> have all been run in Supabase.
-            </p>
+      <section className="card pet-stage-card">
+        <h2 className="card-title">Plushie room resting offline</h2>
+        {error && (
+          <div className="notice notice-danger" role="alert">
+            {error}
           </div>
-        </details>
+        )}
+        <p className="card-desc">
+          Reconnect to Wi-Fi or cellular once so your plushie room can save to this iPhone for offline visits.
+        </p>
       </section>
     );
   }
@@ -700,21 +721,6 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
   const activeDecorSet = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
   const currentTheme = getRoomThemeInfo(petState.room_theme);
   const displayedHearts = (petState.hearts_count ?? 0) + localHeartsBump;
-  const tummyMap = useMemo(() => {
-    const map = {} as Record<PlushieId, KidTummyInfo>;
-    for (const kid of PLUSHIE_ROSTER) {
-      map[kid.id] = getKidTummyInfo(petState.kid_fed_at, kid.id, nowMs);
-    }
-    return map;
-  }, [petState.kid_fed_at, nowMs]);
-
-  const tummyLevels = useMemo(() => {
-    const map = {} as Record<PlushieId, 0 | 1 | 2 | 3>;
-    for (const kid of PLUSHIE_ROSTER) {
-      map[kid.id] = tummyMap[kid.id].level;
-    }
-    return map;
-  }, [tummyMap]);
 
   const totalTummy = getTotalTummyBars(petState.kid_fed_at, nowMs);
   const hungryIds = getHungryPlushies(petState.kid_fed_at, nowMs);
@@ -766,24 +772,36 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
 
   return (
     <>
-      {error && <div className="notice notice-danger">{error}</div>}
-      {toast && (
-        <Portal>
-          <div className="floating-toast-wrap" role="status" aria-live="polite">
-            <div className="floating-toast">
-              <span>{toast}</span>
-              <button
-                type="button"
-                className="toast-close"
-                aria-label="Dismiss"
-                onClick={() => setToast(null)}
-              >
-                <X size={16} strokeWidth={2.4} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </Portal>
+      {error && (
+        <div className="notice notice-danger" role="alert">
+          {error}
+        </div>
       )}
+      <Portal>
+        <AnimatePresence>
+          {toast && (
+            <div className="floating-toast-wrap" role="status" aria-live="polite">
+              <motion.div
+                className="floating-toast"
+                initial={{ opacity: 0, y: -16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.2 }}
+              >
+                <span>{toast}</span>
+                <button
+                  type="button"
+                  className="toast-close"
+                  aria-label="Dismiss"
+                  onClick={() => setToast(null)}
+                >
+                  <X size={16} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </Portal>
 
       <section className="card pet-stage-card">
         <div className="card-header" style={{ alignItems: 'center', gap: 8 }}>
@@ -910,6 +928,15 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
         ]}
       />
 
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={panelTab}
+          initial={{ opacity: 0.85 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0.85 }}
+          transition={{ duration: 0.14 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
       {panelTab === 'upgrades' && (
         <section className="card">
           <div className="care-rate-strip">
@@ -1184,6 +1211,8 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
           </section>
         </>
       )}
+        </motion.div>
+      </AnimatePresence>
     </>
   );
 }
