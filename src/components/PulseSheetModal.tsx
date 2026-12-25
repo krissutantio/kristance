@@ -31,6 +31,8 @@ interface PulseSheetModalProps {
   myStatus: string | null;
   partnerStatus: string | null;
   freshPartnerCheckin: { kind: CheckinKind; note?: string; createdAt: string } | null;
+  myFreshCheckinKind: CheckinKind | null;
+  onAcknowledgeIncoming?: () => void;
   onStatusUpdated: (nextProfile: Profile) => void;
   onCheckinSent: (row: PartnerCheckinRow, kind: CheckinKind) => void;
   onClose: () => void;
@@ -62,6 +64,8 @@ export function PulseSheetModal({
   myStatus,
   partnerStatus,
   freshPartnerCheckin,
+  myFreshCheckinKind,
+  onAcknowledgeIncoming,
   onStatusUpdated,
   onCheckinSent,
   onClose,
@@ -72,6 +76,10 @@ export function PulseSheetModal({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<CachedWeather | null>(null);
+
+  useEffect(() => {
+    setStatusDraft(myStatus ?? '');
+  }, [myStatus]);
 
   useEffect(() => {
     let active = true;
@@ -106,6 +114,9 @@ export function PulseSheetModal({
         aesKey,
       });
       onCheckinSent(row, kind);
+      if (kind === 'hug_back') {
+        onAcknowledgeIncoming?.();
+      }
       const label = getCheckinPreset(kind).label;
       setFeedback(
         coolingDown
@@ -144,6 +155,7 @@ export function PulseSheetModal({
   const subParts = [partnerClock.timeText];
   if (partner.weather_city) subParts.push(partner.weather_city.split(',')[0]);
   if (weather) subParts.push(formatTemperature(weather.tempC, unit));
+  if (partnerStatus) subParts.push(partnerStatus);
 
   return (
     <IosSheet
@@ -192,24 +204,28 @@ export function PulseSheetModal({
         <div>
           <h3 className="card-title" style={{ fontSize: 16 }}>Send a Gentle Check-In</h3>
           <p className="card-desc">
-            Encrypted end to end. Lock-screen alerts stay private and calm (no exact wording shown).
+            One-tap ping that alerts {partner.display_name} quietly (no exact wording on lock screen).
           </p>
         </div>
 
         <div className="checkin-list">
-          {PRIMARY_CHECKIN_PRESETS.map((preset) => (
-            <motion.button
-              key={preset.kind}
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              className={`checkin-pill ${preset.kind === 'rough_day' ? 'warm' : ''}`}
-              disabled={busyKind !== null}
-              onClick={() => void handleSendCheckin(preset.kind)}
-            >
-              <CheckinIcon kind={preset.kind} />
-              <span>{busyKind === preset.kind ? 'Sending...' : preset.label}</span>
-            </motion.button>
-          ))}
+          {PRIMARY_CHECKIN_PRESETS.map((preset) => {
+            const isSent = myFreshCheckinKind === preset.kind;
+            return (
+              <motion.button
+                key={preset.kind}
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                className={`checkin-pill ${isSent ? 'warm' : ''}`}
+                disabled={busyKind !== null}
+                onClick={() => void handleSendCheckin(preset.kind)}
+              >
+                <CheckinIcon kind={preset.kind} />
+                <span>{busyKind === preset.kind ? 'Sending...' : preset.label}</span>
+                {isSent && <span className="checkin-sent-tag">Sent</span>}
+              </motion.button>
+            );
+          })}
         </div>
       </section>
 
@@ -218,8 +234,8 @@ export function PulseSheetModal({
           <h3 className="card-title" style={{ fontSize: 16 }}>Your Cozy Status</h3>
           <p className="card-desc">
             {partnerStatus
-              ? `${partner.display_name} right now: “${partnerStatus}” · Yours fades after 12h.`
-              : 'Fades automatically after 12 hours so nothing feels stale.'}
+              ? `${partner.display_name}: “${partnerStatus}” · Passive vibe (no alert), fades after 12h.`
+              : 'Passive “what I’m up to” vibe — no alert sent, fades after 12h.'}
           </p>
         </div>
 

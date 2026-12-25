@@ -110,11 +110,20 @@ export function TodayScreen({
 
   const [myStatus, setMyStatus] = useState<string | null>(null);
   const [partnerStatus, setPartnerStatus] = useState<string | null>(null);
+  const [ackCheckinId, setAckCheckinId] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(`kristance_ack_checkin:${couple.id}`);
+    } catch {
+      return null;
+    }
+  });
   const [freshPartnerCheckin, setFreshPartnerCheckin] = useState<{
+    id: string;
     kind: CheckinKind;
     note?: string;
     createdAt: string;
   } | null>(null);
+  const [myFreshCheckinKind, setMyFreshCheckinKind] = useState<CheckinKind | null>(null);
 
   const hydratedDateRef = useRef<string | null>(null);
   const partnerIds = useMemo(
@@ -183,33 +192,52 @@ export function TodayScreen({
     };
   }, [partner?.status_ciphertext, partner?.status_iv, partner?.status_updated_at, aesKey]);
 
-  // Load, cache & live-sync gentle check-ins from partner
+  // Load, cache & live-sync gentle check-ins from both partners
   const applyCheckinRows = useCallback(
     async (rows: PartnerCheckinRow[]) => {
-      if (!partner) return;
-      const latestIncoming = rows.find(
-        (r) => r.sender_id === partner.id && isCheckinFresh(r.created_at),
-      );
-      if (!latestIncoming) {
-        setFreshPartnerCheckin(null);
-        return;
+      if (partner) {
+        const latestIncoming = rows.find(
+          (r) => r.sender_id === partner.id && isCheckinFresh(r.created_at),
+        );
+        if (!latestIncoming || latestIncoming.id === ackCheckinId) {
+          setFreshPartnerCheckin(null);
+        } else {
+          try {
+            const raw = await decryptText(aesKey, {
+              ciphertext: latestIncoming.payload_ciphertext,
+              iv: latestIncoming.payload_iv,
+            });
+            const decoded = decodeCheckinPayload(raw);
+            setFreshPartnerCheckin({
+              id: latestIncoming.id,
+              kind: decoded.kind,
+              note: decoded.note,
+              createdAt: latestIncoming.created_at,
+            });
+          } catch {
+            setFreshPartnerCheckin(null);
+          }
+        }
       }
-      try {
-        const raw = await decryptText(aesKey, {
-          ciphertext: latestIncoming.payload_ciphertext,
-          iv: latestIncoming.payload_iv,
-        });
-        const decoded = decodeCheckinPayload(raw);
-        setFreshPartnerCheckin({
-          kind: decoded.kind,
-          note: decoded.note,
-          createdAt: latestIncoming.created_at,
-        });
-      } catch {
-        setFreshPartnerCheckin(null);
+
+      const latestMine = rows.find(
+        (r) => r.sender_id === profile.id && isCheckinFresh(r.created_at),
+      );
+      if (!latestMine) {
+        setMyFreshCheckinKind(null);
+      } else {
+        try {
+          const raw = await decryptText(aesKey, {
+            ciphertext: latestMine.payload_ciphertext,
+            iv: latestMine.payload_iv,
+          });
+          setMyFreshCheckinKind(decodeCheckinPayload(raw).kind);
+        } catch {
+          setMyFreshCheckinKind(null);
+        }
       }
     },
-    [partner, aesKey],
+    [partner, profile.id, ackCheckinId, aesKey],
   );
 
   const refreshCheckins = useCallback(async () => {
@@ -242,9 +270,7 @@ export function TodayScreen({
           const prev = readOfflineCache<PartnerCheckinRow[]>(cacheKey) ?? [];
           const next = [incoming, ...prev.filter((r) => r.id !== incoming.id)].slice(0, 10);
           writeOfflineCache(cacheKey, next);
-          if (incoming.sender_id === partner.id) {
-            void applyCheckinRows(next);
-          }
+          void applyCheckinRows(next);
         },
       )
       .subscribe();
@@ -952,12 +978,27 @@ export function TodayScreen({
           myStatus={myStatus}
           partnerStatus={partnerStatus}
           freshPartnerCheckin={freshPartnerCheckin}
+          myFreshCheckinKind={myFreshCheckinKind}
+          onAcknowledgeIncoming={() => {
+            if (!freshPartnerCheckin) return;
+            setAckCheckinId(freshPartnerCheckin.id);
+            setFreshPartnerCheckin(null);
+            try {
+              window.localStorage.setItem(
+                `kristance_ack_checkin:${couple.id}`,
+                freshPartnerCheckin.id,
+              );
+            } catch {
+              // Ignore storage quota errors
+            }
+          }}
           onStatusUpdated={() => {
             onProfileUpdated();
           }}
-          onCheckinSent={(row) => {
+          onCheckinSent={(row, kind) => {
+            setMyFreshCheckinKind(kind);
             const prev = readOfflineCache<PartnerCheckinRow[]>(`checkins:${couple.id}`) ?? [];
-            writeOfflineCache(`checkins:${couple.id}`, [row, ...prev].slice(0, 10));
+            writeOfflineCache(`checkins:${couple.id}`, [row, ...prev.filter((r) => r.id !== row.id)].slice(0, 10));
           }}
           onClose={() => setPulseOpen(false)}
         />

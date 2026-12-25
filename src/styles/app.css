@@ -2519,6 +2519,17 @@ details.sub-panel summary {
   color: var(--primary-pressed);
 }
 
+.checkin-sent-tag {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #fff;
+  flex-shrink: 0;
+}
+
 .checkin-pill:disabled {
   opacity: 0.55;
   cursor: not-allowed;
