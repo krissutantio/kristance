@@ -37,6 +37,14 @@
 
 ## Changelog
 
+### 2026-12-24 — Phase A: Setlog-Style Synchronized Today Deck & Full-App Tab Declutter
+- Added DST-safe cross-timezone moment helpers in `src/lib/timeline.ts` (`getUtcHourBucket`, `getDayUtcBounds`, `formatHourInTimezone`, `formatSyncedHourBadge`, `buildSyncedMomentSlots`, and true-UTC `sortClipsChronologically`) with 4 new unit tests in `scripts/test-timeline.mjs`.
+- Created `src/components/MomentDeck.tsx`: stacked dual-video hourly viewer (Partner on top, You on bottom) starting at the earliest recorded hour of the day, matching both partners by real-world UTC hour (e.g. `7 AM PST · 10 AM EST`), with segmented hour progress bar, `< / >` arrows, swipe/edge-tap navigation, inline looping preview with per-pane mute toggles, neighbor pre-decryption, and `Play All` Day Vlog shortcut.
+- Added compact glance-row modes to `PartnerPulseStrip.tsx` and `DailyQuestionStrip.tsx` and rewrote `TodayScreen.tsx` to query clips by exact UTC day bounds, sync Realtime inserts by timestamp, and fit inside a single iPhone screen with zero excessive scrolling.
+- Decluttered `SettingsScreen.tsx` (`You` tab) into a native iOS grouped settings list where every section opens inside a swipe-down `IosSheet`.
+- Tightened `PetsScreen.tsx` (`Pets` tab) by merging `Pick a Kid` + `Wardrobe & Shop` into one card with a single-row horizontal `.plushie-strip`.
+- **Upcoming next (Phase B):** Interactive Cozy Care Plushie Room — roaming kids, floating heart/cookie request bubbles, and dual currency (**Hearts** from cuddling/bubbles → Cuddle Power upgrades + **Snacks** from clips/OOTDs/questions → feeding, outfits & decor).
+
 ### 2026-12-24 — V2 Step 3: Immersive Plushie Room (All 10 Kids, Themes & Decor)
 - Added `supabase/migrations/011_v2_plushie_room.sql` (`room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, `total_pets` on `pet_state` with explicit `authenticated` + `service_role` grants).
 - Extended `src/lib/petLogic.ts` & `scripts/test-pet.mjs` with 4 cozy room themes, 6 toggleable/purchasable decor props, 30 personality quips (3 per kid), time-of-day window sky mapping, and purchase/toggle helpers.

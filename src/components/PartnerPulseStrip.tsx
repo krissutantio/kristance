@@ -31,6 +31,7 @@ interface PartnerPulseStripProps {
   partnerStatus: string | null;
   myStatus: string | null;
   freshPartnerCheckin: { kind: CheckinKind; note?: string; createdAt: string } | null;
+  compact?: boolean;
   onOpen: () => void;
 }
 
@@ -66,6 +67,7 @@ export function PartnerPulseStrip({
   partnerStatus,
   myStatus,
   freshPartnerCheckin,
+  compact = false,
   onOpen,
 }: PartnerPulseStripProps) {
   const [now, setNow] = useState(() => new Date());
@@ -103,6 +105,49 @@ export function PartnerPulseStrip({
   const unit = myProfile.temp_unit === 'C' ? 'C' : 'F';
   const weatherInfo = weather ? describeWeatherCode(weather.weatherCode, weather.isDay) : null;
   const checkinPreset = freshPartnerCheckin ? getCheckinPreset(freshPartnerCheckin.kind) : null;
+
+  if (compact) {
+    return (
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.985 }}
+        className={`pulse-strip compact ${freshPartnerCheckin ? 'has-checkin' : ''}`}
+        onClick={onOpen}
+      >
+        <div className="pulse-strip-main">
+          <div className="pulse-strip-top compact">
+            <span className="pulse-name">{partner.display_name}</span>
+            <span className="pulse-dot" aria-hidden="true">·</span>
+            <span className="pulse-clock">{partnerClock.timeText}</span>
+          </div>
+
+          <div className="pulse-strip-sub compact">
+            {checkinPreset ? (
+              <span className="pulse-checkin-line">
+                <Heart size={11} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                <span>{checkinPreset.receivedPhrase}</span>
+              </span>
+            ) : partnerClock.isQuietHours ? (
+              <span className="pulse-status-muted inline-icon" style={{ gap: 4 }}>
+                <Moon size={11} strokeWidth={2.1} aria-hidden="true" />
+                <span>Quiet hours</span>
+              </span>
+            ) : weather && weatherInfo ? (
+              <span className="pulse-status-text inline-icon" style={{ gap: 4 }}>
+                <WeatherGlyph iconKey={weatherInfo.iconKey} />
+                <span>{formatTemperature(weather.tempC, unit)}</span>
+                {partnerStatus && <span>· {partnerStatus}</span>}
+              </span>
+            ) : (
+              <span className={partnerStatus ? 'pulse-status-text' : 'pulse-status-muted'}>
+                {partnerStatus ?? (myStatus ? `You: ${myStatus}` : 'Send check-in')}
+              </span>
+            )}
+          </div>
+        </div>
+      </motion.button>
+    );
+  }
 
   return (
     <motion.button

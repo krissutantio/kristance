@@ -2887,3 +2887,583 @@ details.sub-panel summary {
     animation: none;
   }
 }
+
+/* Phase A: Setlog-Style Synchronized Today Deck & Full-App Tab Declutter */
+
+.today-glance-row {
+  display: grid;
+  gap: 8px;
+}
+
+.today-glance-row.two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.today-glance-row.one-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pulse-strip.compact,
+.dq-strip.compact {
+  min-height: 54px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  gap: 6px;
+}
+
+.pulse-strip-top.compact {
+  gap: 4px;
+  font-size: 12.5px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.pulse-strip-top.compact .pulse-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pulse-strip-top.compact .pulse-clock {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.pulse-strip-sub.compact {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.dq-strip-title.compact {
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.dq-strip-prompt.compact {
+  font-size: 11.5px;
+  line-height: 1.25;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.moment-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 10px 10px 12px;
+  box-shadow: var(--shadow-card);
+}
+
+.moment-progress-row {
+  display: flex;
+  gap: 4px;
+  padding: 2px 2px 0;
+}
+
+.moment-progress-seg {
+  appearance: none;
+  border: none;
+  padding: 0;
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.moment-progress-seg.past {
+  background: var(--primary-border);
+}
+
+.moment-progress-seg.active {
+  background: var(--primary);
+}
+
+.moment-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moment-time-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.moment-nav-arrow {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.moment-nav-arrow:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.moment-time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.moment-time-primary {
+  color: var(--text);
+}
+
+.moment-time-sep {
+  color: var(--text-muted);
+}
+
+.moment-time-secondary {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.moment-counter {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+.moment-play-all {
+  appearance: none;
+  border: 1px solid var(--sage-border);
+  background: var(--sage-soft);
+  color: var(--sage-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.moment-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moment-pane {
+  position: relative;
+  width: 100%;
+  height: clamp(150px, 24dvh, 206px);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--media-bg);
+}
+
+.moment-pane.has-video {
+  cursor: pointer;
+  background: #171210;
+}
+
+.moment-pane.mine.has-video {
+  border-color: var(--mine-border);
+}
+
+.moment-pane.partner.has-video {
+  border-color: var(--partner-border);
+}
+
+.moment-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.moment-pane-status {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.moment-pane-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.moment-pane-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(23, 18, 16, 0.62);
+  color: #fff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.moment-sound-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(23, 18, 16, 0.62);
+  color: #fff;
+  width: 44px;
+  height: 44px;
+  margin: -6px -6px -6px 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
+  z-index: 4;
+}
+
+.moment-pane-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 12px 10px;
+  background: linear-gradient(180deg, rgba(23, 18, 16, 0) 0%, rgba(23, 18, 16, 0.72) 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  color: #fff;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.moment-pane-caption {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moment-pane-caption .muted {
+  color: rgba(255, 255, 255, 0.74);
+  font-weight: 500;
+}
+
+.moment-pane-reactions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.moment-pane.empty {
+  background: var(--empty-bg);
+  border-style: dashed;
+  color: var(--empty-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.moment-empty-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.moment-empty-sub {
+  font-size: 12.5px;
+  font-style: italic;
+}
+
+.moment-pane.record-cta {
+  appearance: none;
+  font-family: inherit;
+  background: var(--primary-soft);
+  border: 1.5px dashed var(--primary);
+  color: var(--primary-pressed);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  position: relative;
+  z-index: 4;
+}
+
+.moment-record-title {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.moment-record-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.moment-edge-zone {
+  appearance: none;
+  border: none;
+  background: transparent;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  z-index: 3;
+  cursor: pointer;
+  padding: 0;
+}
+
+.moment-edge-zone.left {
+  left: 0;
+}
+
+.moment-edge-zone.right {
+  right: 0;
+}
+
+.moment-empty-day {
+  padding: 40px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.moment-empty-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Native iOS Grouped Settings List */
+
+.ios-settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.ios-profile-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  border: 1.5px solid var(--primary-border);
+  color: var(--primary-pressed);
+  font-size: 20px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-profile-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ios-profile-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.ios-profile-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.ios-profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ios-mini-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+}
+
+.ios-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ios-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 0 12px;
+}
+
+.ios-group-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.ios-group-row {
+  appearance: none;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  min-height: 52px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ios-group-row:last-child {
+  border-bottom: none;
+}
+
+.ios-group-row:active {
+  background: var(--surface-soft);
+}
+
+.ios-group-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: var(--primary-pressed);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-group-icon.danger {
+  background: rgba(209, 77, 77, 0.12);
+  color: var(--danger);
+}
+
+.ios-group-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.ios-group-val {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ios-group-chev {
+  color: var(--text-muted);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+/* Single-Row Horizontal Plushie Strip (Pets Wardrobe) */
+
+.plushie-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.plushie-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.plushie-tile.strip-item {
+  flex: 0 0 64px;
+}

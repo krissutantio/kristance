@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Mic, Play, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
@@ -30,10 +30,11 @@ import {
   type Profile,
 } from '../lib/supabase';
 import {
-  buildDayHours,
+  buildSyncedMomentSlots,
   formatDateHeader,
-  formatHourSlot,
+  getDayUtcBounds,
   getLocalDateString,
+  getUtcHourBucket,
   shiftLocalDate,
   sortClipsChronologically,
 } from '../lib/timeline';
@@ -43,6 +44,7 @@ import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
+import { MomentDeck } from './MomentDeck';
 import { PartnerPulseStrip } from './PartnerPulseStrip';
 import { Portal } from './Portal';
 import { PulseSheetModal } from './PulseSheetModal';
@@ -69,6 +71,17 @@ export function TodayScreen({
   const [todayDate] = useState(() => getLocalDateString());
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const [currentUtcBucket, setCurrentUtcBucket] = useState(() =>
+    getUtcHourBucket(new Date().toISOString()),
+  );
+  const [activeSlotIndex, setActiveSlotIndex] = useState(0);
+  const jumpToBucketRef = useRef<number | null>(null);
+
+  const myTz = useMemo(
+    () => profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    [profile.timezone],
+  );
+  const dayBounds = useMemo(() => getDayUtcBounds(selectedDate, myTz), [selectedDate, myTz]);
 
   const [recoveryCode, setRecoveryCode] = useState('');
   const [copiedRecovery, setCopiedRecovery] = useState(false);
@@ -104,7 +117,9 @@ export function TodayScreen({
   // Refresh current hour every minute while app stays open
   useEffect(() => {
     const id = window.setInterval(() => {
-      setCurrentHour(new Date().getHours());
+      const now = new Date();
+      setCurrentHour(now.getHours());
+      setCurrentUtcBucket(getUtcHourBucket(now.toISOString()));
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
@@ -322,7 +337,8 @@ export function TodayScreen({
   const fetchDay = useCallback(
     async (dateStr: string) => {
       if (!supabase) return;
-      const cacheKey = `clips:${couple.id}:${dateStr}`;
+      const cacheKey = `clips_v2:${couple.id}:${dateStr}:${myTz}`;
+      const bounds = getDayUtcBounds(dateStr, myTz);
       hydratedDateRef.current = null;
       const cached = readOfflineCache<{ clips: ClipRow[]; reactions: ClipReactionRow[] }>(cacheKey);
 
@@ -369,8 +385,9 @@ export function TodayScreen({
           .from('clips')
           .select('*')
           .eq('couple_id', couple.id)
-          .eq('local_date', dateStr)
-          .order('recorded_at', { ascending: false });
+          .gte('recorded_at', bounds.startIso)
+          .lt('recorded_at', bounds.endIso)
+          .order('recorded_at', { ascending: true });
         if (clipErr) throw clipErr;
 
         const dayClips = (clipData ?? []) as ClipRow[];
@@ -400,10 +417,11 @@ export function TodayScreen({
         setLoading(false);
       }
     },
-    [couple.id, todayDate, decryptCaption, decryptReaction],
+    [couple.id, myTz, decryptCaption, decryptReaction],
   );
 
   useEffect(() => {
+    setActiveSlotIndex(0);
     void fetchDay(selectedDate);
   }, [selectedDate, fetchDay]);
 
@@ -411,8 +429,8 @@ export function TodayScreen({
   useEffect(() => {
     if (hydratedDateRef.current !== selectedDate) return;
     const rawRows = Object.values(reactions).flat().map((item) => item.row);
-    writeOfflineCache(`clips:${couple.id}:${selectedDate}`, { clips, reactions: rawRows });
-  }, [couple.id, selectedDate, clips, reactions]);
+    writeOfflineCache(`clips_v2:${couple.id}:${selectedDate}:${myTz}`, { clips, reactions: rawRows });
+  }, [couple.id, selectedDate, myTz, clips, reactions]);
 
   // Re-fetch when returning to the app on iPhone (WebSockets pause while backgrounded)
   useEffect(() => {
@@ -454,8 +472,9 @@ export function TodayScreen({
         },
         async (payload) => {
           const incoming = payload.new as ClipRow;
-          if (incoming.local_date !== selectedDate) return;
-          setClips((prev) => (prev.some((c) => c.id === incoming.id) ? prev : [incoming, ...prev]));
+          const recordedMs = new Date(incoming.recorded_at).getTime();
+          if (recordedMs < dayBounds.startMs || recordedMs >= dayBounds.endMs) return;
+          setClips((prev) => (prev.some((c) => c.id === incoming.id) ? prev : [...prev, incoming]));
           const text = await decryptCaption(incoming);
           if (text) {
             setCaptions((prev) => ({ ...prev, [incoming.id]: text }));
@@ -520,22 +539,33 @@ export function TodayScreen({
     return () => {
       void supabase?.removeChannel(channel);
     };
-  }, [couple.id, selectedDate, decryptCaption, decryptReaction]);
+  }, [couple.id, selectedDate, dayBounds.startMs, dayBounds.endMs, decryptCaption, decryptReaction]);
 
-  const hours = useMemo(() => {
-    const postedHours = clips.map((c) => c.hour_slot);
-    const wake = profile.wake_hour ?? 8;
-    const sleep = profile.sleep_hour ?? 22;
-    const normalRange = wake <= sleep;
-    return buildDayHours({
-      selectedDate,
-      todayDate,
-      currentHour,
-      postedHours,
-      defaultStart: normalRange ? wake : 0,
-      defaultEnd: normalRange ? sleep : 23,
-    });
-  }, [clips, selectedDate, todayDate, currentHour, profile.wake_hour, profile.sleep_hour]);
+  const isToday = selectedDate === todayDate;
+
+  const momentSlots = useMemo(
+    () =>
+      buildSyncedMomentSlots({
+        clips,
+        myUserId: profile.id,
+        includeCurrentBucket: isToday ? currentUtcBucket : undefined,
+      }),
+    [clips, profile.id, isToday, currentUtcBucket],
+  );
+
+  useEffect(() => {
+    if (jumpToBucketRef.current !== null) {
+      const targetIdx = momentSlots.findIndex((s) => s.utcHourBucket === jumpToBucketRef.current);
+      if (targetIdx >= 0) {
+        setActiveSlotIndex(targetIdx);
+        jumpToBucketRef.current = null;
+        return;
+      }
+    }
+    setActiveSlotIndex((curr) =>
+      momentSlots.length === 0 ? 0 : Math.max(0, Math.min(curr, momentSlots.length - 1)),
+    );
+  }, [momentSlots]);
 
   const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
   const todayPrompt = useMemo(() => pickDailyQuestion(todayDate, couple.id), [todayDate, couple.id]);
@@ -559,22 +589,13 @@ export function TodayScreen({
     if (!updErr) onProfileUpdated();
   };
 
-  const clipsByHour = useMemo(() => {
-    const map = new Map<number, { mine?: ClipRow; partner?: ClipRow }>();
-    for (const clip of clips) {
-      const entry = map.get(clip.hour_slot) ?? {};
-      if (clip.user_id === profile.id) {
-        entry.mine = clip;
-      } else {
-        entry.partner = clip;
-      }
-      map.set(clip.hour_slot, entry);
-    }
-    return map;
-  }, [clips, profile.id]);
-
-  const myCurrentClip = clipsByHour.get(currentHour)?.mine;
-  const isToday = selectedDate === todayDate;
+  const myCurrentClip = useMemo(
+    () =>
+      clips.find(
+        (c) => c.user_id === profile.id && getUtcHourBucket(c.recorded_at) === currentUtcBucket,
+      ),
+    [clips, profile.id, currentUtcBucket],
+  );
 
   const handleCopyRecovery = async () => {
     if (!recoveryCode) return;
@@ -603,77 +624,6 @@ export function TodayScreen({
     setRecordHour(currentHour);
   };
 
-  const renderSlotCard = (clip: ClipRow | undefined, isMine: boolean, hour: number) => {
-    if (clip) {
-      const caption = captions[clip.id];
-      const clipReactions = reactions[clip.id] ?? [];
-      const emojiList = clipReactions
-        .filter((r) => r.row.kind === 'emoji' && r.emoji)
-        .slice(0, 3)
-        .map((r) => r.emoji)
-        .join('');
-      const voiceCount = clipReactions.filter((r) => r.row.kind === 'voice').length;
-      const dur = (clip.duration_ms / 1000).toFixed(1);
-      const timeLabel = new Date(clip.recorded_at).toLocaleTimeString([], {
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-
-      return (
-        <button
-          type="button"
-          className={`clip-tile ${isMine ? 'mine' : 'partner'}`}
-          onClick={() => setViewingClip(clip)}
-        >
-          <div className="clip-tile-top">
-            <span className="clip-play-badge" aria-hidden="true">
-              <Play size={12} fill="currentColor" strokeWidth={2} />
-            </span>
-            <span className="clip-dur">{dur}s</span>
-          </div>
-          <div className="clip-tile-body">
-            {caption ? (
-              <span className="clip-caption">{caption}</span>
-            ) : (
-              <span className="clip-caption muted">Tap to watch</span>
-            )}
-          </div>
-          <div className="clip-tile-foot">
-            <span>{timeLabel}</span>
-            <span className="inline-icon">
-              {emojiList}
-              {voiceCount > 0 && (
-                <span className="inline-icon" style={{ gap: 2 }}>
-                  <Mic size={12} strokeWidth={2.2} aria-hidden="true" />
-                  {voiceCount}
-                </span>
-              )}
-            </span>
-          </div>
-        </button>
-      );
-    }
-
-    if (isMine && isToday && hour === currentHour) {
-      return (
-        <button
-          type="button"
-          className="clip-tile record-cta"
-          onClick={() => setRecordHour(hour)}
-        >
-          <Plus size={26} strokeWidth={2.2} aria-hidden="true" />
-          <span className="record-cta-label">Record 2–4s</span>
-        </button>
-      );
-    }
-
-    return (
-      <div className="clip-tile empty-slot">
-        <span>busy or asleep</span>
-      </div>
-    );
-  };
-
   return (
     <>
       {!storedKey.recoverySaved && recoveryCode && (
@@ -696,25 +646,29 @@ export function TodayScreen({
         </section>
       )}
 
-      {partner && (
-        <PartnerPulseStrip
-          myProfile={profile}
-          partner={partner}
-          partnerStatus={partnerStatus}
-          myStatus={myStatus}
-          freshPartnerCheckin={freshPartnerCheckin}
-          onOpen={() => setPulseOpen(true)}
-        />
-      )}
+      <div className={`today-glance-row ${partner ? 'two-col' : 'one-col'}`}>
+        {partner && (
+          <PartnerPulseStrip
+            myProfile={profile}
+            partner={partner}
+            partnerStatus={partnerStatus}
+            myStatus={myStatus}
+            freshPartnerCheckin={freshPartnerCheckin}
+            compact
+            onOpen={() => setPulseOpen(true)}
+          />
+        )}
 
-      <DailyQuestionStrip
-        prompt={todayPrompt}
-        state={todayDailyQState}
-        onOpen={() => {
-          void refreshDailyQuestions();
-          setDailyQOpen(true);
-        }}
-      />
+        <DailyQuestionStrip
+          prompt={todayPrompt}
+          state={todayDailyQState}
+          compact
+          onOpen={() => {
+            void refreshDailyQuestions();
+            setDailyQOpen(true);
+          }}
+        />
+      </div>
 
       <div className="date-strip">
         <div className="date-nav">
@@ -739,7 +693,7 @@ export function TodayScreen({
         </div>
 
         <button type="button" className="record-pill-btn" onClick={handleRecordNow}>
-          {myCurrentClip ? 'View mine' : '+ Record'}
+          {myCurrentClip ? 'My Clip' : '+ Record'}
         </button>
       </div>
 
@@ -760,22 +714,6 @@ export function TodayScreen({
         </Portal>
       )}
 
-      {chronologicalClips.length > 0 && (
-        <button
-          type="button"
-          className="play-day-btn"
-          onClick={() => setPlayingDay(true)}
-        >
-          <span className="inline-icon">
-            <Play size={15} fill="currentColor" aria-hidden="true" />
-            <span>Play Day Vlog</span>
-          </span>
-          <span className="play-day-count">
-            {chronologicalClips.length} {chronologicalClips.length === 1 ? 'clip' : 'clips'}
-          </span>
-        </button>
-      )}
-
       {promptsPaused && (
         <div className="pause-banner">
           <span>Prompts are paused</span>
@@ -785,32 +723,30 @@ export function TodayScreen({
         </div>
       )}
 
-      <div className="timeline-header">
-        <span>{profile.display_name}</span>
-        <span>{partner?.display_name ?? 'Partner'}</span>
-      </div>
-
       {loading ? (
-        <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px 16px' }}>
+        <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '32px 16px' }}>
           Loading moments...
         </div>
       ) : (
-        <div className="timeline-list">
-          {hours.map((hour) => {
-            const pair = clipsByHour.get(hour);
-            return (
-              <div key={hour} className="timeline-row">
-                <div className="hour-divider">
-                  <span className="hour-pill">{formatHourSlot(hour)}</span>
-                </div>
-                <div className="pair-grid">
-                  {renderSlotCard(pair?.mine, true, hour)}
-                  {renderSlotCard(pair?.partner, false, hour)}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <MomentDeck
+          slots={momentSlots}
+          activeIndex={activeSlotIndex}
+          onChangeIndex={setActiveSlotIndex}
+          myName={profile.display_name}
+          partnerName={partner?.display_name ?? 'Partner'}
+          myTz={myTz}
+          partnerTz={partner?.timezone}
+          isToday={isToday}
+          currentUtcBucket={currentUtcBucket}
+          captions={captions}
+          reactions={reactions}
+          aesKey={aesKey}
+          paused={Boolean(viewingClip || playingDay || recordHour !== null)}
+          totalClipsCount={chronologicalClips.length}
+          onOpenClip={(clip) => setViewingClip(clip)}
+          onRecordCurrentHour={handleRecordNow}
+          onPlayDayVlog={() => setPlayingDay(true)}
+        />
       )}
 
       {recordHour !== null && (
@@ -822,7 +758,8 @@ export function TodayScreen({
           hourSlot={recordHour}
           onUploaded={(newClip) => {
             setRecordHour(null);
-            setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [newClip, ...prev]));
+            jumpToBucketRef.current = getUtcHourBucket(newClip.recorded_at);
+            setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [...prev, newClip]));
             void decryptCaption(newClip).then((text) => {
               if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
             });

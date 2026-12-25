@@ -101,14 +101,187 @@ export function daysUntilExpiry(expiresAtIso: string, nowMs: number = Date.now()
 }
 
 /**
- * Sorts a day's clips morning → night for sequential daily vlog playback,
- * breaking same-hour ties by recorded_at ascending.
+ * Sorts a day's clips in true chronological order (earliest → latest)
+ * across time zones for sequential daily vlog playback.
  */
 export function sortClipsChronologically<T extends { hour_slot: number; recorded_at: string }>(
   clips: T[],
 ): T[] {
   return [...clips].sort((a, b) => {
-    if (a.hour_slot !== b.hour_slot) return a.hour_slot - b.hour_slot;
     return new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime();
   });
+}
+
+/**
+ * Returns the UTC hour index for a timestamp so both partners in different
+ * time zones match up at the exact same real-world hour (e.g. 7 AM PST === 10 AM EST).
+ */
+export function getUtcHourBucket(isoTimestamp: string): number {
+  return Math.floor(new Date(isoTimestamp).getTime() / 3_600_000);
+}
+
+function getTzParts(
+  utcMs: number,
+  timeZone: string,
+): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const map: Record<string, number> = {};
+  for (const part of formatter.formatToParts(new Date(utcMs))) {
+    if (part.type !== 'literal') {
+      map[part.type] = Number.parseInt(part.value, 10);
+    }
+  }
+  return {
+    year: map.year ?? 1970,
+    month: map.month ?? 1,
+    day: map.day ?? 1,
+    hour: (map.hour ?? 0) % 24,
+    minute: map.minute ?? 0,
+    second: map.second ?? 0,
+  };
+}
+
+function localMidnightToUtcMs(localDate: string, timeZone: string): number {
+  const [y, m, d] = localDate.split('-').map((n) => Number.parseInt(n, 10));
+  const year = y || 1970;
+  const month = m || 1;
+  const day = d || 1;
+  const targetAsUtc = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+
+  try {
+    // 2-pass offset refinement handles DST transitions cleanly
+    let guess = targetAsUtc;
+    for (let i = 0; i < 2; i += 1) {
+      const parts = getTzParts(guess, timeZone);
+      const localAsUtc = Date.UTC(
+        parts.year,
+        parts.month - 1,
+        parts.day,
+        parts.hour,
+        parts.minute,
+        parts.second,
+        0,
+      );
+      guess = targetAsUtc - (localAsUtc - guess);
+    }
+    return guess;
+  } catch {
+    return new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
+  }
+}
+
+export interface DayUtcBounds {
+  startMs: number;
+  endMs: number;
+  startIso: string;
+  endIso: string;
+}
+
+/**
+ * Returns the exact UTC [start, end) range covering a full local calendar day
+ * in the viewer's timezone so partner clips recorded on that same real-world day
+ * are fetched even if they cross midnight in the partner's timezone.
+ */
+export function getDayUtcBounds(localDate: string, timeZone: string): DayUtcBounds {
+  const startMs = localMidnightToUtcMs(localDate, timeZone);
+  const endMs = localMidnightToUtcMs(shiftLocalDate(localDate, 1), timeZone);
+  return {
+    startMs,
+    endMs,
+    startIso: new Date(startMs).toISOString(),
+    endIso: new Date(endMs).toISOString(),
+  };
+}
+
+export function formatHourInTimezone(
+  utcMs: number,
+  timeZone: string,
+): { hourLabel: string; tzShort: string; localHour: number } {
+  try {
+    const parts = getTzParts(utcMs, timeZone);
+    const localHour = parts.hour;
+    const tzPart = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'short',
+    })
+      .formatToParts(new Date(utcMs))
+      .find((p) => p.type === 'timeZoneName');
+    return {
+      hourLabel: formatHourSlot(localHour),
+      tzShort: tzPart?.value ?? '',
+      localHour,
+    };
+  } catch {
+    const dt = new Date(utcMs);
+    const localHour = dt.getHours();
+    return {
+      hourLabel: formatHourSlot(localHour),
+      tzShort: '',
+      localHour,
+    };
+  }
+}
+
+export function formatSyncedHourBadge(
+  utcHourBucket: number,
+  myTz: string,
+  partnerTz?: string | null,
+): { primary: string; secondary: string | null } {
+  const utcMs = utcHourBucket * 3_600_000;
+  const mine = formatHourInTimezone(utcMs, myTz);
+  const theirs = partnerTz ? formatHourInTimezone(utcMs, partnerTz) : null;
+
+  if (!theirs || (mine.hourLabel === theirs.hourLabel && mine.tzShort === theirs.tzShort)) {
+    return { primary: mine.hourLabel, secondary: null };
+  }
+
+  return {
+    primary: mine.tzShort ? `${mine.hourLabel} ${mine.tzShort}` : mine.hourLabel,
+    secondary: theirs.tzShort ? `${theirs.hourLabel} ${theirs.tzShort}` : theirs.hourLabel,
+  };
+}
+
+export interface SyncedMomentSlot<T> {
+  utcHourBucket: number;
+  mine?: T;
+  partner?: T;
+}
+
+export function buildSyncedMomentSlots<T extends { user_id: string; recorded_at: string }>({
+  clips,
+  myUserId,
+  includeCurrentBucket,
+}: {
+  clips: T[];
+  myUserId: string;
+  includeCurrentBucket?: number;
+}): SyncedMomentSlot<T>[] {
+  const map = new Map<number, SyncedMomentSlot<T>>();
+
+  for (const clip of clips) {
+    const bucket = getUtcHourBucket(clip.recorded_at);
+    const entry = map.get(bucket) ?? { utcHourBucket: bucket };
+    const isMine = clip.user_id === myUserId;
+    const prev = isMine ? entry.mine : entry.partner;
+    if (!prev || new Date(clip.recorded_at).getTime() >= new Date(prev.recorded_at).getTime()) {
+      if (isMine) entry.mine = clip;
+      else entry.partner = clip;
+    }
+    map.set(bucket, entry);
+  }
+
+  if (typeof includeCurrentBucket === 'number' && !map.has(includeCurrentBucket)) {
+    map.set(includeCurrentBucket, { utcHourBucket: includeCurrentBucket });
+  }
+
+  return [...map.values()].sort((a, b) => a.utcHourBucket - b.utcHourBucket);
 }

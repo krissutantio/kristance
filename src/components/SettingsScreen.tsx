@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
+import {
+  Bell,
+  ChevronRight,
+  CloudSun,
+  HardDrive,
+  KeyRound,
+  ShieldAlert,
+  Smartphone,
+} from 'lucide-react';
 import { clearMemoryMediaCache } from '../lib/clipsApi';
 import { encodeRecoveryCode } from '../lib/crypto';
 import { formatBytes } from '../lib/media';
 import { clearMediaCache, getMediaCacheStats, type MediaCacheStats } from '../lib/mediaCache';
 import { clearOfflineCache } from '../lib/offlineCache';
+import { isCurrentlyPaused } from '../lib/promptSchedule';
 import { formatError, supabase, type Couple, type Profile } from '../lib/supabase';
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
+import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
 import { PromptSettingsCard } from './PromptSettingsCard';
 import { WeatherCityCard } from './WeatherCityCard';
@@ -23,6 +34,8 @@ interface SettingsScreenProps {
   onAccountDeleted: () => void;
 }
 
+type SettingsSheetId = null | 'weather' | 'prompts' | 'recovery' | 'cache' | 'account';
+
 export function SettingsScreen({
   profile,
   partner,
@@ -35,6 +48,7 @@ export function SettingsScreen({
   onUnpaired,
   onAccountDeleted,
 }: SettingsScreenProps) {
+  const [activeSheet, setActiveSheet] = useState<SettingsSheetId>(null);
   const [revealCode, setRevealCode] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -57,7 +71,7 @@ export function SettingsScreen({
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeSheet]);
 
   useEffect(() => {
     let active = true;
@@ -95,6 +109,7 @@ export function SettingsScreen({
       clearMemoryMediaCache();
       await clearMediaCache();
       clearOfflineCache();
+      setActiveSheet(null);
       onUnpaired();
     } catch (err) {
       setError(formatError(err, 'Could not unpair.'));
@@ -115,6 +130,7 @@ export function SettingsScreen({
       await clearMediaCache();
       clearOfflineCache();
       await supabase.auth.signOut();
+      setActiveSheet(null);
       onAccountDeleted();
     } catch (err) {
       setError(formatError(err, 'Could not delete account.'));
@@ -123,218 +139,361 @@ export function SettingsScreen({
     }
   };
 
+  const tempUnit = profile.temp_unit === 'C' ? '°C' : '°F';
+  const weatherValue = profile.weather_city
+    ? `${profile.weather_city.split(',')[0]} · ${tempUnit}`
+    : `Set city · ${tempUnit}`;
+
+  const promptsPaused = isCurrentlyPaused({
+    prompts_paused: profile.prompts_paused ?? false,
+    prompts_paused_until: profile.prompts_paused_until ?? null,
+  });
+  const promptValue = promptsPaused
+    ? 'Paused'
+    : profile.prompt_mode === 'low_key'
+      ? 'Low-key'
+      : 'Hourly';
+
+  const userInitial = (profile.display_name || 'K').trim().charAt(0).toUpperCase();
+
+  const sheetTitle =
+    activeSheet === 'weather'
+      ? 'Weather & City'
+      : activeSheet === 'prompts'
+        ? 'Prompts & Waking Hours'
+        : activeSheet === 'recovery'
+          ? 'Recovery Code'
+          : activeSheet === 'cache'
+            ? 'Local Media Cache'
+            : 'Privacy & Account';
+
   const content = (
     <>
       {error && <div className="notice notice-danger">{error}</div>}
 
-      <section className="card">
-        <h2 className="card-title">Profile &amp; Pair</h2>
-        <ul className="diag-list">
-          <li className="diag-row">
-            <span className="diag-key">You</span>
-            <span className="diag-val">{profile.display_name}</span>
-          </li>
-          <li className="diag-row">
-            <span className="diag-key">Your time zone</span>
-            <span className="diag-val">{profile.timezone}</span>
-          </li>
-          <li className="diag-row">
-            <span className="diag-key">Partner</span>
-            <span className="diag-val">{partner ? partner.display_name : 'Not paired yet'}</span>
-          </li>
-          {couple?.paired_at && (
-            <li className="diag-row">
-              <span className="diag-key">Paired on</span>
-              <span className="diag-val">{new Date(couple.paired_at).toLocaleDateString()}</span>
-            </li>
-          )}
-          {couple && (
-            <li className="diag-row">
-              <span className="diag-key">Key ID</span>
-              <span className="diag-val">{couple.key_fingerprint}</span>
-            </li>
-          )}
-        </ul>
+      <section className="ios-settings-profile">
+        <div className="ios-profile-avatar" aria-hidden="true">
+          {userInitial}
+        </div>
+        <div className="ios-profile-meta">
+          <div className="ios-profile-name">{profile.display_name}</div>
+          <div className="ios-profile-sub">
+            {partner ? `Paired with ${partner.display_name}` : 'Not paired yet'}
+            {couple?.paired_at ? ` · since ${new Date(couple.paired_at).toLocaleDateString()}` : ''}
+          </div>
+          <div className="ios-profile-tags">
+            <span className="ios-mini-pill">{profile.timezone}</span>
+            {couple && <span className="ios-mini-pill">Key {couple.key_fingerprint}</span>}
+          </div>
+        </div>
       </section>
 
       {couple?.status === 'paired' && onProfileUpdated && (
-        <>
-          <WeatherCityCard profile={profile} onUpdated={onProfileUpdated} />
-          <PromptSettingsCard profile={profile} onUpdated={onProfileUpdated} />
-        </>
+        <div className="ios-group">
+          <div className="ios-group-label">Preferences</div>
+          <div className="ios-group-list">
+            <button
+              type="button"
+              className="ios-group-row"
+              onClick={() => setActiveSheet('weather')}
+            >
+              <span className="ios-group-icon" aria-hidden="true">
+                <CloudSun size={18} strokeWidth={2} />
+              </span>
+              <span className="ios-group-main">Weather &amp; City</span>
+              <span className="ios-group-val">{weatherValue}</span>
+              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className="ios-group-row"
+              onClick={() => setActiveSheet('prompts')}
+            >
+              <span className="ios-group-icon" aria-hidden="true">
+                <Bell size={18} strokeWidth={2} />
+              </span>
+              <span className="ios-group-main">Prompts &amp; Waking Hours</span>
+              <span className="ios-group-val">{promptValue}</span>
+              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
 
-      {storedKey && recoveryCode && (
-        <section className="card">
-          <h2 className="card-title">Recovery Code</h2>
-          <p className="card-desc">
-            iOS may clear local web app storage if an app goes unused for a long time or your iPhone is full. Keep a copy of this code in Apple Passwords.
-          </p>
-
-          {revealCode ? (
-            <>
-              <div className="mono-box">{recoveryCode}</div>
-              <div className="btn-row">
-                <button type="button" className="btn btn-primary" onClick={() => void handleCopy()}>
-                  {copied ? 'Copied!' : 'Copy Code'}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setRevealCode(false)}>
-                  Hide
-                </button>
-              </div>
-            </>
-          ) : (
-            <button type="button" className="btn btn-secondary btn-full" onClick={() => setRevealCode(true)}>
-              Reveal Recovery Code
+      <div className="ios-group">
+        <div className="ios-group-label">Privacy &amp; Storage</div>
+        <div className="ios-group-list">
+          {storedKey && recoveryCode && (
+            <button
+              type="button"
+              className="ios-group-row"
+              onClick={() => setActiveSheet('recovery')}
+            >
+              <span className="ios-group-icon" aria-hidden="true">
+                <KeyRound size={18} strokeWidth={2} />
+              </span>
+              <span className="ios-group-main">Recovery Code</span>
+              <span className="ios-group-val">
+                {storedKey.recoverySaved ? 'Saved' : 'Tap to view'}
+              </span>
+              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
             </button>
           )}
-        </section>
-      )}
 
-      <section className="card">
-        <h2 className="card-title">Local Media Cache</h2>
-        <p className="card-desc">
-          Watched clips stay cached encrypted on this iPhone so replays don&apos;t use up Supabase&apos;s free monthly bandwidth.
-        </p>
-        <div className="diag-row" style={{ borderBottom: 'none', paddingTop: 0 }}>
-          <span className="diag-key">Cached items</span>
-          <span className="diag-val">
-            {cacheStats.count} ({formatBytes(cacheStats.totalBytes)})
-          </span>
-        </div>
-        {cacheClearedMsg && <div className="notice notice-sage">{cacheClearedMsg}</div>}
-        <button
-          type="button"
-          className="btn btn-secondary btn-full"
-          disabled={cacheStats.count === 0}
-          onClick={() => {
-            void clearMediaCache().then(() => {
-              clearMemoryMediaCache();
-              setCacheStats({ count: 0, totalBytes: 0 });
-              setCacheClearedMsg('Cleared cached clips from this iPhone.');
-            });
-          }}
-        >
-          Clear Cached Clips
-        </button>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">Camera &amp; Notification Check</h2>
-        <p className="card-desc">
-          Re-run the iPhone camera, microphone, and notification test anytime.
-        </p>
-        <button type="button" className="btn btn-secondary btn-full" onClick={onOpenHardwareCheck}>
-          Open Device Check
-        </button>
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">Privacy &amp; Account Controls</h2>
-
-        <label className="toggle-row" style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
-          <span>Also clear local encryption key when signing out</span>
           <button
             type="button"
-            role="switch"
-            aria-checked={clearKeyOnSignOut}
-            className="ios-switch"
-            onClick={() => setClearKeyOnSignOut((v) => !v)}
+            className="ios-group-row"
+            onClick={() => {
+              setCacheClearedMsg(null);
+              setActiveSheet('cache');
+            }}
           >
-            <span className="ios-switch-thumb" aria-hidden="true" />
+            <span className="ios-group-icon" aria-hidden="true">
+              <HardDrive size={18} strokeWidth={2} />
+            </span>
+            <span className="ios-group-main">Local Media Cache</span>
+            <span className="ios-group-val">
+              {cacheStats.count} · {formatBytes(cacheStats.totalBytes)}
+            </span>
+            <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
           </button>
-        </label>
 
-        <button
-          type="button"
-          className="btn btn-secondary btn-full"
-          onClick={() => onSignOut(clearKeyOnSignOut)}
+          <button
+            type="button"
+            className="ios-group-row"
+            onClick={onOpenHardwareCheck}
+          >
+            <span className="ios-group-icon" aria-hidden="true">
+              <Smartphone size={18} strokeWidth={2} />
+            </span>
+            <span className="ios-group-main">Device Check</span>
+            <span className="ios-group-val">Camera &amp; Push</span>
+            <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div className="ios-group">
+        <div className="ios-group-label">Account</div>
+        <div className="ios-group-list">
+          <button
+            type="button"
+            className="ios-group-row"
+            onClick={() => {
+              setError(null);
+              setConfirmUnpair(false);
+              setShowDeleteBox(false);
+              setDeleteConfirmText('');
+              setActiveSheet('account');
+            }}
+          >
+            <span className="ios-group-icon danger" aria-hidden="true">
+              <ShieldAlert size={18} strokeWidth={2} />
+            </span>
+            <span className="ios-group-main">Privacy &amp; Account</span>
+            <span className="ios-group-val">Sign out &amp; more</span>
+            <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {activeSheet && (
+        <IosSheet
+          ariaLabel={sheetTitle}
+          onClose={() => setActiveSheet(null)}
+          header={
+            <ModalHeader
+              title={sheetTitle}
+              leftLabel="Done"
+              leftIcon="close"
+              onLeftClick={() => setActiveSheet(null)}
+            />
+          }
         >
-          Sign Out
-        </button>
+          {activeSheet === 'weather' && onProfileUpdated && (
+            <WeatherCityCard profile={profile} onUpdated={onProfileUpdated} />
+          )}
 
-        {couple && (
-          <>
-            {!confirmUnpair ? (
+          {activeSheet === 'prompts' && onProfileUpdated && (
+            <PromptSettingsCard profile={profile} onUpdated={onProfileUpdated} />
+          )}
+
+          {activeSheet === 'recovery' && storedKey && recoveryCode && (
+            <section className="card">
+              <h2 className="card-title">Recovery Code</h2>
+              <p className="card-desc">
+                iOS may clear local web app storage if an app goes unused for a long time or your iPhone is full. Keep a copy of this code in Apple Passwords.
+              </p>
+
+              {revealCode ? (
+                <>
+                  <div className="mono-box">{recoveryCode}</div>
+                  <div className="btn-row">
+                    <button type="button" className="btn btn-primary" onClick={() => void handleCopy()}>
+                      {copied ? 'Copied!' : 'Copy Code'}
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setRevealCode(false)}>
+                      Hide
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-full"
+                  onClick={() => setRevealCode(true)}
+                >
+                  Reveal Recovery Code
+                </button>
+              )}
+            </section>
+          )}
+
+          {activeSheet === 'cache' && (
+            <section className="card">
+              <h2 className="card-title">Local Media Cache</h2>
+              <p className="card-desc">
+                Watched clips stay cached encrypted on this iPhone so replays don&apos;t use up Supabase&apos;s free monthly bandwidth.
+              </p>
+              <div className="diag-row" style={{ borderBottom: 'none', paddingTop: 0 }}>
+                <span className="diag-key">Cached items</span>
+                <span className="diag-val">
+                  {cacheStats.count} ({formatBytes(cacheStats.totalBytes)})
+                </span>
+              </div>
+              {cacheClearedMsg && <div className="notice notice-sage">{cacheClearedMsg}</div>}
               <button
                 type="button"
                 className="btn btn-secondary btn-full"
-                style={{ color: 'var(--danger)' }}
-                onClick={() => setConfirmUnpair(true)}
-              >
-                Unpair Accounts
-              </button>
-            ) : (
-              <div className="notice notice-danger" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <span>
-                  Unpairing disconnects both accounts and removes your shared welcome notes from the server.
-                </span>
-                <div className="btn-row">
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    disabled={busy}
-                    onClick={() => void handleUnpair()}
-                  >
-                    {busy ? 'Unpairing...' : 'Confirm Unpair'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setConfirmUnpair(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {!showDeleteBox ? (
-          <button
-            type="button"
-            className="btn btn-secondary btn-full"
-            style={{ color: 'var(--danger)', borderColor: '#edc6c4' }}
-            onClick={() => setShowDeleteBox(true)}
-          >
-            Delete My Account
-          </button>
-        ) : (
-          <div className="notice notice-danger" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span>
-              This permanently deletes your account, unpairs both phones, and wipes all encrypted data on the server. Type <strong>DELETE</strong> to confirm:
-            </span>
-            <input
-              type="text"
-              className="text-input-plain"
-              placeholder="Type DELETE"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-            />
-            <div className="btn-row">
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={busy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
-                onClick={() => void handleDeleteAccount()}
-              >
-                {busy ? 'Deleting...' : 'Delete Permanently'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
+                disabled={cacheStats.count === 0}
                 onClick={() => {
-                  setShowDeleteBox(false);
-                  setDeleteConfirmText('');
+                  void clearMediaCache().then(() => {
+                    clearMemoryMediaCache();
+                    setCacheStats({ count: 0, totalBytes: 0 });
+                    setCacheClearedMsg('Cleared cached clips from this iPhone.');
+                  });
                 }}
               >
-                Cancel
+                Clear Cached Clips
               </button>
-            </div>
-          </div>
-        )}
-      </section>
+            </section>
+          )}
+
+          {activeSheet === 'account' && (
+            <section className="card">
+              {error && <div className="notice notice-danger">{error}</div>}
+              <h2 className="card-title">Privacy &amp; Account Controls</h2>
+
+              <label className="toggle-row" style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>
+                <span>Also clear local encryption key when signing out</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={clearKeyOnSignOut}
+                  className="ios-switch"
+                  onClick={() => setClearKeyOnSignOut((v) => !v)}
+                >
+                  <span className="ios-switch-thumb" aria-hidden="true" />
+                </button>
+              </label>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-full"
+                onClick={() => {
+                  setActiveSheet(null);
+                  onSignOut(clearKeyOnSignOut);
+                }}
+              >
+                Sign Out
+              </button>
+
+              {couple && (
+                <>
+                  {!confirmUnpair ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-full"
+                      style={{ color: 'var(--danger)' }}
+                      onClick={() => setConfirmUnpair(true)}
+                    >
+                      Unpair Accounts
+                    </button>
+                  ) : (
+                    <div className="notice notice-danger" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <span>
+                        Unpairing disconnects both accounts and removes your shared welcome notes from the server.
+                      </span>
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={busy}
+                          onClick={() => void handleUnpair()}
+                        >
+                          {busy ? 'Unpairing...' : 'Confirm Unpair'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setConfirmUnpair(false)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {!showDeleteBox ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-full"
+                  style={{ color: 'var(--danger)', borderColor: '#edc6c4' }}
+                  onClick={() => setShowDeleteBox(true)}
+                >
+                  Delete My Account
+                </button>
+              ) : (
+                <div className="notice notice-danger" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <span>
+                    This permanently deletes your account, unpairs both phones, and wipes all encrypted data on the server. Type <strong>DELETE</strong> to confirm:
+                  </span>
+                  <input
+                    type="text"
+                    className="text-input-plain"
+                    placeholder="Type DELETE"
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  />
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled={busy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                      onClick={() => void handleDeleteAccount()}
+                    >
+                      {busy ? 'Deleting...' : 'Delete Permanently'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        setShowDeleteBox(false);
+                        setDeleteConfirmText('');
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </IosSheet>
+      )}
     </>
   );
 

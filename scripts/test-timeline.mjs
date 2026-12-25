@@ -3,11 +3,15 @@ import test from 'node:test';
 import {
   buildClipStoragePath,
   buildDayHours,
+  buildSyncedMomentSlots,
   buildVoiceStoragePath,
   daysUntilExpiry,
   formatDateHeader,
   formatHourSlot,
+  formatSyncedHourBadge,
+  getDayUtcBounds,
   getLocalDateString,
+  getUtcHourBucket,
   shiftLocalDate,
   sortClipsChronologically,
 } from '../src/lib/timeline.ts';
@@ -79,4 +83,62 @@ test('sortClipsChronologically orders morning to night and breaks ties by timest
     sorted.map((c) => c.id),
     ['early', 'm1', 'm2', 'late'],
   );
+});
+
+test('getUtcHourBucket matches 7:14 AM PST and 10:22 AM EST into the same bucket', () => {
+  const pst = getUtcHourBucket('2026-12-24T15:14:00Z');
+  const est = getUtcHourBucket('2026-12-24T15:22:00Z');
+  const nextHour = getUtcHourBucket('2026-12-24T16:01:00Z');
+  assert.equal(pst, est);
+  assert.equal(nextHour, pst + 1);
+});
+
+test('getDayUtcBounds returns exact UTC bounds for a local day in Los Angeles', () => {
+  const bounds = getDayUtcBounds('2026-12-24', 'America/Los_Angeles');
+  assert.equal(bounds.startIso, '2026-12-24T08:00:00.000Z');
+  assert.equal(bounds.endIso, '2026-12-25T08:00:00.000Z');
+  assert.equal(bounds.endMs - bounds.startMs, 24 * 3_600_000);
+});
+
+test('formatSyncedHourBadge handles PST/EST offset, midnight rollover, and same timezone', () => {
+  const morningBucket = getUtcHourBucket('2026-12-24T15:00:00Z');
+  const morningBadge = formatSyncedHourBadge(morningBucket, 'America/Los_Angeles', 'America/New_York');
+  assert.ok(morningBadge.primary.startsWith('7 AM'));
+  assert.ok(morningBadge.secondary?.startsWith('10 AM'));
+
+  const rolloverBucket = getUtcHourBucket('2026-12-25T06:00:00Z');
+  const rolloverBadge = formatSyncedHourBadge(rolloverBucket, 'America/Los_Angeles', 'America/New_York');
+  assert.ok(rolloverBadge.primary.startsWith('10 PM'));
+  assert.ok(rolloverBadge.secondary?.startsWith('1 AM'));
+
+  const sameTz = formatSyncedHourBadge(morningBucket, 'America/Los_Angeles', 'America/Los_Angeles');
+  assert.equal(sameTz.primary, '7 AM');
+  assert.equal(sameTz.secondary, null);
+});
+
+test('buildSyncedMomentSlots sorts earliest to latest, pairs partners, and includes current bucket', () => {
+  const b1 = getUtcHourBucket('2026-12-24T15:10:00Z');
+  const b2 = getUtcHourBucket('2026-12-24T18:05:00Z');
+  const b3 = getUtcHourBucket('2026-12-24T20:00:00Z');
+
+  const slots = buildSyncedMomentSlots({
+    clips: [
+      { id: 'c-late', user_id: 'me', recorded_at: '2026-12-24T18:05:00Z' },
+      { id: 'c-early-partner', user_id: 'them', recorded_at: '2026-12-24T15:22:00Z' },
+      { id: 'c-early-me', user_id: 'me', recorded_at: '2026-12-24T15:10:00Z' },
+    ],
+    myUserId: 'me',
+    includeCurrentBucket: b3,
+  });
+
+  assert.deepEqual(
+    slots.map((s) => s.utcHourBucket),
+    [b1, b2, b3],
+  );
+  assert.equal(slots[0].mine?.id, 'c-early-me');
+  assert.equal(slots[0].partner?.id, 'c-early-partner');
+  assert.equal(slots[1].mine?.id, 'c-late');
+  assert.equal(slots[1].partner, undefined);
+  assert.equal(slots[2].mine, undefined);
+  assert.equal(slots[2].partner, undefined);
 });

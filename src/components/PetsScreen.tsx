@@ -429,12 +429,6 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           onTapPlushie={handleTapPlushieInRoom}
         />
 
-        <p className="helper-text" style={{ textAlign: 'center' }}>
-          {viewMode === 'group'
-            ? `Tap any plushie to pet & hear them talk · ${moodInfo.statusMessage}`
-            : moodInfo.statusMessage}
-        </p>
-
         <button
           type="button"
           className="btn btn-primary btn-full"
@@ -489,114 +483,109 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       </div>
 
       {panelTab === 'wardrobe' && (
-        <>
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Pick a Kid</h2>
-                <p className="card-desc">Each plushie wears and keeps their own outfit.</p>
-              </div>
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">{featured.name}&apos;s Wardrobe</h2>
+              <p className="card-desc">
+                Tap a kid to dress them — each keeps their own outfit.
+              </p>
             </div>
+            <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+              <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
+              <span>{petState.food_count}</span>
+            </span>
+          </div>
 
-            <div className="plushie-grid">
-              {PLUSHIE_ROSTER.map((kid) => {
-                const active = kid.id === featured.id;
-                const kidOutfit = getPlushieOutfit(petState, kid.id);
-                return (
-                  <motion.button
-                    key={kid.id}
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    className={`plushie-tile ${active ? 'active' : ''}`}
-                    onClick={() => void handleSelectPlushie(kid.id)}
-                  >
-                    <PlushieArt
-                      id={kid.id}
-                      size={46}
-                      sleeping={moodInfo.mood === 'napping'}
-                      outfitId={kidOutfit}
-                    />
-                    <span className="plushie-name">{kid.name}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </section>
+          <div className="plushie-strip" role="listbox" aria-label="Select a plushie kid">
+            {PLUSHIE_ROSTER.map((kid) => {
+              const active = kid.id === featured.id;
+              const kidOutfit = getPlushieOutfit(petState, kid.id);
+              return (
+                <motion.button
+                  key={kid.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  whileTap={{ scale: 0.94 }}
+                  className={`plushie-tile strip-item ${active ? 'active' : ''}`}
+                  onClick={() => void handleSelectPlushie(kid.id)}
+                >
+                  <PlushieArt
+                    id={kid.id}
+                    size={42}
+                    sleeping={moodInfo.mood === 'napping'}
+                    outfitId={kidOutfit}
+                  />
+                  <span className="plushie-name">{kid.name}</span>
+                </motion.button>
+              );
+            })}
+          </div>
 
-          <section className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">Wardrobe &amp; Shop for {featured.name}</h2>
-                <p className="card-desc">
-                  Equip unlocked outfits, buy skins with snacks, or unlock exclusives via streaks.
-                </p>
-              </div>
-            </div>
+          <div className="wardrobe-grid">
+            {PET_OUTFITS.map((item) => {
+              const unlocked = unlockedSet.has(item.id);
+              const equipped = featuredOutfitId === item.id;
+              const canBuy =
+                item.unlock.kind === 'shop' && !unlocked && petState.food_count >= item.unlock.cost;
 
-            <div className="wardrobe-grid">
-              {PET_OUTFITS.map((item) => {
-                const unlocked = unlockedSet.has(item.id);
-                const equipped = featuredOutfitId === item.id;
-                const canBuy =
-                  item.unlock.kind === 'shop' && !unlocked && petState.food_count >= item.unlock.cost;
-
-                let subContent = <span>Unlocked</span>;
-                if (equipped) {
-                  subContent = <span>Equipped</span>;
-                } else if (!unlocked) {
-                  if (item.unlock.kind === 'shop') {
-                    subContent = (
-                      <>
-                        <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
-                        <span>Buy · {item.unlock.cost}</span>
-                      </>
-                    );
-                  } else if (item.unlock.kind === 'streak') {
-                    subContent = (
-                      <>
-                        <Flame size={11} strokeWidth={2.2} aria-hidden="true" />
-                        <span>{item.unlock.days}d streak</span>
-                      </>
-                    );
-                  } else if (item.unlock.kind === 'milestone') {
-                    subContent = (
-                      <>
-                        <Trophy size={11} strokeWidth={2.2} aria-hidden="true" />
-                        <span>{item.unlock.hint}</span>
-                      </>
-                    );
-                  }
+              let subContent = <span>Unlocked</span>;
+              if (equipped) {
+                subContent = <span>Equipped</span>;
+              } else if (!unlocked) {
+                if (item.unlock.kind === 'shop') {
+                  subContent = (
+                    <>
+                      <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Buy · {item.unlock.cost}</span>
+                    </>
+                  );
+                } else if (item.unlock.kind === 'streak') {
+                  subContent = (
+                    <>
+                      <Flame size={11} strokeWidth={2.2} aria-hidden="true" />
+                      <span>{item.unlock.days}d streak</span>
+                    </>
+                  );
+                } else if (item.unlock.kind === 'milestone') {
+                  subContent = (
+                    <>
+                      <Trophy size={11} strokeWidth={2.2} aria-hidden="true" />
+                      <span>{item.unlock.hint}</span>
+                    </>
+                  );
                 }
+              }
 
-                return (
-                  <motion.button
-                    key={item.id}
-                    type="button"
-                    whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
-                    className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
-                    disabled={busy || (!unlocked && !canBuy)}
-                    onClick={() => {
-                      if (unlocked) void handleEquipOutfit(item.id);
-                      else if (canBuy) void handleBuyOutfit(item.id);
-                    }}
-                  >
-                    <span style={{ fontSize: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
-                      {unlocked || item.unlock.kind === 'shop' ? (
-                        item.icon
-                      ) : (
-                        <Lock size={16} strokeWidth={2.1} aria-hidden="true" />
-                      )}
-                    </span>
-                    <span className="wardrobe-chip-meta">
-                      <span>{item.label}</span>
-                      <span className="wardrobe-chip-sub">{subContent}</span>
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </section>
-        </>
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
+                  className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
+                  disabled={busy || (!unlocked && !canBuy)}
+                  onClick={() => {
+                    if (unlocked) void handleEquipOutfit(item.id);
+                    else if (canBuy) void handleBuyOutfit(item.id);
+                  }}
+                >
+                  <span style={{ fontSize: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22 }}>
+                    {unlocked || item.unlock.kind === 'shop' ? (
+                      item.icon
+                    ) : (
+                      <Lock size={16} strokeWidth={2.1} aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="wardrobe-chip-meta">
+                    <span>{item.label}</span>
+                    <span className="wardrobe-chip-sub">{subContent}</span>
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {panelTab === 'decor' && (
