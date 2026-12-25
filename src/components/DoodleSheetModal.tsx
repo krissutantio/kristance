@@ -464,16 +464,18 @@ export function DoodleSheetModal({
       <Portal>
         <AnimatePresence>
           {statusMsg && (
-            <motion.div
-              className="sheet-toast-pill"
-              role="status"
-              initial={{ opacity: 0, y: 12, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.94 }}
-              transition={{ duration: 0.16 }}
-            >
-              {statusMsg}
-            </motion.div>
+            <div className="sheet-toast-wrap">
+              <motion.div
+                className="sheet-toast-pill"
+                role="status"
+                initial={{ opacity: 0, y: 12, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.94 }}
+                transition={{ duration: 0.16 }}
+              >
+                {statusMsg}
+              </motion.div>
+            </div>
           )}
         </AnimatePresence>
       </Portal>

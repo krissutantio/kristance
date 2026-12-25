@@ -993,6 +993,7 @@ export function TodayScreen({
         </div>
       ) : (
         <MomentDeck
+          coupleId={couple.id}
           slots={momentSlots}
           activeIndex={activeSlotIndex}
           onChangeIndex={setActiveSlotIndex}

@@ -11,6 +11,7 @@ import {
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
 import { MemoryMapPanel } from './MemoryMapPanel';
+import { PlushieCameo } from './PlushieCameo';
 import { WatchQueuePanel } from './WatchQueuePanel';
 import { GlidingTabs } from './GlidingTabs';
 
@@ -330,8 +331,8 @@ export function VisitScreen({
 
         {couple.next_visit_at && countdown && !editing && (
           <>
-            <div className="card-header">
-              <div>
+            <div className="card-header" style={{ alignItems: 'center' }}>
+              <div style={{ minWidth: 0 }}>
                 <h2 className="card-title">{visitTitle || 'Next Visit Together'}</h2>
                 <p className="card-desc">
                   {countdown.isToday
@@ -341,9 +342,19 @@ export function VisitScreen({
                       : 'Counting down the moments'}
                 </p>
               </div>
-              <button type="button" className="icon-btn" onClick={openEditor}>
-                Edit
-              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <PlushieCameo
+                  coupleId={couple.id}
+                  context="visit"
+                  partnerName={partner?.display_name}
+                  visitDays={countdown.isPast ? null : countdown.days}
+                  size={44}
+                  compact
+                />
+                <button type="button" className="icon-btn" onClick={openEditor}>
+                  Edit
+                </button>
+              </div>
             </div>
 
             {!countdown.isPast && !countdown.isToday && (

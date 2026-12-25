@@ -12,6 +12,7 @@ import { buildMonthCalendarGrid, formatMonthTitle } from '../lib/visitOotd';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
 import { Portal } from './Portal';
+import { PlushieCameo } from './PlushieCameo';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { GlidingTabs } from './GlidingTabs';
 
@@ -452,9 +453,17 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             </div>
           )}
 
-          <p className="helper-text" style={{ textAlign: 'center' }}>
-            Compressed &amp; encrypted on your phone. Regular outfits leave the server after 30 days; starred favorites stay encrypted forever.
-          </p>
+          <div className="ootd-cameo-strip">
+            <PlushieCameo
+              coupleId={couple.id}
+              context="ootd"
+              partnerName={partner?.display_name}
+              size={44}
+            />
+            <p className="helper-text" style={{ margin: 0, textAlign: 'left' }}>
+              Compressed &amp; encrypted. Regular fits leave after 30 days; starred favorites stay forever.
+            </p>
+          </div>
         </>
       )}
 

@@ -9,6 +9,7 @@ import {
   Palette,
   ShieldAlert,
   Smartphone,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import {
 import { clearAllVaultKeys, deleteCoupleKey, type StoredCoupleKey } from '../lib/vault';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
+import { PlushieCameo } from './PlushieCameo';
 import { PromptSettingsCard } from './PromptSettingsCard';
 import { WeatherCityCard } from './WeatherCityCard';
 
@@ -40,6 +42,7 @@ interface SettingsScreenProps {
   storedKey: StoredCoupleKey | null;
   onBack?: () => void;
   onProfileUpdated?: () => void;
+  onOpenStats?: () => void;
   onOpenHardwareCheck: () => void;
   onSignOut: (clearLocalKey: boolean) => void;
   onUnpaired: () => void;
@@ -55,6 +58,7 @@ export function SettingsScreen({
   storedKey,
   onBack,
   onProfileUpdated,
+  onOpenStats,
   onOpenHardwareCheck,
   onSignOut,
   onUnpaired,
@@ -193,7 +197,7 @@ export function SettingsScreen({
         <div className="ios-profile-avatar" aria-hidden="true">
           {userInitial}
         </div>
-        <div className="ios-profile-meta">
+        <div className="ios-profile-meta" style={{ flex: '1 1 auto' }}>
           <div className="ios-profile-name">{profile.display_name}</div>
           <div className="ios-profile-sub">
             {partner ? `Paired with ${partner.display_name}` : 'Not paired yet'}
@@ -204,7 +208,32 @@ export function SettingsScreen({
             {couple && <span className="ios-mini-pill">Key {couple.key_fingerprint}</span>}
           </div>
         </div>
+        {couple?.status === 'paired' && (
+          <PlushieCameo
+            coupleId={couple.id}
+            context="profile"
+            partnerName={partner?.display_name}
+            size={46}
+            compact
+          />
+        )}
       </section>
+
+      {couple?.status === 'paired' && onOpenStats && (
+        <div className="ios-group">
+          <div className="ios-group-label">Us</div>
+          <div className="ios-group-list">
+            <button type="button" className="ios-group-row" onClick={onOpenStats}>
+              <span className="ios-group-icon amber" aria-hidden="true">
+                <Trophy size={18} strokeWidth={2} />
+              </span>
+              <span className="ios-group-main">Couple Stats &amp; Streak</span>
+              <span className="ios-group-val">Cozy Cup</span>
+              <ChevronRight size={17} strokeWidth={2} className="ios-group-chev" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="ios-group">
         <div className="ios-group-label">Preferences</div>

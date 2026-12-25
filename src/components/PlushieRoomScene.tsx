@@ -333,10 +333,6 @@ export function PlushieRoomScene({
   };
 
   const selectedInfo = getPlushieInfo(selectedId);
-  const selectedIndex = Math.max(
-    0,
-    PLUSHIE_ROSTER.findIndex((p) => p.id === selectedId),
-  );
 
   const renderPlushieContent = (id: PlushieId, size: number, staggerIdx: number) => {
     const isSelected = id === selectedId;
@@ -713,8 +709,6 @@ export function PlushieRoomScene({
           <div className="closeup-nameplate">
             <div className="closeup-name-main">
               <strong>{selectedInfo.name}</strong>
-              <span className="closeup-species">{selectedInfo.species}</span>
-              <span className="closeup-counter">{selectedIndex + 1}/{PLUSHIE_ROSTER.length}</span>
             </div>
 
             <div className="closeup-tummy-wrap">

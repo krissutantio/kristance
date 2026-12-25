@@ -29,10 +29,12 @@ import {
 } from '../lib/timeline';
 import type { DecryptedReaction } from './ClipViewerModal';
 import { PlushieArt } from './PlushieArt';
+import { PlushieCameo } from './PlushieCameo';
 
 const QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥', '🫂', '✨'];
 
 interface MomentDeckProps {
+  coupleId: string;
   slots: SyncedMomentSlot<ClipRow>[];
   activeIndex: number;
   onChangeIndex: (nextIndex: number) => void;
@@ -77,6 +79,7 @@ function formatRecordedTime(iso: string, timeZone: string): string {
 }
 
 export function MomentDeck({
+  coupleId,
   slots,
   activeIndex,
   onChangeIndex,
@@ -387,7 +390,14 @@ export function MomentDeck({
 
       return (
         <div className="moment-pane empty">
-          <Moon size={18} strokeWidth={1.9} aria-hidden="true" />
+          <div className="moment-empty-cameo" onClick={(e) => e.stopPropagation()}>
+            <PlushieCameo
+              coupleId={coupleId}
+              context="today_empty"
+              partnerName={ownerName}
+              size={52}
+            />
+          </div>
           <span className="moment-empty-name">{ownerName}</span>
           <span className="moment-empty-sub">busy or asleep</span>
           {renderEdgeZones()}

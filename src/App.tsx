@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Lock } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
@@ -11,6 +11,7 @@ import { PetsScreen } from './components/PetsScreen';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
+import { StatsSheetModal } from './components/StatsSheetModal';
 import { TodayScreen } from './components/TodayScreen';
 import { VisitScreen } from './components/VisitScreen';
 import { clearMemoryMediaCache, warmMediaCache } from './lib/clipsApi';
@@ -54,6 +55,7 @@ export function App() {
   const [showHardwareCheck, setShowHardwareCheck] = useState(false);
   const [showRecoverySettings, setShowRecoverySettings] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('today');
+  const [statsOpen, setStatsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
@@ -471,12 +473,12 @@ export function App() {
     ? `${profile.display_name} & ${partner.display_name}`
     : profile.display_name;
 
-  const topBarMeta: Record<AppTab, { title: string; sub: string; pill?: string }> = {
-    today: { title: coupleTitle, sub: 'Today', pill: storedKey.fingerprint },
-    ootd: { title: 'Outfit of the Day', sub: 'Side-by-side daily fits' },
-    pets: { title: 'Plushie Crew', sub: 'All 10 kids together' },
-    visit: { title: 'Next Visit', sub: 'Countdown, map & watch queue' },
-    you: { title: 'You & Privacy', sub: 'Keys, profile & account' },
+  const topBarMeta: Record<AppTab, { title: string; showStatsBtn?: boolean }> = {
+    today: { title: coupleTitle, showStatsBtn: true },
+    ootd: { title: 'OOTD', showStatsBtn: true },
+    pets: { title: 'Plushie Crew', showStatsBtn: true },
+    visit: { title: 'Next Visit', showStatsBtn: true },
+    you: { title: 'You' },
   };
 
   const currentTop = topBarMeta[activeTab];
@@ -484,16 +486,18 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="ios-app">
-        <header className="ios-topbar">
-          <div>
-            <h1 className="ios-topbar-title">{currentTop.title}</h1>
-            <p className="ios-topbar-sub">{currentTop.sub}</p>
-          </div>
-          {currentTop.pill && (
-            <span className="e2ee-badge" aria-label={`Encrypted key ID ${currentTop.pill}`}>
-              <Lock size={11} strokeWidth={2.4} aria-hidden="true" />
-              <span>{currentTop.pill}</span>
-            </span>
+        <header className="ios-topbar slim">
+          <h1 className="ios-topbar-title">{currentTop.title}</h1>
+          {currentTop.showStatsBtn && (
+            <button
+              type="button"
+              className="topbar-stats-btn"
+              aria-label="Open couple stats and streak"
+              onClick={() => setStatsOpen(true)}
+            >
+              <Trophy size={14} strokeWidth={2.2} aria-hidden="true" />
+              <span>Stats</span>
+            </button>
           )}
         </header>
 
@@ -552,6 +556,7 @@ export function App() {
                 couple={couple}
                 storedKey={storedKey}
                 onProfileUpdated={() => void loadAccountState(session)}
+                onOpenStats={() => setStatsOpen(true)}
                 onOpenHardwareCheck={() => setShowHardwareCheck(true)}
                 onSignOut={(clearLocalKey) => void handleSignOut(clearLocalKey)}
                 onUnpaired={() => {
@@ -568,6 +573,15 @@ export function App() {
         </main>
 
         <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
+
+        {statsOpen && (
+          <StatsSheetModal
+            couple={couple}
+            profile={profile}
+            partner={partner}
+            onClose={() => setStatsOpen(false)}
+          />
+        )}
       </div>
     </MotionConfig>
   );

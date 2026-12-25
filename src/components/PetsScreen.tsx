@@ -47,26 +47,21 @@ import {
 } from '../lib/petApi';
 import {
   CARE_UPGRADES,
-  DAILY_TASK_TARGETS,
   DAILY_TREAT_BASKET_AMOUNT,
   PET_OUTFITS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
   ROOM_THEMES,
-  STREAK_MILESTONES,
   computeAwayHearts,
   computeCareStats,
   computeFeedPlan,
   computePetMood,
   formatHeartCount,
-  getActiveStreakDays,
   getCareUpgradeCost,
   getCareUpgradeLevel,
   getHungryPlushies,
   getKidTummyInfo,
-  getNextStreakOutfit,
   getOutfitInfo,
-  getPartnerDailyProgress,
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
@@ -83,7 +78,6 @@ import { PlushieArt } from './PlushieArt';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
 import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
-import { WeeklyCompetitionCard } from './WeeklyCompetitionCard';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { GlidingTabs } from './GlidingTabs';
 
@@ -93,7 +87,7 @@ interface PetsScreenProps {
   partner: Profile | null;
 }
 
-type PetsPanelTab = 'upgrades' | 'wardrobe' | 'decor' | 'streak';
+type PetsPanelTab = 'upgrades' | 'wardrobe' | 'decor';
 
 function UpgradeGlyph({ id }: { id: CareUpgradeId }) {
   const props = { size: 17, strokeWidth: 2.1, 'aria-hidden': true as const };
@@ -161,7 +155,7 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
   }
 }
 
-export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
+export function PetsScreen({ couple, profile }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
   const [todayDate] = useState(() => getLocalDateString());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -746,11 +740,10 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
       <span>No cookies left for {featured.name}</span>
     ) : (
       <span className="inline-icon" style={{ gap: 5, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <span>Feed {featured.name} ({selectedTummy.level}→{selectedTummy.level + 1}/3 · 1</span>
+        <span>Feed {featured.name} · 1</span>
         <Cookie size={14} strokeWidth={2.2} aria-hidden="true" />
         <span>· +{formatHeartCount(careStats.heartsPerSnack)}</span>
         <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
-        <span>)</span>
       </span>
     )
   ) : feedPlan.allAlreadyFed ? (
@@ -763,26 +756,13 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         {plannedCount === PLUSHIE_ROSTER.length
           ? 'Feed All 10'
           : `Feed ${plannedCount} ${plannedCount === 1 ? 'Kid' : 'Kids'}`}{' '}
-        (+1 bar · {plannedCount}
+        · {plannedCount}
       </span>
       <Cookie size={14} strokeWidth={2.2} aria-hidden="true" />
       <span>· +{formatHeartCount(plannedHearts)}</span>
       <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
-      <span>)</span>
     </span>
   );
-
-  const activeStreak = getActiveStreakDays(
-    petState.streak_days ?? 0,
-    petState.last_streak_date ?? null,
-    todayDate,
-  );
-  const bestStreak = Math.max(activeStreak, petState.best_streak_days ?? 0);
-  const nextStreakOutfit = getNextStreakOutfit(petState.unlocked_outfits ?? []);
-  const myDaily = getPartnerDailyProgress(petState.daily_tasks, todayDate, profile.id);
-  const partnerDaily = partner
-    ? getPartnerDailyProgress(petState.daily_tasks, todayDate, partner.id)
-    : null;
 
   return (
     <>
@@ -910,7 +890,7 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
 
         <div className="pet-stats-row">
           <span>Tummies: <strong>{totalTummy.current}/{totalTummy.max}</strong></span>
-          <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}×</strong></span>
+          <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}</strong></span>
           <span>Outfits: <strong>{unlockedSet.size}/{PET_OUTFITS.length}</strong></span>
         </div>
       </section>
@@ -920,12 +900,11 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
         ariaLabel="Plushie room panels"
         value={panelTab}
         onChange={setPanelTab}
-        columns={4}
+        columns={3}
         options={[
           { value: 'upgrades', label: 'Upgrades' },
           { value: 'wardrobe', label: 'Wardrobe' },
           { value: 'decor', label: 'Decor' },
-          { value: 'streak', label: 'Stats' },
         ]}
       />
 
@@ -1201,82 +1180,6 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
               })}
             </div>
           </section>
-        </>
-      )}
-
-      {panelTab === 'streak' && (
-        <>
-          <WeeklyCompetitionCard
-            couple={couple}
-            profile={profile}
-            partner={partner}
-            localPendingCuddles={localPetBump}
-          />
-          <section className="card streak-card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Both-Partner Daily Streak</h2>
-              <p className="card-desc">
-                {nextStreakOutfit && nextStreakOutfit.unlock.kind === 'streak'
-                  ? `Next: ${nextStreakOutfit.label} at ${nextStreakOutfit.unlock.days}d · Best: ${bestStreak}d`
-                  : `All streak outfits unlocked! Best: ${bestStreak}d`}
-              </p>
-            </div>
-            <span className={`badge inline-icon ${activeStreak > 0 ? 'badge-amber' : 'badge-soft'}`} style={{ gap: 4 }}>
-              <Flame size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span>{activeStreak}d</span>
-            </span>
-          </div>
-
-          <div className="streak-milestones">
-            {STREAK_MILESTONES.map((days) => {
-              const reached = bestStreak >= days || activeStreak >= days;
-              return (
-                <span key={days} className={`streak-pill ${reached ? 'earned' : ''}`}>
-                  {days}d
-                </span>
-              );
-            })}
-          </div>
-
-          <div className="task-pair-grid">
-            {[
-              { name: profile.display_name, summary: myDaily },
-              {
-                name: partner?.display_name ?? 'Partner',
-                summary: partnerDaily ?? { ootd: 0, clips: 0, feeds: 0, completedCount: 0, isComplete: false },
-              },
-            ].map(({ name, summary }) => (
-              <div key={name} className={`task-partner-box ${summary.isComplete ? 'complete' : ''}`}>
-                <div className="task-partner-head">
-                  <strong>{name}</strong>
-                  <span className={`badge inline-icon ${summary.isComplete ? 'badge-sage' : 'badge-soft'}`} style={{ gap: 3 }}>
-                    {summary.isComplete && <Check size={12} strokeWidth={2.8} aria-hidden="true" />}
-                    <span>{summary.completedCount}/5</span>
-                  </span>
-                </div>
-                <div className="task-chips">
-                  <span className={`task-chip ${summary.ootd >= DAILY_TASK_TARGETS.ootd ? 'done' : ''}`}>
-                    <span>OOTD</span>
-                    <span>{summary.ootd}/{DAILY_TASK_TARGETS.ootd}</span>
-                  </span>
-                  <span className={`task-chip ${summary.clips >= DAILY_TASK_TARGETS.clips ? 'done' : ''}`}>
-                    <span>Clips</span>
-                    <span>{summary.clips}/{DAILY_TASK_TARGETS.clips}</span>
-                  </span>
-                  <span className={`task-chip ${summary.feeds >= DAILY_TASK_TARGETS.feeds ? 'done' : ''}`}>
-                    <span>Feeds</span>
-                    <span>{summary.feeds}/{DAILY_TASK_TARGETS.feeds}</span>
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <p className="helper-text" style={{ textAlign: 'center' }}>
-            Both finish 5 daily tasks (1 OOTD · 2 hourly clips · 2 feeds) to grow the streak.
-          </p>
-        </section>
         </>
       )}
     </>

@@ -36,6 +36,13 @@
 
 ## Changelog
 
+### 2026-12-25 — Slim Top Bar, Dedicated Stats Sheet, Centered Toasts, Plushie Cameos & Editorial OOTD Lightbox
+- **Centered floating toasts (`src/styles/app.css`, `DoodleSheetModal.tsx`, `OotdViewerModal.tsx`):** Wrapped `.sheet-toast-pill` inside a full-width flex container (`.sheet-toast-wrap`) so Framer Motion entrance/exit transforms never shift the toast off-center.
+- **Slim single-row top bar & dedicated Couple Stats sheet (`App.tsx`, `StatsSheetModal.tsx`, `SettingsScreen.tsx`, `PetsScreen.tsx`):** Flattened `.ios-topbar` to a slim borderless single-row header with a compact **Stats** trophy pill (removing the subtitle line and E2EE Key pill from Today; Key ID remains inside `You`). Moved **Weekly Cozy Cup** + **Both-Partner Daily Streak** into `StatsSheetModal` (also reachable under **You → Couple Stats & Streak**), streamlining `Pets` to a clean 3-tab switcher (`Upgrades | Wardrobe | Decor`).
+- **Pets copy & nameplate cleanup (`PetsScreen.tsx`, `PlushieRoomScene.tsx`):** Removed `+1 bar` and `(x→y/3)` from the Feed button, removed species and `x/10` from the Close-Up nameplate (name + tummy meter only), and removed the trailing `×` after total Cuddles.
+- **Interactive Plushie Cameos (`PlushieCameo.tsx`, `MomentDeck.tsx`, `OotdScreen.tsx`, `VisitScreen.tsx`, `SettingsScreen.tsx`):** Scattered live, outfit-synced cameos of all 10 kids across empty Today slots, OOTD, Visit Countdown, and `You`. Tapping makes them hop, pop hearts, share a contextual quip, and rotate to another kid every 4 taps.
+- **Revamped Editorial OOTD Lightbox (`OotdViewerModal.tsx`):** Upgraded to a full-screen dark viewer with pull-down + left-edge swipe-back, double-tap floating hearts, top Star / `⋯` Save & Delete / `X`, **Reactions & Notes** drawer, and bottom IG-style compliment & quick-note dock.
+
 ### 2026-12-25 — iOS Status Bar Probe, Today Calendar Picker, Floating Toasts & Consistent Pets Icons
 - **Fixed persistent `#0b1324` iOS status bar (`index.html`, `public/manifest.webmanifest`, `src/lib/theme.ts`, `src/styles/app.css`):** Removed hardcoded `background_color: "#0b1324"` from the manifest and removed the static `<meta name="theme-color">` tag completely so iOS 26 standalone PWAs switch to live DOM background sampling, driven by a theme-synced `#ios-statusbar-probe` strip along the top safe area.
 - **Clickable Calendar Date Picker on Today (`DatePickerModal.tsx`, `TodayScreen.tsx`):** Tapping the date label opens a swipe-down month calendar showing dots on every day with recorded moments (offline-cached per month), disabled future dates, and a quick **Today** jump button.
