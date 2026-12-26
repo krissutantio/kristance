@@ -36,6 +36,13 @@
 
 ## Changelog
 
+### 2026-12-25 — Wave D: Plushie Drag-and-Drop, Polaroid Group Photo, Cozy Physics & Trophy Celebration
+- **Drag-and-Drop Plushies (`src/lib/plushieRoom.ts`, `PlushieRoomScene.tsx`):** Pick up any of the 10 kids in `All 10` view and drop them on the window seat, couch, cozy rug, or floor with a live drop-zone hint pill, zone-snapped landing bounce, cozy reaction quip, and 22s stay-put timer (tap-vs-drag threshold keeps quick cuddles snappy).
+- **Cozy Physics, Sleep Masks & Countdown Dialogue (`PlushieArt.tsx`, `PlushieRoomScene.tsx`):** Added squish-and-stretch cuddle bounce, cookie-munch animation with floating crumb sparkle, pastel-indigo sleep masks with tiny crescent moons during naps, and visit-countdown speech bubbles referencing your partner's name and real days left.
+- **10-Kid Group Photo Polaroid (`src/lib/plushiePolaroid.ts`, `PlushieGroupPhotoModal.tsx`, `PetsScreen.tsx`):** Added a 1-tap camera button in the room header opening a Polaroid preview with all 10 kids in their current outfits & room theme, editable `Caveat` caption, and `1080×1260` PNG export via `saveBlobToDevice`.
+- **Weekly Cozy Cup Trophy Celebration (`WeeklyCompetitionCard.tsx`):** Added a floating golden crown beside the current leader and a last-week champion banner with once-per-week confetti/chime reveal + **Cheer** button.
+- **Tests (`scripts/test-plushie-room.mjs`):** Added unit tests for drop-zone snapping, zone quips, countdown dialogue gating, and unique 10-kid group photo slots.
+
 ### 2026-12-25 — E2EE Boarding-Pass Flight Details & Private Edge Function Lookup
 - **E2EE Flight Metadata (`src/lib/flightDetails.ts`, `src/lib/visitApi.ts`, `VisitScreen.tsx`):** Stores optional flight details (flight #, airline, airport codes overriding home cities, local dep/arr times, terminals, gates, live status) inside the existing encrypted `couples.visit_title_ciphertext` field (legacy plain titles stay backwards-compatible, **zero SQL migrations**).
 - **Private Flight Auto-Pull (`supabase/functions/kristance-scheduler/index.ts`):** Added JWT-protected `flight_lookup` action supporting `AERODATABOX_APIMARKET_KEY` (recommended — free, no credit card, future scheduled dates), `AERODATABOX_RAPIDAPI_KEY`, and `AVIATIONSTACK_API_KEY` (free 100/mo, no credit card). Sends only the public flight # + travel date; never exposes API keys to the browser.

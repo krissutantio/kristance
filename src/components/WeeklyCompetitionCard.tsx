@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Crown, Trophy } from 'lucide-react';
+import { Crown, Sparkles, Trophy } from 'lucide-react';
+import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyChime } from '../lib/cozyAudio';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { supabase, type Couple, type PartnerWeeklyStatRow, type Profile } from '../lib/supabase';
 import {
@@ -136,6 +138,27 @@ export function WeeklyCompetitionCard({
     [rows, currentWeekKey, profile.id, partnerId],
   );
 
+  // Fire a gentle confetti reveal once per week when last week's champion appears
+  useEffect(() => {
+    if (loading || !crowns.lastWeekWinner) return;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const key = `kristance_cup_celebrated:${couple.id}:${lastWeekKey}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, '1');
+      fireCozyConfetti();
+      playCozyChime();
+    } catch {
+      // Ignore storage errors
+    }
+  }, [loading, crowns.lastWeekWinner, couple.id, lastWeekKey]);
+
   const myName = profile.display_name;
   const partnerName = partner?.display_name ?? 'Partner';
 
@@ -208,14 +231,55 @@ export function WeeklyCompetitionCard({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
           >
+            {crowns.lastWeekWinner && range === 'this' && (
+              <div className="cup-champ-banner">
+                <span className="cup-champ-icon" aria-hidden="true">
+                  <Trophy size={16} strokeWidth={2.2} />
+                </span>
+                <span className="cup-champ-text">
+                  {crowns.lastWeekWinner === 'me'
+                    ? "You won last week's Cozy Cup!"
+                    : crowns.lastWeekWinner === 'partner'
+                      ? `${partnerName} won last week's Cozy Cup!`
+                      : "Last week's Cozy Cup was a tie!"}
+                </span>
+                <button
+                  type="button"
+                  className="cup-champ-btn"
+                  aria-label="Celebrate last week's champion"
+                  onClick={() => {
+                    fireCozyConfetti();
+                    playCozyChime();
+                  }}
+                >
+                  <Sparkles size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Cheer</span>
+                </button>
+              </div>
+            )}
+
             <div className="cup-versus">
               <div className="cup-side mine">
-                <span className="cup-side-name">{myName}</span>
+                <span className="cup-name-row">
+                  {h2h.leader === 'me' && h2h.myScore > 0 && (
+                    <span className="cup-leader-crown" aria-label="Current leader">
+                      <Crown size={14} fill="currentColor" strokeWidth={2.1} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span className="cup-side-name">{myName}</span>
+                </span>
                 <span className="cup-side-score">{h2h.myScore}</span>
               </div>
               <span className="cup-vs-label">vs</span>
               <div className="cup-side partner">
-                <span className="cup-side-name">{partnerName}</span>
+                <span className="cup-name-row">
+                  <span className="cup-side-name">{partnerName}</span>
+                  {h2h.leader === 'partner' && h2h.partnerScore > 0 && (
+                    <span className="cup-leader-crown" aria-label="Current leader">
+                      <Crown size={14} fill="currentColor" strokeWidth={2.1} aria-hidden="true" />
+                    </span>
+                  )}
+                </span>
                 <span className="cup-side-score">{h2h.partnerScore}</span>
               </div>
             </div>

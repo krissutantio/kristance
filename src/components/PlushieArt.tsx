@@ -430,6 +430,25 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
       break;
   }
 
+function SleepMaskOverlay({ anchor }: { anchor: PlushieAnchor }) {
+  return (
+    <g transform={`translate(${anchor.headX}, ${anchor.eyeY}) scale(${anchor.eyeSpread}, 1)`}>
+      <line x1="-24" y1="-2" x2="-18" y2="-2" stroke="#454D6E" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="18" y1="-2" x2="24" y2="-2" stroke="#454D6E" strokeWidth="2.5" strokeLinecap="round" />
+      <path
+        d="M-21 -7 C-10 -10 10 -10 21 -7 C23 -2 21 7 12 8 C6 8 3 4 0 4 C-3 4 -6 8 -12 8 C-21 7 -23 -2 -21 -7 Z"
+        fill="#5B6488"
+        stroke="#454D6E"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="10.5" cy="-1" r="3.4" fill="#FBE8A6" />
+      <circle cx="12.2" cy="-2" r="2.8" fill="#5B6488" />
+    </g>
+  );
+}
+
+  const effectiveOutfit = sleeping && outfitId === 'sunglasses' ? undefined : outfitId;
   return (
     <svg
       width={size}
@@ -442,7 +461,8 @@ export function PlushieArt({ id, size = 120, sleeping = false, outfitId }: Plush
       {/* Soft ground shadow */}
       <ellipse cx="60" cy="105" rx="34" ry="6" fill="#3B2E28" opacity="0.09" />
       {body}
-      <OutfitOverlay outfitId={outfitId} anchor={PLUSHIE_ANCHORS[id]} />
+      {sleeping && <SleepMaskOverlay anchor={PLUSHIE_ANCHORS[id]} />}
+      <OutfitOverlay outfitId={effectiveOutfit} anchor={PLUSHIE_ANCHORS[id]} />
     </svg>
   );
 }

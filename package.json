@@ -11,7 +11,7 @@
     "push:vapid": "node scripts/generate-vapid.mjs",
     "push:test": "node scripts/send-test-push.mjs",
     "test:crypto": "node scripts/test-crypto.mjs",
-    "test": "node scripts/test-crypto.mjs && node scripts/test-timeline.mjs && node scripts/test-schedule.mjs && node scripts/test-visit-ootd.mjs && node scripts/test-pet.mjs && node scripts/test-pulse.mjs && node scripts/test-daily-question.mjs && node scripts/test-doodle.mjs && node scripts/test-memory-map.mjs && node scripts/test-watch-queue.mjs && node scripts/test-weekly-stats.mjs && node scripts/test-reactions.mjs && node scripts/test-camera-zoom.mjs && node scripts/test-flight-details.mjs"
+    "test": "node scripts/test-crypto.mjs && node scripts/test-timeline.mjs && node scripts/test-schedule.mjs && node scripts/test-visit-ootd.mjs && node scripts/test-pet.mjs && node scripts/test-pulse.mjs && node scripts/test-daily-question.mjs && node scripts/test-doodle.mjs && node scripts/test-memory-map.mjs && node scripts/test-watch-queue.mjs && node scripts/test-weekly-stats.mjs && node scripts/test-reactions.mjs && node scripts/test-camera-zoom.mjs && node scripts/test-flight-details.mjs && node scripts/test-plushie-room.mjs"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",

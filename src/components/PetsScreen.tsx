@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   Check,
   ChefHat,
   Coffee,
@@ -74,7 +75,9 @@ import {
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
 import { getLocalDateString } from '../lib/timeline';
+import { computeCountdownParts } from '../lib/visitOotd';
 import { PlushieArt } from './PlushieArt';
+import { PlushieGroupPhotoModal } from './PlushieGroupPhotoModal';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
 import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
@@ -155,7 +158,7 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
   }
 }
 
-export function PetsScreen({ couple, profile }: PetsScreenProps) {
+export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
   const [todayDate] = useState(() => getLocalDateString());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -175,6 +178,7 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
   const [loading, setLoading] = useState(() => !readOfflineCache<PetStateRow>(cacheKey));
   const [busy, setBusy] = useState(false);
   const [viewMode, setViewMode] = useState<'group' | 'closeup'>('group');
+  const [groupPhotoOpen, setGroupPhotoOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<PetsPanelTab>('upgrades');
   const [feedBurstKey, setFeedBurstKey] = useState(0);
   const [localPetBump, setLocalPetBump] = useState(0);
@@ -734,6 +738,12 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
   const plannedCount = feedPlan.kidsToFeed.length;
   const plannedHearts = careStats.heartsPerSnack * plannedCount;
 
+  const visitCountdown = couple.next_visit_at
+    ? computeCountdownParts(couple.next_visit_at, nowMs)
+    : null;
+  const visitDays =
+    visitCountdown && !visitCountdown.isPast ? visitCountdown.days : null;
+
   const isCloseup = viewMode === 'closeup';
   const feedDisabled = isCloseup
     ? busy || selectedTummy.isFull || petState.food_count <= 0
@@ -822,6 +832,14 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <button
               type="button"
+              className="room-camera-btn"
+              aria-label="Take 10-kid group photo"
+              onClick={() => setGroupPhotoOpen(true)}
+            >
+              <Camera size={15} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               className="room-view-toggle"
               onClick={handleToggleViewMode}
             >
@@ -855,6 +873,8 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
           hungryIds={hungryIds}
           tummyLevels={tummyLevels}
           selectedTummy={selectedTummy}
+          partnerName={partner?.display_name}
+          visitDays={visitDays}
           onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
@@ -1212,6 +1232,20 @@ export function PetsScreen({ couple, profile }: PetsScreenProps) {
         </>
       )}
         </motion.div>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {groupPhotoOpen && (
+          <PlushieGroupPhotoModal
+            petState={petState}
+            profile={profile}
+            partner={partner}
+            sleeping={moodInfo.mood === 'napping'}
+            packingStage={moodInfo.packingStage}
+            onClose={() => setGroupPhotoOpen(false)}
+            onSaved={(msg) => showToast(msg)}
+          />
+        )}
       </AnimatePresence>
     </>
   );

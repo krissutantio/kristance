@@ -31,12 +31,12 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 ---
 
-## Wave D — Plushie Room & Native iOS Craft
-- **Drag-and-Drop Plushies:** Pick up any of the 10 kids and drop them onto the couch, rug, or window seat.
-- **10-Kid Group Photo Polaroid Export:** One tap lines everyone up in their current outfits for a cute saveable keepsake image.
-- **Expressive Cozy Physics & Contextual Dialogue:** Squish-and-stretch cuddle bounce, cookie-munch animation, tiny sleep masks during quiet hours, and occasional speech bubbles referencing your real visit countdown (*"Only 4 days till we see Tiff!"*).
-- **Weekly Cozy Cup Trophy Celebration:** Floating crown over the current leader and a Monday trophy banner crowning last week's champ.
-- **Micro-Delight Libraries:** `Vaul` (iOS drawers that scale the background back), `Sonner` (stacked swipeable toasts), `Embla Carousel` (smooth momentum swipe decks for OOTD Polaroids and Daily Q journal).
+## Wave D — Plushie Room & Native iOS Craft *(Done ✅)*
+- **Drag-and-Drop Plushies:** Pick up any of the 10 kids and drop them onto the window seat, couch, cozy rug, or floor (with zone indicator pill, snap settle, and temporary stay-put timer).
+- **10-Kid Group Photo Polaroid Export:** One tap lines everyone up in their current outfits & room theme for a high-res `1080×1260` Polaroid PNG export with editable `Caveat` caption.
+- **Expressive Cozy Physics & Contextual Dialogue:** Squish-and-stretch cuddle bounce, cookie-munch animation & crumb sparkle, pastel sleep masks with tiny crescent moons during quiet hours, and speech bubbles referencing your real visit countdown (*"Only 4 days till we see Tiff!"*).
+- **Weekly Cozy Cup Trophy Celebration:** Floating golden crown on the current leader plus a last-week champion banner with once-per-week confetti reveal and **Cheer** button.
+- **Micro-Delight Libraries:** *Optional future polish* — `Vaul` / `Sonner` / `Embla Carousel` if desired later.
 
 ---
 

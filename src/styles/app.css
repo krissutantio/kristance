@@ -9551,6 +9551,196 @@ details.sub-panel summary {
   text-align: right;
 }
 
+/* Wave D — Plushie Drag & Drop, Munch Spark, Group Photo Polaroid & Cozy Cup Crown */
+
+.room-roam-actor .room-plushie-btn {
+  touch-action: none;
+  cursor: grab;
+}
+
+.room-roam-actor.is-dragging {
+  filter: drop-shadow(0 12px 16px rgba(24, 18, 16, 0.28));
+}
+
+.room-roam-actor.is-dragging .room-plushie-btn {
+  cursor: grabbing;
+}
+
+.room-drop-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber-text);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  box-shadow: var(--shadow-seg);
+  white-space: nowrap;
+}
+
+.room-munch-crumb {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  color: var(--amber);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.room-camera-btn {
+  position: relative;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.room-camera-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.room-camera-btn:active {
+  transform: scale(0.92);
+}
+
+.group-photo-polaroid {
+  background: var(--paper-chin);
+  border: 1px solid var(--paper-edge);
+  border-radius: 14px;
+  padding: 14px 14px 18px;
+  box-shadow: var(--shadow-polaroid);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.group-photo-stage {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--paper-edge);
+}
+
+.group-photo-chin {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 6px 0;
+}
+
+.group-photo-caption {
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.group-photo-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cup-champ-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+}
+
+.cup-champ-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--amber);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cup-champ-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cup-champ-btn {
+  position: relative;
+  appearance: none;
+  border: 1px solid var(--amber-border);
+  background: var(--surface);
+  color: var(--amber-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cup-champ-btn::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+
+.cup-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+@keyframes crownFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+
+.cup-leader-crown {
+  display: inline-flex;
+  color: var(--amber);
+  flex-shrink: 0;
+  animation: crownFloat 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cup-leader-crown {
+    animation: none;
+  }
+
+  .room-roam-actor.is-dragging {
+    filter: none;
+  }
+}
+
 .visit-flight-editor {
   display: flex;
   flex-direction: column;

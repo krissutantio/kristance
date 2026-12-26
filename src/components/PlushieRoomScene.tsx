@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Cookie, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { playCozyPop } from '../lib/cozyAudio';
 import {
   PLUSHIE_ROSTER,
   getPlushieInfo,
@@ -12,6 +13,11 @@ import {
   type PlushieId,
   type TimeOfDayBucket,
 } from '../lib/petLogic';
+import {
+  computeVisitCountdownQuip,
+  pickDropSpotQuip,
+  resolveRoomDropSpot,
+} from '../lib/plushieRoom';
 import type { PetStateRow } from '../lib/supabase';
 import { PlushieArt, SuitcaseArt } from './PlushieArt';
 
@@ -31,6 +37,8 @@ interface PlushieRoomSceneProps {
   hungryIds: PlushieId[];
   tummyLevels: Record<PlushieId, 0 | 1 | 2 | 3>;
   selectedTummy: KidTummyInfo;
+  partnerName?: string | null;
+  visitDays?: number | null;
   onStepPlushie: (delta: -1 | 1) => void;
   onCareInteract: (event: {
     id: PlushieId;
@@ -44,6 +52,7 @@ interface RoamActor {
   facing: 1 | -1;
   walking: boolean;
   moveDuration: number;
+  placedUntil?: number;
 }
 
 interface HeartPopup {
@@ -90,6 +99,8 @@ export function PlushieRoomScene({
   hungryIds,
   tummyLevels,
   selectedTummy,
+  partnerName,
+  visitDays,
   onStepPlushie,
   onCareInteract,
 }: PlushieRoomSceneProps) {
@@ -105,17 +116,33 @@ export function PlushieRoomScene({
     null,
   );
   const [showFeedBurst, setShowFeedBurst] = useState(false);
+  const [draggingId, setDraggingId] = useState<PlushieId | null>(null);
+  const [dragZoneLabel, setDragZoneLabel] = useState<string | null>(null);
+  const [munchIds, setMunchIds] = useState<Partial<Record<PlushieId, number>>>({});
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const closeupDirRef = useRef<-1 | 1>(1);
   const quipTimerRef = useRef<number | null>(null);
   const feedTimerRef = useRef<number | null>(null);
   const walkTimersRef = useRef<Partial<Record<PlushieId, number>>>({});
+  const munchTimersRef = useRef<Partial<Record<PlushieId, number>>>({});
   const popupTimersRef = useRef<number[]>([]);
   const hasSnacksRef = useRef(hasSnacks);
   hasSnacksRef.current = hasSnacks;
   const hungryIdsRef = useRef<Set<PlushieId>>(new Set(hungryIds));
   hungryIdsRef.current = new Set(hungryIds);
+  const draggingIdRef = useRef<PlushieId | null>(null);
+  draggingIdRef.current = draggingId;
+  const dragStateRef = useRef<{
+    id: PlushieId;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+  } | null>(null);
+  const suppressClickIdRef = useRef<PlushieId | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const tapSeqRef = useRef(0);
 
@@ -148,13 +175,36 @@ export function PlushieRoomScene({
     return () => window.removeEventListener('resize', measure);
   }, []);
 
+  const triggerMunch = (ids: PlushieId[]) => {
+    setMunchIds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = (next[id] ?? 0) + 1;
+      return next;
+    });
+    for (const id of ids) {
+      const existing = munchTimersRef.current[id];
+      if (typeof existing === 'number') window.clearTimeout(existing);
+      munchTimersRef.current[id] = window.setTimeout(() => {
+        setMunchIds((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }, 950);
+    }
+  };
+
   useEffect(() => {
     const walkTimers = walkTimersRef.current;
+    const munchTimers = munchTimersRef.current;
     const popupTimers = popupTimersRef.current;
     return () => {
       if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
       if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
       for (const timer of Object.values(walkTimers)) {
+        if (typeof timer === 'number') window.clearTimeout(timer);
+      }
+      for (const timer of Object.values(munchTimers)) {
         if (typeof timer === 'number') window.clearTimeout(timer);
       }
       for (const timer of popupTimers) {
@@ -166,17 +216,24 @@ export function PlushieRoomScene({
   useEffect(() => {
     if (feedBurstKey <= 0) return;
     setShowFeedBurst(true);
+    triggerMunch(PLUSHIE_ROSTER.map((k) => k.id));
     if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
     feedTimerRef.current = window.setTimeout(() => setShowFeedBurst(false), 1200);
   }, [feedBurstKey]);
 
-  // Calm autonomous roaming engine (paused when napping, in Close-Up, or reduced-motion)
+  // Calm autonomous roaming engine (paused when napping, in Close-Up, dragging, or reduced-motion)
   useEffect(() => {
     if (viewMode !== 'group' || sleeping || prefersReducedMotion()) return;
 
     const interval = window.setInterval(() => {
+      const now = Date.now();
       setActors((prev) => {
-        const idleIds = PLUSHIE_ROSTER.map((p) => p.id).filter((id) => !prev[id].walking);
+        const idleIds = PLUSHIE_ROSTER.map((p) => p.id).filter(
+          (id) =>
+            !prev[id].walking &&
+            id !== draggingIdRef.current &&
+            (prev[id].placedUntil ?? 0) <= now,
+        );
         if (idleIds.length === 0) return prev;
 
         const moveCount = Math.random() < 0.22 && idleIds.length >= 2 ? 2 : 1;
@@ -306,7 +363,20 @@ export function PlushieRoomScene({
     onStepPlushie(delta);
   };
 
+  const showSpeechQuip = (id: PlushieId, text: string, seq: number) => {
+    setActiveQuip({ id, text, key: seq });
+    if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
+    quipTimerRef.current = window.setTimeout(() => {
+      setActiveQuip((curr) => (curr?.key === seq ? null : curr));
+    }, 2400);
+  };
+
   const handleKidTap = (id: PlushieId) => {
+    if (suppressClickIdRef.current === id) {
+      suppressClickIdRef.current = null;
+      return;
+    }
+
     tapSeqRef.current += 1;
     const seq = tapSeqRef.current;
 
@@ -326,9 +396,16 @@ export function PlushieRoomScene({
       });
     }
 
+    if (kind === 'snack_bubble') {
+      triggerMunch([id]);
+    }
+
     const result = onCareInteract({ id, kind });
     const awarded = result?.heartsAwarded ?? heartsPerTap;
-    const quipText = result?.customQuip ?? pickPlushieQuip(id, seq);
+    const quipText =
+      result?.customQuip ??
+      computeVisitCountdownQuip(partnerName, visitDays, seq) ??
+      pickPlushieQuip(id, seq);
 
     setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
     setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind }]);
@@ -338,11 +415,108 @@ export function PlushieRoomScene({
     }, 960);
     popupTimersRef.current.push(popTimer);
 
-    setActiveQuip({ id, text: quipText, key: seq });
-    if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
-    quipTimerRef.current = window.setTimeout(() => {
-      setActiveQuip((curr) => (curr?.key === seq ? null : curr));
-    }, 2400);
+    showSpeechQuip(id, quipText, seq);
+  };
+
+  const handleKidPointerDown = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (viewMode !== 'group') return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const actor = actors[id];
+    dragStateRef.current = {
+      id,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      moved: false,
+      lastX: actor.x,
+      lastY: actor.y,
+    };
+  };
+
+  const handleKidPointerMove = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
+
+    const dist = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
+    if (!drag.moved) {
+      if (dist < 8) return;
+      drag.moved = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic pointers
+      }
+      setDraggingId(id);
+      const walkTimer = walkTimersRef.current[id];
+      if (typeof walkTimer === 'number') window.clearTimeout(walkTimer);
+    }
+
+    const stageEl = stageRef.current;
+    if (!stageEl) return;
+    const rect = stageEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100 + 8;
+    const xPct = Math.min(92, Math.max(8, rawX));
+    const yPct = Math.min(93, Math.max(38, rawY));
+    const facing: 1 | -1 = xPct < drag.lastX ? -1 : xPct > drag.lastX ? 1 : actors[id].facing;
+
+    drag.lastX = xPct;
+    drag.lastY = yPct;
+
+    const spot = resolveRoomDropSpot(xPct, yPct);
+    setDragZoneLabel(spot.zoneLabel);
+    setActors((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        x: xPct,
+        y: yPct,
+        facing,
+        walking: false,
+        moveDuration: 0,
+      },
+    }));
+  };
+
+  const handleKidPointerUp = (
+    id: PlushieId,
+    e: React.PointerEvent<HTMLButtonElement>,
+    cancelled: boolean,
+  ) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
+    dragStateRef.current = null;
+    if (!drag.moved) return;
+
+    suppressClickIdRef.current = id;
+    window.setTimeout(() => {
+      if (suppressClickIdRef.current === id) suppressClickIdRef.current = null;
+    }, 240);
+
+    const spot = resolveRoomDropSpot(drag.lastX, drag.lastY);
+    setDraggingId(null);
+    setDragZoneLabel(null);
+    setActors((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        x: spot.x,
+        y: spot.y,
+        walking: false,
+        moveDuration: 0.22,
+        placedUntil: Date.now() + 22_000,
+      },
+    }));
+
+    if (!cancelled) {
+      tapSeqRef.current += 1;
+      const seq = tapSeqRef.current;
+      setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+      playCozyPop();
+      showSpeechQuip(id, pickDropSpotQuip(spot.zone, seq), seq);
+    }
   };
 
   const handleStageTouchStart = (e: React.TouchEvent) => {
@@ -368,13 +542,15 @@ export function PlushieRoomScene({
 
   const renderPlushieContent = (id: PlushieId, size: number, staggerIdx: number) => {
     const isSelected = id === selectedId;
+    const isDragging = draggingId === id;
+    const isMunching = Boolean(munchIds[id]);
     const hopCount = hopCounts[id] ?? 0;
     const outfitId = getPlushieOutfit(petState, id);
     const info = getPlushieInfo(id);
     const actor = actors[id];
     const activeNeed = needs[id];
     const kidPopups = popups.filter((p) => p.id === id);
-    const isWalking = Boolean(actor?.walking && viewMode === 'group' && !sleeping);
+    const isWalking = Boolean(actor?.walking && viewMode === 'group' && !sleeping && !isDragging);
     const breatheDelay = `${-(staggerIdx * 0.43).toFixed(2)}s`;
     const breatheDuration = sleeping
       ? `${(4.8 + (staggerIdx % 3) * 0.35).toFixed(2)}s`
@@ -384,7 +560,7 @@ export function PlushieRoomScene({
       <motion.button
         key={id}
         type="button"
-        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'}`}
+        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'} ${isDragging ? 'is-dragging' : ''}`}
         aria-label={
           activeNeed === 'cuddle'
             ? `Cuddle ${info.name} for bonus hearts`
@@ -392,7 +568,11 @@ export function PlushieRoomScene({
               ? `Feed ${info.name}`
               : `Pet ${info.name}`
         }
-        whileTap={{ scale: 0.9 }}
+        whileTap={isDragging ? undefined : { scale: 0.92 }}
+        onPointerDown={(e) => handleKidPointerDown(id, e)}
+        onPointerMove={(e) => handleKidPointerMove(id, e)}
+        onPointerUp={(e) => handleKidPointerUp(id, e, false)}
+        onPointerCancel={(e) => handleKidPointerUp(id, e, true)}
         onClick={() => handleKidTap(id)}
       >
         {/* Non-animated centering anchor for bouncy request bubble (never clipped or flipped) */}
@@ -436,22 +616,40 @@ export function PlushieRoomScene({
           ))}
         </AnimatePresence>
 
-        {/* Inner bounce key isolates tap hop / feed celebration without remounting bubbles or popups */}
+        {/* Inner bounce key isolates squish-stretch cuddle / cookie-munch / lift without remounting bubbles */}
         <motion.span
-          key={`${hopCount}-${showFeedBurst ? feedBurstKey : 0}`}
+          key={`${hopCount}-${showFeedBurst ? feedBurstKey : 0}-${munchIds[id] ?? 0}`}
           className="room-plushie-bounce"
           initial={false}
           animate={
-            showFeedBurst
-              ? { y: [0, -14, 0, -7, 0], rotate: [0, -4, 4, 0] }
-              : hopCount > 0
-                ? { y: [0, -12, 0], rotate: [0, -5, 4, 0] }
-                : { y: 0, rotate: 0 }
+            isDragging
+              ? { y: -8, scaleX: 1.06, scaleY: 1.06, rotate: 0 }
+              : isMunching
+                ? {
+                    y: [0, -6, 0, -4, 0],
+                    scaleX: [1, 1.1, 0.94, 1.08, 0.96, 1],
+                    scaleY: [1, 0.9, 1.06, 0.92, 1.04, 1],
+                    rotate: [0, -3, 3, -2, 0],
+                  }
+                : showFeedBurst
+                  ? { y: [0, -14, 0, -7, 0], rotate: [0, -4, 4, 0] }
+                  : hopCount > 0
+                    ? {
+                        y: [0, 3, -13, 0],
+                        scaleX: [1, 1.15, 0.91, 1.04, 1],
+                        scaleY: [1, 0.86, 1.12, 0.97, 1],
+                        rotate: [0, -4, 4, 0],
+                      }
+                    : { y: 0, scaleX: 1, scaleY: 1, rotate: 0 }
           }
           transition={
-            showFeedBurst
-              ? { duration: 0.72, delay: staggerIdx * 0.045, ease: 'easeOut' }
-              : { type: 'spring', stiffness: 420, damping: 20 }
+            isDragging
+              ? { duration: 0.12 }
+              : isMunching
+                ? { duration: 0.72, delay: showFeedBurst ? staggerIdx * 0.035 : 0, ease: 'easeOut' }
+                : showFeedBurst
+                  ? { duration: 0.72, delay: staggerIdx * 0.045, ease: 'easeOut' }
+                  : { duration: 0.44, ease: 'easeOut' }
           }
         >
           {/* Soft idle or nap breathing (GPU scale only) */}
@@ -476,6 +674,23 @@ export function PlushieRoomScene({
             </span>
           </span>
         </motion.span>
+
+        {/* Tiny cookie crumb sparkle while munching */}
+        <AnimatePresence>
+          {isMunching && !sleeping && (
+            <motion.span
+              key={`crumb-${munchIds[id]}`}
+              className="room-munch-crumb"
+              initial={{ opacity: 0, y: 2, scale: 0.5 }}
+              animate={{ opacity: [0, 1, 1, 0], y: -14, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.68, ease: 'easeOut' }}
+              aria-hidden="true"
+            >
+              <Cookie size={11} strokeWidth={2.4} />
+            </motion.span>
+          )}
+        </AnimatePresence>
 
         {/* Food icon only when hungry in All 10 view (never flipped) */}
         {viewMode === 'group' && !sleeping && (tummyLevels[id] ?? 0) === 0 && (
@@ -695,7 +910,19 @@ export function PlushieRoomScene({
 
       <div className="room-overlay-center top">
         <AnimatePresence mode="wait">
-          {activeQuip && (
+          {draggingId && dragZoneLabel ? (
+            <motion.div
+              key="drop-hint"
+              className="room-drop-hint"
+              initial={{ opacity: 0, y: -4, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.94 }}
+              transition={{ duration: 0.14 }}
+              aria-live="polite"
+            >
+              Drop on {dragZoneLabel}
+            </motion.div>
+          ) : activeQuip ? (
             <motion.div
               key={activeQuip.key}
               className="room-speech-bubble"
@@ -708,7 +935,7 @@ export function PlushieRoomScene({
               <span className="room-quip-name">{getPlushieInfo(activeQuip.id).name}:</span>{' '}
               <span className="room-quip-text">{activeQuip.text}</span>
             </motion.div>
-          )}
+          ) : null}
         </AnimatePresence>
       </div>
 
@@ -727,14 +954,15 @@ export function PlushieRoomScene({
               const size = actor.y < 68 ? 50 : 54;
               const px = (actor.x / 100) * stageSize.width;
               const py = (actor.y / 100) * stageSize.height;
+              const isDragging = draggingId === kid.id;
               return (
                 <div
                   key={kid.id}
-                  className="room-roam-actor"
+                  className={`room-roam-actor ${isDragging ? 'is-dragging' : ''}`}
                   style={{
                     transform: `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -92%)`,
-                    zIndex: Math.round(actor.y),
-                    transitionDuration: `${actor.moveDuration}s`,
+                    zIndex: isDragging ? 120 : Math.round(actor.y),
+                    transitionDuration: isDragging ? '0s' : `${actor.moveDuration}s`,
                   }}
                 >
                   {renderPlushieContent(kid.id, size, idx)}
