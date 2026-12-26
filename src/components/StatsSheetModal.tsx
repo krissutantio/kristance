@@ -10,7 +10,7 @@ import {
   getPartnerDailyProgress,
 } from '../lib/petLogic';
 import { supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
-import { getLocalDateString } from '../lib/timeline';
+import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
 import { WeeklyCompetitionCard } from './WeeklyCompetitionCard';
@@ -29,7 +29,7 @@ export function StatsSheetModal({
   onClose,
 }: StatsSheetModalProps) {
   const cacheKey = `pet_state:${couple.id}`;
-  const [todayDate] = useState(() => getLocalDateString());
+  const todayDate = useLiveTodayDate();
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
   );

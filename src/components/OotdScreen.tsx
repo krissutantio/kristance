@@ -9,6 +9,7 @@ import { awardOotdPosted } from '../lib/petApi';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
 import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
+import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { DatePickerModal } from './DatePickerModal';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
@@ -89,8 +90,17 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
 }
 
 export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps) {
-  const [todayDate] = useState(() => getLocalDateString());
+  const todayDate = useLiveTodayDate();
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
+  const prevTodayRef = useRef(todayDate);
+  useEffect(() => {
+    if (todayDate !== prevTodayRef.current) {
+      if (selectedDate === prevTodayRef.current) {
+        setSelectedDate(todayDate);
+      }
+      prevTodayRef.current = todayDate;
+    }
+  }, [todayDate, selectedDate]);
   const [mode, setMode] = useState<OotdViewMode>('today');
   const [calendarOpen, setCalendarOpen] = useState(false);
 

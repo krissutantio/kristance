@@ -42,6 +42,7 @@ import {
   sortClipsChronologically,
 } from '../lib/timeline';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
+import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
@@ -80,12 +81,23 @@ export function TodayScreen({
   onProfileUpdated,
   onOpenMemories,
 }: TodayScreenProps) {
-  const [todayDate] = useState(() => getLocalDateString());
+  const todayDate = useLiveTodayDate();
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
+  const prevTodayRef = useRef(todayDate);
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
   const [currentUtcBucket, setCurrentUtcBucket] = useState(() =>
     getUtcHourBucket(new Date().toISOString()),
   );
+
+  // Auto-advance selectedDate into the new day when the app wakes past midnight while viewing Today
+  useEffect(() => {
+    if (todayDate !== prevTodayRef.current) {
+      if (selectedDate === prevTodayRef.current) {
+        setSelectedDate(todayDate);
+      }
+      prevTodayRef.current = todayDate;
+    }
+  }, [todayDate, selectedDate]);
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const jumpToBucketRef = useRef<number | null>(null);
   const didAutoSelectDateRef = useRef<string | null>(null);
@@ -160,14 +172,26 @@ export function TodayScreen({
   );
   const partnerName = partner?.display_name ?? 'Partner';
 
-  // Refresh current hour every minute while app stays open
+  // Refresh current hour on interval and immediately when iPhone wakes from suspension
   useEffect(() => {
-    const id = window.setInterval(() => {
+    const syncClock = () => {
       const now = new Date();
       setCurrentHour(now.getHours());
       setCurrentUtcBucket(getUtcHourBucket(now.toISOString()));
-    }, 60_000);
-    return () => window.clearInterval(id);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncClock();
+    };
+    const id = window.setInterval(syncClock, 60_000);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', syncClock);
+    window.addEventListener('pageshow', syncClock);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', syncClock);
+      window.removeEventListener('pageshow', syncClock);
+    };
   }, []);
 
   // Sync today's OOTD status from shared offline cache when returning to Today
@@ -1074,16 +1098,33 @@ export function TodayScreen({
             coupleId={couple.id}
             userId={profile.id}
             aesKey={aesKey}
-            localDate={todayDate}
+            localDate={recordHour === currentHour ? getLocalDateString() : todayDate}
             hourSlot={recordHour}
             onUploaded={(newClip) => {
               setRecordHour(null);
               jumpToBucketRef.current = getUtcHourBucket(newClip.recorded_at);
-              setClips((prev) => (prev.some((c) => c.id === newClip.id) ? prev : [...prev, newClip]));
+              setClips((prev) => {
+                const withoutSlot = prev.filter(
+                  (c) =>
+                    c.id !== newClip.id &&
+                    !(
+                      c.user_id === newClip.user_id &&
+                      c.local_date === newClip.local_date &&
+                      c.hour_slot === newClip.hour_slot
+                    ),
+                );
+                return [...withoutSlot, newClip];
+              });
               void decryptCaption(newClip).then((text) => {
                 if (text) setCaptions((prev) => ({ ...prev, [newClip.id]: text }));
               });
-              void awardClipPosted(couple.id, profile.id, partnerIds, todayDate, newClip.hour_slot)
+              void awardClipPosted(
+                couple.id,
+                profile.id,
+                partnerIds,
+                newClip.local_date,
+                newClip.hour_slot,
+              )
                 .then(({ message }) => {
                   setRewardToast(message);
                   if (/streak|unlocked/i.test(message)) fireCozyConfetti();

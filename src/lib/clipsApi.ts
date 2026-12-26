@@ -63,24 +63,57 @@ export async function uploadEncryptedClip({
     });
   if (uploadErr) throw uploadErr;
 
-  const { data, error: insertErr } = await supabase
+  const insertPayload = {
+    id: clipId,
+    couple_id: coupleId,
+    user_id: userId,
+    local_date: localDate,
+    hour_slot: hourSlot,
+    storage_path: storagePath,
+    media_iv: encryptedMedia.iv,
+    mime_type: mimeType || 'video/mp4',
+    duration_ms: Math.max(100, Math.round(durationMs)),
+    size_bytes: encryptedMedia.ciphertext.byteLength,
+    caption_ciphertext: captionCiphertext,
+    caption_iv: captionIv,
+  };
+
+  let { data, error: insertErr } = await supabase
     .from('clips')
-    .insert({
-      id: clipId,
-      couple_id: coupleId,
-      user_id: userId,
-      local_date: localDate,
-      hour_slot: hourSlot,
-      storage_path: storagePath,
-      media_iv: encryptedMedia.iv,
-      mime_type: mimeType || 'video/mp4',
-      duration_ms: Math.max(100, Math.round(durationMs)),
-      size_bytes: encryptedMedia.ciphertext.byteLength,
-      caption_ciphertext: captionCiphertext,
-      caption_iv: captionIv,
-    })
+    .insert(insertPayload)
     .select('*')
     .single();
+
+  // If the same (couple_id, user_id, local_date, hour_slot) already exists (e.g. retaking a slot
+  // or waking across midnight), cleanly replace the previous clip instead of throwing a 23505 error.
+  if (insertErr && (insertErr as { code?: string }).code === '23505') {
+    const { data: existing } = await supabase
+      .from('clips')
+      .select('id, storage_path')
+      .eq('couple_id', coupleId)
+      .eq('user_id', userId)
+      .eq('local_date', localDate)
+      .eq('hour_slot', hourSlot)
+      .maybeSingle();
+
+    if (existing?.id) {
+      const { error: delErr } = await supabase.from('clips').delete().eq('id', existing.id);
+      if (!delErr) {
+        if (existing.storage_path) {
+          void supabase.storage.from(MEDIA_BUCKET).remove([existing.storage_path]).catch(() => {});
+          evictMemoryByPath(existing.storage_path);
+          void deleteCachedMedia(existing.storage_path).catch(() => {});
+        }
+        const retry = await supabase
+          .from('clips')
+          .insert(insertPayload)
+          .select('*')
+          .single();
+        data = retry.data;
+        insertErr = retry.error;
+      }
+    }
+  }
 
   if (insertErr) {
     // Clean up orphaned ciphertext object if DB row insert fails

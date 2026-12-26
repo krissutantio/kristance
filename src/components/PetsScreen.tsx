@@ -92,7 +92,7 @@ import {
   type RoomThemeId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
-import { getLocalDateString } from '../lib/timeline';
+import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { computeCountdownParts } from '../lib/visitOotd';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
@@ -225,7 +225,7 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
 
 export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
-  const [todayDate] = useState(() => getLocalDateString());
+  const todayDate = useLiveTodayDate();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),

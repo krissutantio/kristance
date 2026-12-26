@@ -14,7 +14,7 @@ import {
   type DoodleRow,
   type Profile,
 } from '../lib/supabase';
-import { getLocalDateString } from '../lib/timeline';
+import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DoodleCanvas } from './DoodleCanvas';
@@ -54,7 +54,7 @@ export function MemoriesScreen({
   onTabChange,
 }: MemoriesScreenProps) {
   const [tab, setTab] = useState<MemoriesSubTab>(initialTab);
-  const [todayDate] = useState(() => getLocalDateString());
+  const todayDate = useLiveTodayDate();
   const partnerName = partner?.display_name ?? 'Partner';
 
   // Sync external navigation jumps (e.g., from Today → "View outfits" / "Doodles")
