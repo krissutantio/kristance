@@ -36,6 +36,11 @@
 
 ## Changelog
 
+### 2026-12-25 — Dual-Currency Mega Wardrobe, Decor & Room Themes Expansion
+- **14 New Heart-Unlockable Outfits (`src/lib/petLogic.ts`, `PlushieArt.tsx`, `PetsScreen.tsx`):** Expanded `PET_OUTFITS` from 12 → **26** outfits (*Tiny Sprout, Cozy Bandana, Round Specs, Oversized Bow, Heart Shades, Fluffy Earmuffs, Frog Hat, Cat-Ear Beanie, Sailor Collar, Boba Cup, Cowboy Hat, Straw Sun Hat, Wizard Hat, Golden Halo*), priced from `45 ❤️` up to `7,500 ❤️` so cuddling and the Music Box unlock endless cosmetics without spending Snacks.
+- **3 New Room Themes & 8 New Props (`PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Expanded to **7 themes** (*Midnight Observatory, Rainy Day Cabin* with diagonal window rain streaks, *Picnic Meadow*) and **14 props** (*Linen Curtains, Pennant Garland, Hanging Ivy, Moon Wall Lamp, Throw Pillows, Cookie Jar, Cozy Beanbag, Cozy Stove* with flickering hearth flame), arranged overlap-free and included in 10-Kid Group Photos.
+- **Dual-Currency Shop (`src/lib/petApi.ts`, `PetsScreen.tsx`, `scripts/test-pet.mjs`):** Updated `computeShopPurchase` / `computeThemePurchase` / `computeDecorPurchase` to support `'hearts' | 'snacks'` cleanly (**zero SQL migrations**), folding any pending tap hearts before purchase. Added unit tests covering Heart-only deduction.
+
 ### 2026-12-25 — Centered Tea Table & Custom E2EE Shelf Polaroid
 - **Centered Tea Table (`PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Moved the Tea Table inside the room SVG centered squarely on the oval Cozy Rug (`cx=180, cy=228`) in both the live room and 10-Kid Group Photo.
 - **Custom Shelf Polaroid (`src/lib/petLogic.ts`, `src/lib/petApi.ts`, `PetsScreen.tsx`, `PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Upload, swap, tap-to-view, and remove your own encrypted (`AES-GCM-256`) photo right inside the Polaroid Shelf frame — synced across both phones via `pet_state.plushie_outfits._shelf_polaroid` (**zero SQL migrations**) and included in exported 10-Kid Group Photo Polaroids.

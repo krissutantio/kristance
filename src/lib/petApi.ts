@@ -479,11 +479,18 @@ export async function buyPetOutfit(
   coupleId: string,
   outfitId: string,
   current: PetStateRow,
+  pendingPets = 0,
+  pendingHearts = 0,
 ): Promise<{ state: PetStateRow; outfit: PetOutfit }> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
+  const effectiveHearts = (current.hearts_count ?? 0) + safePendingHearts;
+
   const purchase = computeShopPurchase({
     foodCount: current.food_count,
+    heartsCount: effectiveHearts,
     unlockedOutfits: current.unlocked_outfits ?? ['none'],
     outfitId,
   });
@@ -492,6 +499,9 @@ export async function buyPetOutfit(
     .from('pet_state')
     .update({
       food_count: purchase.nextFoodCount,
+      hearts_count: purchase.nextHeartsCount,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
       unlocked_outfits: purchase.nextUnlockedOutfits,
       updated_at: new Date().toISOString(),
     })
@@ -530,10 +540,17 @@ export async function buyRoomTheme(
   coupleId: string,
   themeId: string,
   current: PetStateRow,
+  pendingPets = 0,
+  pendingHearts = 0,
 ): Promise<{ state: PetStateRow; theme: RoomTheme }> {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
+  const effectiveHearts = (current.hearts_count ?? 0) + safePendingHearts;
+
   const purchase = computeThemePurchase({
     foodCount: current.food_count,
+    heartsCount: effectiveHearts,
     unlockedThemes: current.unlocked_themes ?? ['linen_loft'],
     themeId,
   });
@@ -542,6 +559,9 @@ export async function buyRoomTheme(
     .from('pet_state')
     .update({
       food_count: purchase.nextFoodCount,
+      hearts_count: purchase.nextHeartsCount,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
       unlocked_themes: purchase.nextUnlockedThemes,
       room_theme: purchase.theme.id,
       updated_at: new Date().toISOString(),
@@ -575,10 +595,17 @@ export async function buyRoomDecor(
   coupleId: string,
   decorId: string,
   current: PetStateRow,
+  pendingPets = 0,
+  pendingHearts = 0,
 ): Promise<{ state: PetStateRow; decor: RoomDecorItem }> {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const safePendingPets = Math.max(0, Math.floor(pendingPets));
+  const safePendingHearts = Math.max(0, Math.floor(pendingHearts));
+  const effectiveHearts = (current.hearts_count ?? 0) + safePendingHearts;
+
   const purchase = computeDecorPurchase({
     foodCount: current.food_count,
+    heartsCount: effectiveHearts,
     unlockedDecor: current.unlocked_decor ?? ['fairy_lights', 'cozy_rug'],
     decorId,
   });
@@ -590,6 +617,9 @@ export async function buyRoomDecor(
     .from('pet_state')
     .update({
       food_count: purchase.nextFoodCount,
+      hearts_count: purchase.nextHeartsCount,
+      total_hearts_earned: (current.total_hearts_earned ?? 0) + safePendingHearts,
+      total_pets: (current.total_pets ?? 0) + safePendingPets,
       unlocked_decor: purchase.nextUnlockedDecor,
       room_decor: nextActive,
       updated_at: new Date().toISOString(),

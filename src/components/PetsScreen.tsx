@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Anchor,
+  Armchair,
   BookOpen,
   Camera,
+  Cat,
   Check,
   ChefHat,
   Coffee,
+  Columns2,
   Cookie,
   Crown,
+  CupSoda,
   Disc3,
+  Flag,
   Flame,
   Flower2,
   Gift,
@@ -16,19 +22,25 @@ import {
   Heart,
   ImagePlus,
   Layers,
+  Leaf,
   Lock,
+  Moon,
   Music,
   Palette,
   PartyPopper,
   Ribbon,
   Shirt,
+  Smile,
   Snowflake,
+  Sofa,
   Sparkles,
   Sprout,
+  Star,
   Sun,
   Trash2,
   Trophy,
   Users,
+  WandSparkles,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -144,6 +156,34 @@ function OutfitGlyph({ id }: { id: string }) {
       return <PartyPopper {...props} />;
     case 'chef_hat':
       return <ChefHat {...props} />;
+    case 'sprout':
+      return <Sprout {...props} />;
+    case 'bandana':
+      return <Shirt {...props} />;
+    case 'round_glasses':
+      return <Glasses {...props} />;
+    case 'ribbon_bow':
+      return <Ribbon {...props} />;
+    case 'heart_shades':
+      return <Heart {...props} />;
+    case 'earmuffs':
+      return <Headphones {...props} />;
+    case 'frog_hat':
+      return <Smile {...props} />;
+    case 'cat_beanie':
+      return <Cat {...props} />;
+    case 'sailor_collar':
+      return <Anchor {...props} />;
+    case 'boba_buddy':
+      return <CupSoda {...props} />;
+    case 'cowboy_hat':
+      return <Star {...props} />;
+    case 'straw_hat':
+      return <Sun {...props} />;
+    case 'witch_hat':
+      return <WandSparkles {...props} />;
+    case 'angel_halo':
+      return <Sparkles {...props} />;
     default:
       return <Sparkles {...props} />;
   }
@@ -164,6 +204,22 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
       return <BookOpen {...props} />;
     case 'record_player':
       return <Disc3 {...props} />;
+    case 'window_curtains':
+      return <Columns2 {...props} />;
+    case 'wall_garland':
+      return <Flag {...props} />;
+    case 'hanging_ivy':
+      return <Leaf {...props} />;
+    case 'moon_lamp':
+      return <Moon {...props} />;
+    case 'floor_pillows':
+      return <Sofa {...props} />;
+    case 'cookie_jar':
+      return <Cookie {...props} />;
+    case 'beanbag':
+      return <Armchair {...props} />;
+    case 'mini_fireplace':
+      return <Flame {...props} />;
   }
 }
 
@@ -619,8 +675,21 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     if (!petState || busy) return;
     setError(null);
     setBusy(true);
+    if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+    const pendingPets = pendingPetsRef.current;
+    const pendingHearts = pendingHeartsRef.current;
     try {
-      const { state: bought, outfit } = await buyPetOutfit(couple.id, outfitId, petState);
+      const { state: bought, outfit } = await buyPetOutfit(
+        couple.id,
+        outfitId,
+        petState,
+        pendingPets,
+        pendingHearts,
+      );
+      pendingPetsRef.current = 0;
+      pendingHeartsRef.current = 0;
+      setLocalPetBump(0);
+      setLocalHeartsBump(0);
       const featuredId = selectedPlushieId;
       const equipped = await updatePetLook(couple.id, {
         equipped_outfit: outfit.id,
@@ -631,8 +700,9 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       });
       setPetState(equipped);
       writeOfflineCache(cacheKey, equipped);
+      playCozyChime();
       fireCozyConfetti();
-      showToast(`Bought & equipped ${outfit.label} on ${getPlushieInfo(featuredId).name}!`);
+      showToast(`Unlocked & equipped ${outfit.label} on ${getPlushieInfo(featuredId).name}!`);
     } catch (err) {
       setError(formatError(err, 'Could not buy outfit.'));
     } finally {
@@ -652,9 +722,21 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         setPetState(updated);
         writeOfflineCache(cacheKey, updated);
       } else {
-        const { state: updated, theme } = await buyRoomTheme(couple.id, themeId, petState);
+        if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+        const { state: updated, theme } = await buyRoomTheme(
+          couple.id,
+          themeId,
+          petState,
+          pendingPetsRef.current,
+          pendingHeartsRef.current,
+        );
+        pendingPetsRef.current = 0;
+        pendingHeartsRef.current = 0;
+        setLocalPetBump(0);
+        setLocalHeartsBump(0);
         setPetState(updated);
         writeOfflineCache(cacheKey, updated);
+        playCozyChime();
         fireCozyConfetti();
         showToast(`Unlocked & moved into ${theme.label}!`);
       }
@@ -764,9 +846,21 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         setPetState(updated);
         writeOfflineCache(cacheKey, updated);
       } else {
-        const { state: updated, decor } = await buyRoomDecor(couple.id, decorId, petState);
+        if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+        const { state: updated, decor } = await buyRoomDecor(
+          couple.id,
+          decorId,
+          petState,
+          pendingPetsRef.current,
+          pendingHeartsRef.current,
+        );
+        pendingPetsRef.current = 0;
+        pendingHeartsRef.current = 0;
+        setLocalPetBump(0);
+        setLocalHeartsBump(0);
         setPetState(updated);
         writeOfflineCache(cacheKey, updated);
+        playCozyChime();
         fireCozyConfetti();
         showToast(`Placed ${decor.label} in the plushie room!`);
       }
@@ -1115,10 +1209,16 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                 {featured.species} · Wearing {currentOutfit.label}
               </p>
             </div>
-            <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
-              <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
-              <span>{petState.food_count}</span>
-            </span>
+            <div className="currency-header-pair">
+              <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                <Heart size={12} fill="currentColor" strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                <span>{formatHeartCount(displayedHearts)}</span>
+              </span>
+              <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
+                <span>{petState.food_count}</span>
+              </span>
+            </div>
           </div>
 
           <div className="plushie-strip" role="listbox" aria-label="Select a plushie kid">
@@ -1162,18 +1262,28 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
             {PET_OUTFITS.map((item) => {
               const unlocked = unlockedSet.has(item.id);
               const equipped = featuredOutfitId === item.id;
+              const isHeartItem = item.unlock.kind === 'shop' && item.unlock.currency === 'hearts';
               const canBuy =
-                item.unlock.kind === 'shop' && !unlocked && petState.food_count >= item.unlock.cost;
+                item.unlock.kind === 'shop' &&
+                !unlocked &&
+                (isHeartItem
+                  ? displayedHearts >= item.unlock.cost
+                  : petState.food_count >= item.unlock.cost);
 
               let subContent = <span>Unlocked</span>;
               if (equipped) {
                 subContent = <span>Equipped</span>;
               } else if (!unlocked) {
                 if (item.unlock.kind === 'shop') {
-                  subContent = (
+                  subContent = isHeartItem ? (
+                    <>
+                      <Heart size={11} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                      <span>{formatHeartCount(item.unlock.cost)}</span>
+                    </>
+                  ) : (
                     <>
                       <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
-                      <span>Buy · {item.unlock.cost}</span>
+                      <span>{item.unlock.cost}</span>
                     </>
                   );
                 } else if (item.unlock.kind === 'streak') {
@@ -1198,7 +1308,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                   key={item.id}
                   type="button"
                   whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
-                  className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
+                  className={`wardrobe-chip ${equipped ? 'active' : ''} ${canBuy ? (isHeartItem ? 'shop-buy-heart' : 'shop-buy') : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
                   disabled={busy || (!unlocked && !canBuy)}
                   onClick={() => {
                     if (unlocked) void handleEquipOutfit(item.id);
@@ -1231,24 +1341,35 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                 <h2 className="card-title">Room Themes</h2>
                 <p className="card-desc">Synced on both phones — pick a cozy backdrop for all 10 kids.</p>
               </div>
-              <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
-                <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
-                <span>{petState.food_count}</span>
-              </span>
+              <div className="currency-header-pair">
+                <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                  <Heart size={12} fill="currentColor" strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                  <span>{formatHeartCount(displayedHearts)}</span>
+                </span>
+                <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                  <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{petState.food_count}</span>
+                </span>
+              </div>
             </div>
 
             <div className="wardrobe-grid">
               {ROOM_THEMES.map((theme) => {
                 const unlocked = unlockedThemesSet.has(theme.id);
                 const active = currentTheme.id === theme.id;
-                const canBuy = !unlocked && petState.food_count >= theme.cost;
+                const isHeartTheme = theme.currency === 'hearts';
+                const canBuy =
+                  !unlocked &&
+                  (isHeartTheme
+                    ? displayedHearts >= theme.cost
+                    : petState.food_count >= theme.cost);
 
                 return (
                   <motion.button
                     key={theme.id}
                     type="button"
                     whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
-                    className={`wardrobe-chip ${active ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
+                    className={`wardrobe-chip ${active ? 'active' : ''} ${canBuy ? (isHeartTheme ? 'shop-buy-heart' : 'shop-buy') : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
                     disabled={busy || (!unlocked && !canBuy)}
                     onClick={() => void handleSelectOrBuyTheme(theme.id)}
                   >
@@ -1266,10 +1387,15 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                           'Active'
                         ) : unlocked ? (
                           'Switch'
+                        ) : isHeartTheme ? (
+                          <>
+                            <Heart size={11} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                            <span>{formatHeartCount(theme.cost)}</span>
+                          </>
                         ) : (
                           <>
                             <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
-                            <span>Buy · {theme.cost}</span>
+                            <span>{theme.cost}</span>
                           </>
                         )}
                       </span>
@@ -1284,7 +1410,17 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
             <div className="card-header">
               <div>
                 <h2 className="card-title">Furniture &amp; Props</h2>
-                <p className="card-desc">Buy with Cozy Snacks and toggle props on or off anytime.</p>
+                <p className="card-desc">Unlock with Hearts or Snacks and toggle props anytime.</p>
+              </div>
+              <div className="currency-header-pair">
+                <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                  <Heart size={12} fill="currentColor" strokeWidth={2.2} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                  <span>{formatHeartCount(displayedHearts)}</span>
+                </span>
+                <span className="badge badge-soft inline-icon" style={{ gap: 4 }}>
+                  <Cookie size={12} strokeWidth={2.2} aria-hidden="true" />
+                  <span>{petState.food_count}</span>
+                </span>
               </div>
             </div>
 
@@ -1292,14 +1428,19 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
               {ROOM_DECOR_ITEMS.map((item) => {
                 const unlocked = unlockedDecorSet.has(item.id);
                 const isOn = activeDecorSet.has(item.id);
-                const canBuy = !unlocked && petState.food_count >= item.cost;
+                const isHeartDecor = item.currency === 'hearts';
+                const canBuy =
+                  !unlocked &&
+                  (isHeartDecor
+                    ? displayedHearts >= item.cost
+                    : petState.food_count >= item.cost);
 
                 return (
                   <motion.button
                     key={item.id}
                     type="button"
                     whileTap={unlocked || canBuy ? { scale: 0.96 } : undefined}
-                    className={`wardrobe-chip ${unlocked && isOn ? 'active' : ''} ${canBuy ? 'shop-buy' : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
+                    className={`wardrobe-chip ${unlocked && isOn ? 'active' : ''} ${canBuy ? (isHeartDecor ? 'shop-buy-heart' : 'shop-buy') : ''} ${!unlocked && !canBuy ? 'locked' : ''}`}
                     disabled={busy || (!unlocked && !canBuy)}
                     onClick={() => void handleToggleOrBuyDecor(item.id)}
                   >
@@ -1315,10 +1456,15 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                       <span className="wardrobe-chip-sub">
                         {unlocked ? (
                           isOn ? 'In room · Tap to hide' : 'Hidden · Tap to place'
+                        ) : isHeartDecor ? (
+                          <>
+                            <Heart size={11} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                            <span>{formatHeartCount(item.cost)}</span>
+                          </>
                         ) : (
                           <>
                             <Cookie size={11} strokeWidth={2.2} aria-hidden="true" />
-                            <span>Buy · {item.cost}</span>
+                            <span>{item.cost}</span>
                           </>
                         )}
                       </span>

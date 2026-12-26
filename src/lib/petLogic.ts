@@ -35,10 +35,12 @@ export const PLUSHIE_ROSTER: PlushieInfo[] = [
   { id: 'bows', name: 'Bows', species: 'Turtle', note: 'Sunny yellow turtle, green shell' },
 ];
 
+export type ShopCurrency = 'snacks' | 'hearts';
+
 export type OutfitUnlockRule =
   | { kind: 'starter' }
   | { kind: 'streak'; days: number }
-  | { kind: 'shop'; cost: number }
+  | { kind: 'shop'; cost: number; currency?: ShopCurrency }
   | { kind: 'milestone'; metric: 'clips' | 'feeds'; target: number; hint: string };
 
 export interface PetOutfit {
@@ -59,10 +61,25 @@ export const PET_OUTFITS: PetOutfit[] = [
   { id: 'beret', label: 'French Beret', icon: '🎨', unlock: { kind: 'streak', days: 10 } },
   { id: 'crown', label: 'Gold Crown', icon: '👑', unlock: { kind: 'streak', days: 15 } },
   // Snack Shop outfits (spend Cozy Snacks)
-  { id: 'beanie', label: 'Knit Beanie', icon: '🧶', unlock: { kind: 'shop', cost: 6 } },
-  { id: 'sunglasses', label: 'Cool Shades', icon: '🕶️', unlock: { kind: 'shop', cost: 8 } },
-  { id: 'bucket_hat', label: 'Bucket Hat', icon: '👒', unlock: { kind: 'shop', cost: 10 } },
-  { id: 'headphones', label: 'Headphones', icon: '🎧', unlock: { kind: 'shop', cost: 14 } },
+  { id: 'beanie', label: 'Knit Beanie', icon: '🧶', unlock: { kind: 'shop', cost: 6, currency: 'snacks' } },
+  { id: 'sunglasses', label: 'Cool Shades', icon: '🕶️', unlock: { kind: 'shop', cost: 8, currency: 'snacks' } },
+  { id: 'bucket_hat', label: 'Bucket Hat', icon: '👒', unlock: { kind: 'shop', cost: 10, currency: 'snacks' } },
+  { id: 'headphones', label: 'Headphones', icon: '🎧', unlock: { kind: 'shop', cost: 14, currency: 'snacks' } },
+  // Heart Shop outfits (spend Cuddle Hearts!)
+  { id: 'sprout', label: 'Tiny Sprout', icon: '🌱', unlock: { kind: 'shop', cost: 45, currency: 'hearts' } },
+  { id: 'bandana', label: 'Cozy Bandana', icon: '🧣', unlock: { kind: 'shop', cost: 75, currency: 'hearts' } },
+  { id: 'round_glasses', label: 'Round Specs', icon: '👓', unlock: { kind: 'shop', cost: 110, currency: 'hearts' } },
+  { id: 'ribbon_bow', label: 'Oversized Bow', icon: '🎀', unlock: { kind: 'shop', cost: 150, currency: 'hearts' } },
+  { id: 'heart_shades', label: 'Heart Shades', icon: '💗', unlock: { kind: 'shop', cost: 220, currency: 'hearts' } },
+  { id: 'earmuffs', label: 'Fluffy Earmuffs', icon: '🎧', unlock: { kind: 'shop', cost: 300, currency: 'hearts' } },
+  { id: 'frog_hat', label: 'Frog Hat', icon: '🐸', unlock: { kind: 'shop', cost: 450, currency: 'hearts' } },
+  { id: 'cat_beanie', label: 'Cat-Ear Beanie', icon: '🐱', unlock: { kind: 'shop', cost: 600, currency: 'hearts' } },
+  { id: 'sailor_collar', label: 'Sailor Collar', icon: '⚓', unlock: { kind: 'shop', cost: 850, currency: 'hearts' } },
+  { id: 'boba_buddy', label: 'Boba Cup', icon: '🧋', unlock: { kind: 'shop', cost: 1200, currency: 'hearts' } },
+  { id: 'cowboy_hat', label: 'Cowboy Hat', icon: '🤠', unlock: { kind: 'shop', cost: 1800, currency: 'hearts' } },
+  { id: 'straw_hat', label: 'Straw Sun Hat', icon: '👒', unlock: { kind: 'shop', cost: 2500, currency: 'hearts' } },
+  { id: 'witch_hat', label: 'Wizard Hat', icon: '🪄', unlock: { kind: 'shop', cost: 4000, currency: 'hearts' } },
+  { id: 'angel_halo', label: 'Golden Halo', icon: '😇', unlock: { kind: 'shop', cost: 7500, currency: 'hearts' } },
   // Activity milestone outfits
   {
     id: 'party_hat',
@@ -317,10 +334,12 @@ export function checkMilestoneUnlocks(params: {
 
 export function computeShopPurchase(params: {
   foodCount: number;
+  heartsCount?: number;
   unlockedOutfits: string[];
   outfitId: string;
 }): {
   nextFoodCount: number;
+  nextHeartsCount: number;
   nextUnlockedOutfits: string[];
   outfit: PetOutfit;
 } {
@@ -335,6 +354,22 @@ export function computeShopPurchase(params: {
   if (currentSet.has(outfit.id)) {
     throw new Error(`${outfit.label} is already unlocked.`);
   }
+  const currency: ShopCurrency = outfit.unlock.currency ?? 'snacks';
+  const hearts = Math.max(0, params.heartsCount ?? 0);
+  if (currency === 'hearts') {
+    if (hearts < outfit.unlock.cost) {
+      throw new Error(
+        `Need ${outfit.unlock.cost} hearts for ${outfit.label} (${hearts} available).`,
+      );
+    }
+    currentSet.add(outfit.id);
+    return {
+      nextFoodCount: params.foodCount,
+      nextHeartsCount: hearts - outfit.unlock.cost,
+      nextUnlockedOutfits: [...currentSet],
+      outfit,
+    };
+  }
   if (params.foodCount < outfit.unlock.cost) {
     throw new Error(
       `Need ${outfit.unlock.cost} snacks for ${outfit.label} (${params.foodCount} available).`,
@@ -343,6 +378,7 @@ export function computeShopPurchase(params: {
   currentSet.add(outfit.id);
   return {
     nextFoodCount: params.foodCount - outfit.unlock.cost,
+    nextHeartsCount: hearts,
     nextUnlockedOutfits: [...currentSet],
     outfit,
   };
@@ -492,13 +528,17 @@ export type RoomThemeId =
   | 'linen_loft'
   | 'starlight_attic'
   | 'sunlit_greenhouse'
-  | 'sakura_tatami';
+  | 'sakura_tatami'
+  | 'midnight_observatory'
+  | 'rainy_cabin'
+  | 'picnic_meadow';
 
 export interface RoomTheme {
   id: RoomThemeId;
   label: string;
   subtitle: string;
   cost: number;
+  currency?: ShopCurrency;
   palette: {
     wallTop: string;
     wallBot: string;
@@ -581,6 +621,60 @@ export const ROOM_THEMES: RoomTheme[] = [
       border: '#ebd2d6',
     },
   },
+  {
+    id: 'midnight_observatory',
+    label: 'Midnight Observatory',
+    subtitle: 'Deep navy walls & starlight trim',
+    cost: 500,
+    currency: 'hearts',
+    palette: {
+      wallTop: '#17223b',
+      wallBot: '#243354',
+      floorTop: '#3a3244',
+      floorBot: '#2b2536',
+      bench: '#495a7d',
+      benchEdge: '#334161',
+      rug: '#2c3b5e',
+      rugRim: '#d8b878',
+      border: '#35486e',
+    },
+  },
+  {
+    id: 'rainy_cabin',
+    label: 'Rainy Day Cabin',
+    subtitle: 'Warm cedar walls & gentle rain',
+    cost: 1200,
+    currency: 'hearts',
+    palette: {
+      wallTop: '#6e503b',
+      wallBot: '#593e2d',
+      floorTop: '#493428',
+      floorBot: '#3a281e',
+      bench: '#3e5d4e',
+      benchEdge: '#2c4539',
+      rug: '#efe4d6',
+      rugRim: '#b89c82',
+      border: '#634836',
+    },
+  },
+  {
+    id: 'picnic_meadow',
+    label: 'Picnic Meadow',
+    subtitle: 'Sunlit sky & breezy garden',
+    cost: 2400,
+    currency: 'hearts',
+    palette: {
+      wallTop: '#e8f4fb',
+      wallBot: '#f9f2df',
+      floorTop: '#cfe4c1',
+      floorBot: '#b5d3a3',
+      bench: '#efe2ce',
+      benchEdge: '#cfb899',
+      rug: '#fbf0ec',
+      rugRim: '#df8e86',
+      border: '#bdd6ae',
+    },
+  },
 ];
 
 export type RoomDecorId =
@@ -589,13 +683,22 @@ export type RoomDecorId =
   | 'potted_plant'
   | 'tea_table'
   | 'bookshelf'
-  | 'record_player';
+  | 'record_player'
+  | 'window_curtains'
+  | 'wall_garland'
+  | 'hanging_ivy'
+  | 'moon_lamp'
+  | 'floor_pillows'
+  | 'cookie_jar'
+  | 'beanbag'
+  | 'mini_fireplace';
 
 export interface RoomDecorItem {
   id: RoomDecorId;
   label: string;
   subtitle: string;
   cost: number;
+  currency?: ShopCurrency;
 }
 
 export const ROOM_DECOR_ITEMS: RoomDecorItem[] = [
@@ -605,6 +708,14 @@ export const ROOM_DECOR_ITEMS: RoomDecorItem[] = [
   { id: 'tea_table', label: 'Tea Table', subtitle: 'Low table with two warm mugs', cost: 5 },
   { id: 'bookshelf', label: 'Polaroid Shelf', subtitle: 'Wall shelf with your own custom Polaroid', cost: 6 },
   { id: 'record_player', label: 'Record Player', subtitle: 'Turntable playing gentle tunes', cost: 7 },
+  { id: 'window_curtains', label: 'Linen Curtains', subtitle: 'Soft drapes framing the window', cost: 80, currency: 'hearts' },
+  { id: 'wall_garland', label: 'Pennant Garland', subtitle: 'Pastel triangles on the wall', cost: 140, currency: 'hearts' },
+  { id: 'hanging_ivy', label: 'Hanging Ivy', subtitle: 'Macramé planter with trailing leaves', cost: 240, currency: 'hearts' },
+  { id: 'moon_lamp', label: 'Moon Wall Lamp', subtitle: 'Glowing crescent sconce', cost: 380, currency: 'hearts' },
+  { id: 'floor_pillows', label: 'Throw Pillows', subtitle: 'Cozy cushion stack on the left', cost: 550, currency: 'hearts' },
+  { id: 'cookie_jar', label: 'Cookie Jar', subtitle: 'Glass jar on the windowsill', cost: 800, currency: 'hearts' },
+  { id: 'beanbag', label: 'Cozy Beanbag', subtitle: 'Plump lounge beanbag in the corner', cost: 1400, currency: 'hearts' },
+  { id: 'mini_fireplace', label: 'Cozy Stove', subtitle: 'Warm flickering mini hearth', cost: 3200, currency: 'hearts' },
 ];
 
 export const SHELF_POLAROID_KEY = '_shelf_polaroid';
@@ -690,10 +801,12 @@ export function getRoomThemeInfo(id: string | undefined | null): RoomTheme {
 
 export function computeThemePurchase(params: {
   foodCount: number;
+  heartsCount?: number;
   unlockedThemes: string[];
   themeId: string;
 }): {
   nextFoodCount: number;
+  nextHeartsCount: number;
   nextUnlockedThemes: string[];
   theme: RoomTheme;
 } {
@@ -701,12 +814,27 @@ export function computeThemePurchase(params: {
   if (!theme) throw new Error('Room theme not found.');
   const set = new Set(['linen_loft', ...params.unlockedThemes]);
   if (set.has(theme.id)) throw new Error(`${theme.label} is already unlocked.`);
+  const currency: ShopCurrency = theme.currency ?? 'snacks';
+  const hearts = Math.max(0, params.heartsCount ?? 0);
+  if (currency === 'hearts') {
+    if (hearts < theme.cost) {
+      throw new Error(`Need ${theme.cost} hearts for ${theme.label} (${hearts} available).`);
+    }
+    set.add(theme.id);
+    return {
+      nextFoodCount: params.foodCount,
+      nextHeartsCount: hearts - theme.cost,
+      nextUnlockedThemes: [...set],
+      theme,
+    };
+  }
   if (params.foodCount < theme.cost) {
     throw new Error(`Need ${theme.cost} snacks for ${theme.label} (${params.foodCount} available).`);
   }
   set.add(theme.id);
   return {
     nextFoodCount: params.foodCount - theme.cost,
+    nextHeartsCount: hearts,
     nextUnlockedThemes: [...set],
     theme,
   };
@@ -714,10 +842,12 @@ export function computeThemePurchase(params: {
 
 export function computeDecorPurchase(params: {
   foodCount: number;
+  heartsCount?: number;
   unlockedDecor: string[];
   decorId: string;
 }): {
   nextFoodCount: number;
+  nextHeartsCount: number;
   nextUnlockedDecor: string[];
   decor: RoomDecorItem;
 } {
@@ -725,12 +855,27 @@ export function computeDecorPurchase(params: {
   if (!decor) throw new Error('Room decor item not found.');
   const set = new Set(['fairy_lights', 'cozy_rug', ...params.unlockedDecor]);
   if (set.has(decor.id)) throw new Error(`${decor.label} is already unlocked.`);
+  const currency: ShopCurrency = decor.currency ?? 'snacks';
+  const hearts = Math.max(0, params.heartsCount ?? 0);
+  if (currency === 'hearts') {
+    if (hearts < decor.cost) {
+      throw new Error(`Need ${decor.cost} hearts for ${decor.label} (${hearts} available).`);
+    }
+    set.add(decor.id);
+    return {
+      nextFoodCount: params.foodCount,
+      nextHeartsCount: hearts - decor.cost,
+      nextUnlockedDecor: [...set],
+      decor,
+    };
+  }
   if (params.foodCount < decor.cost) {
     throw new Error(`Need ${decor.cost} snacks for ${decor.label} (${params.foodCount} available).`);
   }
   set.add(decor.id);
   return {
     nextFoodCount: params.foodCount - decor.cost,
+    nextHeartsCount: hearts,
     nextUnlockedDecor: [...set],
     decor,
   };

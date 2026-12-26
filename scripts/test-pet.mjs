@@ -336,8 +336,8 @@ test('all 10 plushies have 3+ personality quips and time-of-day buckets map accu
   assert.equal(getTimeOfDayBucket(23), 'night');
   assert.equal(getTimeOfDayBucket(2), 'night');
   assert.equal(getRoomThemeInfo('unknown').id, 'linen_loft');
-  assert.equal(ROOM_THEMES.length, 4);
-  assert.equal(ROOM_DECOR_ITEMS.length, 6);
+  assert.equal(ROOM_THEMES.length, 7);
+  assert.equal(ROOM_DECOR_ITEMS.length, 14);
 });
 
 test('room theme and decor purchases & toggles validate eligibility cleanly', () => {
@@ -568,4 +568,47 @@ test('shelf Polaroid metadata round-trips cleanly and ignores malformed entries'
   assert.equal(getPlushieOutfit({ plushie_outfits: { [SHELF_POLAROID_KEY]: encoded } }, 'rogers'), 'none');
   assert.equal(parseShelfPolaroidMeta({ [SHELF_POLAROID_KEY]: '{not-json' }), null);
   assert.equal(parseShelfPolaroidMeta(null), null);
+});
+
+test('dual-currency Heart unlocks deduct Hearts without spending Snacks', () => {
+  const boughtOutfit = computeShopPurchase({
+    foodCount: 3,
+    heartsCount: 100,
+    unlockedOutfits: ['none'],
+    outfitId: 'sprout',
+  });
+  assert.equal(boughtOutfit.nextFoodCount, 3);
+  assert.equal(boughtOutfit.nextHeartsCount, 55);
+  assert.ok(boughtOutfit.nextUnlockedOutfits.includes('sprout'));
+
+  assert.throws(
+    () =>
+      computeShopPurchase({
+        foodCount: 99,
+        heartsCount: 100,
+        unlockedOutfits: ['none'],
+        outfitId: 'angel_halo',
+      }),
+    /Need 7500 hearts/,
+  );
+
+  const boughtTheme = computeThemePurchase({
+    foodCount: 2,
+    heartsCount: 600,
+    unlockedThemes: ['linen_loft'],
+    themeId: 'midnight_observatory',
+  });
+  assert.equal(boughtTheme.nextFoodCount, 2);
+  assert.equal(boughtTheme.nextHeartsCount, 100);
+  assert.ok(boughtTheme.nextUnlockedThemes.includes('midnight_observatory'));
+
+  const boughtDecor = computeDecorPurchase({
+    foodCount: 1,
+    heartsCount: 4000,
+    unlockedDecor: ['fairy_lights', 'cozy_rug'],
+    decorId: 'mini_fireplace',
+  });
+  assert.equal(boughtDecor.nextFoodCount, 1);
+  assert.equal(boughtDecor.nextHeartsCount, 800);
+  assert.ok(boughtDecor.nextUnlockedDecor.includes('mini_fireplace'));
 });

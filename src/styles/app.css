@@ -2604,6 +2604,41 @@ details.sub-panel summary {
   font-size: 13.5px;
 }
 
+.currency-header-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.wardrobe-chip.shop-buy-heart {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-pressed);
+}
+
+@keyframes hearthFlicker {
+  0%, 100% {
+    opacity: 0.94;
+    transform: scaleY(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.08);
+  }
+}
+
+.room-hearth-flame {
+  transform-origin: 19px 40px;
+  animation: hearthFlicker 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-hearth-flame {
+    animation: none;
+  }
+}
+
 .room-suitcase-wrap {
   position: absolute;
   right: 8px;

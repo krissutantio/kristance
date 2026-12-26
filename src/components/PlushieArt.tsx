@@ -163,6 +163,138 @@ function OutfitOverlay({ outfitId, anchor }: { outfitId?: string; anchor: Plushi
           <ellipse cx="0" cy="5" rx="25" ry="6" fill="#7CA08B" />
         </g>
       );
+    case 'sprout':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
+          <path d="M0 4 Q-1 -6 1 -10" fill="none" stroke="#5E8F58" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M0 -8 C-10 -15 -16 -9 -10 -4 C-6 -2 -2 -4 0 -8 Z" fill="#7EC06E" />
+          <path d="M1 -9 C11 -16 17 -9 11 -4 C7 -2 3 -4 1 -9 Z" fill="#6BB05D" />
+        </g>
+      );
+    case 'bandana':
+      return (
+        <g transform={`translate(${neckX}, ${neckY - 2}) scale(${bowScale})`}>
+          <path d="M-20 0 L20 0 L0 20 Z" fill="#D66E63" stroke="#B6554C" strokeWidth="1.2" strokeLinejoin="round" />
+          <circle cx="-6" cy="5" r="1.4" fill="#FDF6F0" opacity="0.85" />
+          <circle cx="5" cy="5" r="1.4" fill="#FDF6F0" opacity="0.85" />
+          <circle cx="0" cy="11" r="1.4" fill="#FDF6F0" opacity="0.85" />
+        </g>
+      );
+    case 'round_glasses':
+      return (
+        <g transform={`translate(${headX}, ${eyeY}) scale(${eyeSpread}, 1)`}>
+          <circle cx="-12" cy="0" r="8.5" fill="rgba(255,255,255,0.18)" stroke="#C9962B" strokeWidth="2.2" />
+          <circle cx="12" cy="0" r="8.5" fill="rgba(255,255,255,0.18)" stroke="#C9962B" strokeWidth="2.2" />
+          <path d="M-3.5 0 Q0 -2.5 3.5 0" fill="none" stroke="#C9962B" strokeWidth="2" />
+          <line x1="-16" y1="-3" x2="-13.5" y2="-5" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.65" />
+          <line x1="8" y1="-3" x2="10.5" y2="-5" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.65" />
+        </g>
+      );
+    case 'ribbon_bow':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 1})`}>
+          <path d="M0 0 C-10 -12 -22 -10 -18 4 C-14 10 -4 5 0 0 Z" fill="#E98F9A" stroke="#C96B77" strokeWidth="1.2" />
+          <path d="M0 0 C10 -12 22 -10 18 4 C14 10 4 5 0 0 Z" fill="#E98F9A" stroke="#C96B77" strokeWidth="1.2" />
+          <path d="M-3 3 L-9 13 L-2 10 Z" fill="#D87B87" />
+          <path d="M3 3 L9 13 L2 10 Z" fill="#D87B87" />
+          <circle cx="0" cy="1" r="4.2" fill="#F5B2BA" />
+        </g>
+      );
+    case 'heart_shades':
+      return (
+        <g transform={`translate(${headX}, ${eyeY}) scale(${eyeSpread}, 1)`}>
+          <path d="M-12 7 C-19 2 -21 -5 -15.5 -6.5 C-13 -7 -12 -4.5 -12 -4.5 C-12 -4.5 -11 -7 -8.5 -6.5 C-3 -5 -5 2 -12 7 Z" fill="#D95E75" stroke="#A63F53" strokeWidth="1.2" />
+          <path d="M12 7 C5 2 3 -5 8.5 -6.5 C11 -7 12 -4.5 12 -4.5 C12 -4.5 13 -7 15.5 -6.5 C21 -5 19 2 12 7 Z" fill="#D95E75" stroke="#A63F53" strokeWidth="1.2" />
+          <line x1="-4" y1="-1" x2="4" y2="-1" stroke="#A63F53" strokeWidth="2.2" />
+          <circle cx="-15" cy="-2" r="1.4" fill="#FFFFFF" opacity="0.7" />
+          <circle cx="9" cy="-2" r="1.4" fill="#FFFFFF" opacity="0.7" />
+        </g>
+      );
+    case 'earmuffs':
+      return (
+        <g transform={`translate(${headX}, ${eyeY}) scale(${eyeSpread}, 1)`}>
+          <path d="M-24 -2 C-24 -28 24 -28 24 -2" fill="none" stroke="#B68B78" strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="-25" cy="1" r="8.5" fill="#FBF2E9" stroke="#D8C2B0" strokeWidth="1.5" />
+          <circle cx="25" cy="1" r="8.5" fill="#FBF2E9" stroke="#D8C2B0" strokeWidth="1.5" />
+        </g>
+      );
+    case 'frog_hat':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 3})`}>
+          <circle cx="-13" cy="-5" r="7" fill="#77B86A" stroke="#5A934E" strokeWidth="1.2" />
+          <circle cx="13" cy="-5" r="7" fill="#77B86A" stroke="#5A934E" strokeWidth="1.2" />
+          <circle cx="-13" cy="-6" r="3.6" fill="#FFFFFF" />
+          <circle cx="13" cy="-6" r="3.6" fill="#FFFFFF" />
+          <circle cx="-13" cy="-6" r="1.8" fill="#2A2422" />
+          <circle cx="13" cy="-6" r="1.8" fill="#2A2422" />
+          <path d="M-22 9 C-22 -8 22 -8 22 9 Z" fill="#77B86A" stroke="#5A934E" strokeWidth="1.2" />
+          <circle cx="-15" cy="4" r="2.6" fill="#F29B9B" opacity="0.75" />
+          <circle cx="15" cy="4" r="2.6" fill="#F29B9B" opacity="0.75" />
+        </g>
+      );
+    case 'cat_beanie':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
+          <polygon points="-19,4 -16,-13 -5,1" fill="#2E4268" />
+          <polygon points="19,4 16,-13 5,1" fill="#2E4268" />
+          <polygon points="-15,1 -14,-8 -8,0" fill="#F2B8C2" />
+          <polygon points="15,1 14,-8 8,0" fill="#F2B8C2" />
+          <path d="M-21 10 C-21 -8 21 -8 21 10 Z" fill="#2E4268" />
+          <rect x="-23" y="6" width="46" height="8" rx="4" fill="#223252" />
+        </g>
+      );
+    case 'sailor_collar':
+      return (
+        <g transform={`translate(${neckX}, ${neckY - 3}) scale(${bowScale})`}>
+          <path d="M-23 0 L23 0 L19 13 L0 19 L-19 13 Z" fill="#23375A" stroke="#182742" strokeWidth="1" />
+          <path d="M-19 9 L0 14.5 L19 9" fill="none" stroke="#FFFFFF" strokeWidth="1.6" />
+          <polygon points="0,3 -7,0 0,9 7,0" fill="#D96E6C" />
+        </g>
+      );
+    case 'boba_buddy':
+      return (
+        <g transform={`translate(${neckX + 24}, ${neckY + 4})`}>
+          <line x1="2" y1="-16" x2="5" y2="-2" stroke="#D96E6C" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M-8 -4 L8 -4 L6 14 L-6 14 Z" fill="#E9CFB2" stroke="#B7926D" strokeWidth="1.2" />
+          <path d="M-9 -4 C-9 -12 9 -12 9 -4 Z" fill="rgba(255,255,255,0.72)" stroke="#C9B9AA" strokeWidth="1" />
+          <circle cx="-3" cy="11" r="1.6" fill="#3A2822" />
+          <circle cx="0.5" cy="11.5" r="1.6" fill="#3A2822" />
+          <circle cx="3.5" cy="10.5" r="1.6" fill="#3A2822" />
+          <circle cx="-1.5" cy="8" r="1.5" fill="#3A2822" />
+        </g>
+      );
+    case 'cowboy_hat':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 2})`}>
+          <ellipse cx="0" cy="8" rx="30" ry="7" fill="#8C5B3A" stroke="#6E442A" strokeWidth="1.2" />
+          <path d="M-15 6 L-12 -10 Q0 -4 12 -10 L15 6 Z" fill="#A06B46" stroke="#6E442A" strokeWidth="1.2" strokeLinejoin="round" />
+          <rect x="-14.5" y="1" width="29" height="4.5" rx="1.5" fill="#E3B34C" />
+        </g>
+      );
+    case 'straw_hat':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 4})`}>
+          <ellipse cx="0" cy="6" rx="31" ry="7" fill="#EED39A" stroke="#C9A863" strokeWidth="1.2" />
+          <path d="M-16 4 C-16 -10 16 -10 16 4 Z" fill="#F4DBA6" stroke="#C9A863" strokeWidth="1.2" />
+          <rect x="-16" y="0" width="32" height="4.5" rx="2" fill="#D98B8B" />
+        </g>
+      );
+    case 'witch_hat':
+      return (
+        <g transform={`translate(${headX}, ${headTopY + 3})`}>
+          <ellipse cx="0" cy="8" rx="28" ry="6.5" fill="#383459" stroke="#24203C" strokeWidth="1.2" />
+          <path d="M-15 6 C-12 -4 -2 -22 10 -24 C4 -16 10 -4 15 6 Z" fill="#46416E" stroke="#24203C" strokeWidth="1.2" strokeLinejoin="round" />
+          <rect x="-14.5" y="2" width="29" height="4" rx="1.5" fill="#E8BF63" />
+          <circle cx="0" cy="4" r="2.2" fill="#FFF3C4" />
+        </g>
+      );
+    case 'angel_halo':
+      return (
+        <g transform={`translate(${headX}, ${headTopY - 12})`}>
+          <ellipse cx="0" cy="0" rx="18" ry="5.5" fill="none" stroke="#FFE99E" strokeWidth="6" opacity="0.45" />
+          <ellipse cx="0" cy="0" rx="18" ry="5.5" fill="none" stroke="#F2C14E" strokeWidth="3.2" />
+        </g>
+      );
     default:
       return null;
   }
@@ -448,7 +580,11 @@ function SleepMaskOverlay({ anchor }: { anchor: PlushieAnchor }) {
   );
 }
 
-  const effectiveOutfit = sleeping && outfitId === 'sunglasses' ? undefined : outfitId;
+  const effectiveOutfit =
+    sleeping &&
+    (outfitId === 'sunglasses' || outfitId === 'round_glasses' || outfitId === 'heart_shades')
+      ? undefined
+      : outfitId;
   return (
     <svg
       width={size}

@@ -155,7 +155,12 @@ export function PlushieRoomScene({
   const activeDecor = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
   const tod = getTimeOfDayBucket(new Date().getHours());
   const sky = skyGradient(tod, sleeping);
-  const isDarkTheme = theme.id === 'starlight_attic' || sleeping;
+  const isDarkTheme =
+    theme.id === 'starlight_attic' ||
+    theme.id === 'midnight_observatory' ||
+    theme.id === 'rainy_cabin' ||
+    sleeping;
+  const isRainyCabin = theme.id === 'rainy_cabin';
 
   // Measure room stage so roaming uses GPU translate3d() pixels instead of left/top layout
   useEffect(() => {
@@ -775,8 +780,87 @@ export function PlushieRoomScene({
           )}
           <line x1="44" y1="2" x2="44" y2="66" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
           <line x1="2" y1="35" x2="86" y2="35" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
+          {isRainyCabin && !sleeping && (
+            <g stroke="#DCE8F2" strokeWidth="1.2" strokeLinecap="round" opacity="0.65">
+              <line x1="16" y1="10" x2="11" y2="24" />
+              <line x1="34" y1="18" x2="29" y2="32" />
+              <line x1="58" y1="12" x2="53" y2="26" />
+              <line x1="74" y1="20" x2="69" y2="34" />
+              <line x1="22" y1="44" x2="17" y2="58" />
+              <line x1="64" y1="42" x2="59" y2="56" />
+            </g>
+          )}
           <rect x="-5" y="66" width="98" height="6" rx="3" fill={isDarkTheme ? '#6B6275' : '#DEC8B6'} />
         </g>
+
+        {activeDecor.has('cookie_jar') && (
+          <g transform="translate(194, 72)">
+            <rect x="2" y="6" width="18" height="17" rx="5" fill="rgba(255,255,255,0.72)" stroke="#CBB4A2" strokeWidth="1.2" />
+            <circle cx="8" cy="18" r="3.4" fill="#C99259" />
+            <circle cx="14" cy="17" r="3.4" fill="#B87E45" />
+            <circle cx="11" cy="13" r="3.2" fill="#D49F66" />
+            <rect x="4" y="2" width="14" height="4" rx="2" fill="#D98B7C" />
+            <circle cx="11" cy="1" r="1.8" fill="#B6695B" />
+          </g>
+        )}
+
+        {activeDecor.has('window_curtains') && (
+          <g>
+            <path d="M126 24 L147 24 L143 68 Q137 70 132 68 L124 102 L120 102 Z" fill={isDarkTheme ? '#6A657A' : '#F6ECE2'} stroke={isDarkTheme ? '#504A60' : '#D5C2B2'} strokeWidth="1.2" />
+            <path d="M234 24 L213 24 L217 68 Q223 70 228 68 L236 102 L240 102 Z" fill={isDarkTheme ? '#6A657A' : '#F6ECE2'} stroke={isDarkTheme ? '#504A60' : '#D5C2B2'} strokeWidth="1.2" />
+            <rect x="122" y="66" width="17" height="3.5" rx="1.75" fill="#E3B34C" />
+            <rect x="221" y="66" width="17" height="3.5" rx="1.75" fill="#E3B34C" />
+          </g>
+        )}
+
+        {activeDecor.has('wall_garland') && (
+          <g>
+            <path d="M0 18 Q62 34 124 20" fill="none" stroke={isDarkTheme ? '#8E8398' : '#A9927E'} strokeWidth="1.2" />
+            <polygon points="14,22 28,24 20,37" fill="#F2B8C2" />
+            <polygon points="36,26 50,27 42,40" fill="#F7E1A0" />
+            <polygon points="58,28 72,27 65,41" fill="#A9CDB7" />
+            <polygon points="80,26 94,24 88,38" fill="#B6CEE8" />
+            <path d="M236 20 Q298 34 360 18" fill="none" stroke={isDarkTheme ? '#8E8398' : '#A9927E'} strokeWidth="1.2" />
+            <polygon points="266,24 280,26 272,39" fill="#B6CEE8" />
+            <polygon points="288,27 302,28 295,41" fill="#F2B8C2" />
+            <polygon points="310,27 324,25 318,39" fill="#F7E1A0" />
+            <polygon points="332,23 346,20 340,34" fill="#A9CDB7" />
+          </g>
+        )}
+
+        {activeDecor.has('hanging_ivy') && (
+          <g transform="translate(58, 0)">
+            <line x1="16" y1="0" x2="8" y2="28" stroke="#A9927E" strokeWidth="1.3" />
+            <line x1="16" y1="0" x2="24" y2="28" stroke="#A9927E" strokeWidth="1.3" />
+            <rect x="4" y="28" width="24" height="14" rx="5" fill="#F5EDE4" stroke="#CEB9A6" strokeWidth="1.2" />
+            <circle cx="8" cy="44" r="4.5" fill="#6A9A6E" />
+            <circle cx="14" cy="52" r="4" fill="#528258" />
+            <circle cx="24" cy="45" r="4.2" fill="#7AAE7E" />
+            <circle cx="21" cy="55" r="3.6" fill="#528258" />
+            <circle cx="7" cy="59" r="3.4" fill="#7AAE7E" />
+          </g>
+        )}
+
+        {activeDecor.has('moon_lamp') && (
+          <g transform="translate(94, 48)">
+            <circle cx="14" cy="14" r="18" fill="#FFE6A3" opacity={isDarkTheme ? 0.28 : 0.16} />
+            <circle cx="14" cy="14" r="11" fill="#FBE29A" />
+            <circle cx="18.5" cy="11.5" r="9.5" fill={theme.palette.wallTop} />
+          </g>
+        )}
+
+        {activeDecor.has('mini_fireplace') && (
+          <g transform="translate(314, 114)">
+            <rect x="14" y="0" width="8" height="22" fill="#3C373A" />
+            <rect x="2" y="18" width="34" height="32" rx="6" fill="#464044" stroke="#2D282C" strokeWidth="1.5" />
+            <rect x="7" y="24" width="24" height="18" rx="4" fill="#2A2120" stroke="#D1A943" strokeWidth="1.2" />
+            <g className={sleeping ? '' : 'room-hearth-flame'}>
+              <path d="M13 40 Q19 26 25 40 Z" fill="#F29E4C" />
+              <path d="M16 40 Q19 31 22 40 Z" fill="#FFE08C" />
+            </g>
+            <rect x="0" y="50" width="38" height="4" rx="2" fill="#342E32" />
+          </g>
+        )}
 
         {activeDecor.has('bookshelf') && (
           <g transform="translate(246, 30)">
@@ -898,6 +982,20 @@ export function PlushieRoomScene({
               ry={viewMode === 'group' ? 21 : 14}
               fill={theme.palette.rug}
             />
+          </g>
+        )}
+
+        {activeDecor.has('floor_pillows') && viewMode === 'group' && (
+          <g transform="translate(8, 192)">
+            <rect x="2" y="14" width="36" height="16" rx="8" fill="#8FB19D" stroke="#6E927D" strokeWidth="1.2" />
+            <rect x="6" y="3" width="30" height="14" rx="7" fill="#F2B8C2" stroke="#D18E9B" strokeWidth="1.2" />
+          </g>
+        )}
+
+        {activeDecor.has('beanbag') && viewMode === 'group' && (
+          <g transform="translate(292, 184)">
+            <ellipse cx="30" cy="30" rx="28" ry="18" fill={isDarkTheme ? '#6A5B82' : '#D99E8B'} stroke={isDarkTheme ? '#4F4265' : '#B97E6B'} strokeWidth="1.5" />
+            <path d="M12 24 Q30 14 48 24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2" strokeLinecap="round" />
           </g>
         )}
 
