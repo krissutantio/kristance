@@ -9761,6 +9761,24 @@ details.sub-panel summary {
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--paper-edge);
+  touch-action: none;
+}
+
+.group-photo-kid {
+  cursor: grab;
+}
+
+.group-photo-kid.is-dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 8px rgba(24, 18, 16, 0.28));
+}
+
+.group-photo-pose-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
 }
 
 .group-photo-chin {

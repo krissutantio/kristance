@@ -138,3 +138,10 @@ export const GROUP_PHOTO_SLOTS: GroupPhotoSlot[] = [
   { id: 'chubs', x: 257, y: 238, size: 60 },
   { id: 'snowy', x: 308, y: 234, size: 60 },
 ];
+
+export function clampGroupPhotoCoords(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.round(clamp(Number.isFinite(x) ? x : 180, 26, 334) * 10) / 10,
+    y: Math.round(clamp(Number.isFinite(y) ? y : 200, 64, 266) * 10) / 10,
+  };
+}

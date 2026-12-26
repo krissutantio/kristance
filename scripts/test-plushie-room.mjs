@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PLUSHIE_ROSTER } from '../src/lib/petLogic.ts';
 import {
   GROUP_PHOTO_SLOTS,
+  clampGroupPhotoCoords,
   computeVisitCountdownQuip,
   pickDropSpotQuip,
   resolveRoomDropSpot,
@@ -74,4 +75,14 @@ test('GROUP_PHOTO_SLOTS includes all 10 plushies uniquely inside room bounds', (
     assert.ok(slot.x >= 40 && slot.x <= 320);
     assert.ok(slot.y >= 120 && slot.y <= 260);
   }
+});
+
+test('clampGroupPhotoCoords keeps dragged plushies inside the 360x272 frame', () => {
+  assert.deepEqual(clampGroupPhotoCoords(180.44, 200.56), { x: 180.4, y: 200.6 });
+  assert.deepEqual(clampGroupPhotoCoords(-10, 10), { x: 26, y: 64 });
+  assert.deepEqual(clampGroupPhotoCoords(999, 999), { x: 334, y: 266 });
+  assert.deepEqual(clampGroupPhotoCoords(Number.NaN, Number.POSITIVE_INFINITY), {
+    x: 180,
+    y: 200,
+  });
 });

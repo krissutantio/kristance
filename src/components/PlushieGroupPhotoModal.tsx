@@ -1,16 +1,21 @@
 import { useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, RotateCcw } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
-import { playCozyChime } from '../lib/cozyAudio';
+import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
 import { saveBlobToDevice } from '../lib/media';
 import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  type PlushieId,
   type TimeOfDayBucket,
 } from '../lib/petLogic';
 import { renderPolaroidPngBlob } from '../lib/plushiePolaroid';
-import { GROUP_PHOTO_SLOTS } from '../lib/plushieRoom';
+import {
+  GROUP_PHOTO_SLOTS,
+  clampGroupPhotoCoords,
+  type GroupPhotoSlot,
+} from '../lib/plushieRoom';
 import { formatError, type PetStateRow, type Profile } from '../lib/supabase';
 import { getLocalDateString } from '../lib/timeline';
 import { IosSheet } from './IosSheet';
@@ -47,9 +52,82 @@ export function PlushieGroupPhotoModal({
 }: PlushieGroupPhotoModalProps) {
   const defaultCaption = `${profile.display_name} & ${partner?.display_name ?? 'Partner'}'s Crew`;
   const [caption, setCaption] = useState(defaultCaption);
+  const [slots, setSlots] = useState<GroupPhotoSlot[]>(() =>
+    GROUP_PHOTO_SLOTS.map((s) => ({ ...s })),
+  );
+  const [draggingId, setDraggingId] = useState<PlushieId | null>(null);
+  const [hasCustomPose, setHasCustomPose] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragRef = useRef<{
+    id: PlushieId;
+    pointerId: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+
+  const clientToSvg = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const el = svgRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * 360,
+      y: ((clientY - rect.top) / rect.height) * 272,
+    };
+  };
+
+  const handleKidPointerDown = (slot: GroupPhotoSlot, e: React.PointerEvent<SVGGElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const pt = clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    e.stopPropagation();
+    try {
+      svgRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture failure on synthetic pointers
+    }
+    dragRef.current = {
+      id: slot.id,
+      pointerId: e.pointerId,
+      offsetX: slot.x - pt.x,
+      offsetY: slot.y - pt.y,
+    };
+    setDraggingId(slot.id);
+    setHasCustomPose(true);
+  };
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const pt = clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    const nextPos = clampGroupPhotoCoords(pt.x + drag.offsetX, pt.y + drag.offsetY);
+    setSlots((prev) =>
+      prev.map((s) => (s.id === drag.id ? { ...s, x: nextPos.x, y: nextPos.y } : s)),
+    );
+  };
+
+  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDraggingId(null);
+    playCozyPop();
+  };
+
+  const handleResetPose = () => {
+    setSlots(GROUP_PHOTO_SLOTS.map((s) => ({ ...s })));
+    setHasCustomPose(false);
+    playCozyPop();
+  };
+
+  const sortedSlots = [...slots].sort((a, b) => {
+    if (a.id === draggingId) return 1;
+    if (b.id === draggingId) return -1;
+    return a.y - b.y;
+  });
 
   const theme = getRoomThemeInfo(petState.room_theme);
   const activeDecor = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
@@ -114,7 +192,7 @@ export function PlushieGroupPhotoModal({
       )}
 
       <div className="group-photo-polaroid">
-        <div className="group-photo-stage">
+        <div className="group-photo-stage" data-no-edge-swipe="true">
           <svg
             ref={svgRef}
             xmlns="http://www.w3.org/2000/svg"
@@ -123,6 +201,9 @@ export function PlushieGroupPhotoModal({
             height="272"
             style={{ width: '100%', height: 'auto', display: 'block' }}
             role="img"
+            onPointerMove={handleSvgPointerMove}
+            onPointerUp={handleSvgPointerUp}
+            onPointerCancel={handleSvgPointerUp}
             aria-label="Portrait of all 10 plushies in the room"
           >
             <defs>
@@ -386,20 +467,25 @@ export function PlushieGroupPhotoModal({
               </g>
             )}
 
-            {/* All 10 kids lined up cleanly in their real outfits */}
-            {GROUP_PHOTO_SLOTS.map((slot) => (
-              <g
-                key={slot.id}
-                transform={`translate(${slot.x - slot.size / 2}, ${slot.y - slot.size})`}
-              >
-                <PlushieArt
-                  id={slot.id}
-                  size={slot.size}
-                  sleeping={sleeping}
-                  outfitId={getPlushieOutfit(petState, slot.id)}
-                />
-              </g>
-            ))}
+            {/* All 10 kids lined up (draggable to pose!) in their real outfits */}
+            {sortedSlots.map((slot) => {
+              const isDragging = draggingId === slot.id;
+              return (
+                <g
+                  key={slot.id}
+                  className={`group-photo-kid ${isDragging ? 'is-dragging' : ''}`}
+                  transform={`translate(${slot.x - slot.size / 2}, ${slot.y - slot.size - (isDragging ? 4 : 0)})`}
+                  onPointerDown={(e) => handleKidPointerDown(slot, e)}
+                >
+                  <PlushieArt
+                    id={slot.id}
+                    size={slot.size}
+                    sleeping={sleeping}
+                    outfitId={getPlushieOutfit(petState, slot.id)}
+                  />
+                </g>
+              );
+            })}
 
             {packingStage > 0 && (
               <g transform="translate(306, 178) scale(0.68)">
@@ -420,6 +506,20 @@ export function PlushieGroupPhotoModal({
       </div>
 
       <section className="card" style={{ gap: 12 }}>
+        <div className="group-photo-pose-bar">
+          <span className="helper-text">Drag any kid above to pose them</span>
+          {hasCustomPose && (
+            <button
+              type="button"
+              className="map-action-pill"
+              onClick={handleResetPose}
+            >
+              <RotateCcw size={12} strokeWidth={2.3} aria-hidden="true" />
+              <span>Reset Pose</span>
+            </button>
+          )}
+        </div>
+
         <label className="field-label">
           Polaroid caption
           <input
