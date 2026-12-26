@@ -400,6 +400,7 @@ body {
 
 .btn-full {
   width: 100%;
+  flex: 0 0 auto;
 }
 
 .video-frame {
@@ -9567,15 +9568,16 @@ details.sub-panel summary {
 }
 
 .room-drop-hint {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--amber-text);
-  background: var(--amber-soft);
-  border: 1px solid var(--amber-border);
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--amber);
   border-radius: var(--radius-pill);
-  padding: 5px 12px;
-  box-shadow: var(--shadow-seg);
+  padding: 6px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
   white-space: nowrap;
+  pointer-events: none;
 }
 
 .room-munch-crumb {

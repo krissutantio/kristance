@@ -306,27 +306,29 @@ export function PlushieGroupPhotoModal({
         </div>
       </div>
 
-      <label className="field-label">
-        Polaroid caption
-        <input
-          type="text"
-          className="text-input-plain"
-          maxLength={48}
-          placeholder={defaultCaption}
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-        />
-      </label>
+      <section className="card" style={{ gap: 12 }}>
+        <label className="field-label">
+          Polaroid caption
+          <input
+            type="text"
+            className="text-input-plain"
+            maxLength={48}
+            placeholder={defaultCaption}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+          />
+        </label>
 
-      <button
-        type="button"
-        className="btn btn-primary btn-full"
-        disabled={saving}
-        onClick={() => void handleSave()}
-      >
-        <Download size={16} strokeWidth={2.2} aria-hidden="true" />
-        <span>{saving ? 'Rendering Polaroid...' : 'Save Polaroid to iPhone'}</span>
-      </button>
+        <button
+          type="button"
+          className="btn btn-primary btn-full"
+          disabled={saving}
+          onClick={() => void handleSave()}
+        >
+          <Download size={16} strokeWidth={2.2} aria-hidden="true" />
+          <span>{saving ? 'Rendering Polaroid...' : 'Save Polaroid to iPhone'}</span>
+        </button>
+      </section>
     </IosSheet>
   );
 }
