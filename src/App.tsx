@@ -551,7 +551,7 @@ export function App() {
               style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
             >
               {activeTab === 'pets' && (
-                <PetsScreen couple={couple} profile={profile} partner={partner} />
+                <PetsScreen couple={couple} profile={profile} partner={partner} aesKey={aesKey} />
               )}
 
               {activeTab === 'together' && (

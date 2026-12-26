@@ -39,6 +39,8 @@ interface PlushieRoomSceneProps {
   selectedTummy: KidTummyInfo;
   partnerName?: string | null;
   visitDays?: number | null;
+  shelfPhotoUrl?: string | null;
+  onOpenShelfPolaroid?: () => void;
   onStepPlushie: (delta: -1 | 1) => void;
   onCareInteract: (event: {
     id: PlushieId;
@@ -101,6 +103,8 @@ export function PlushieRoomScene({
   selectedTummy,
   partnerName,
   visitDays,
+  shelfPhotoUrl,
+  onOpenShelfPolaroid,
   onStepPlushie,
   onCareInteract,
 }: PlushieRoomSceneProps) {
@@ -730,6 +734,9 @@ export function PlushieRoomScene({
             <stop offset="0%" stopColor={sky.top} />
             <stop offset="100%" stopColor={sky.bot} />
           </linearGradient>
+          <clipPath id="room-shelf-polaroid-clip">
+            <rect x="46.5" y="5.5" width="15" height="15" rx="1" />
+          </clipPath>
         </defs>
 
         <rect x="0" y="159" width="360" height="7" fill={theme.palette.benchEdge} opacity="0.28" />
@@ -778,7 +785,19 @@ export function PlushieRoomScene({
             <rect x="17" y="6" width="7" height="20" rx="1.5" fill="#5F8D6E" />
             <rect x="25" y="12" width="9" height="14" rx="1.5" fill="#E3AA4B" />
             <rect x="44" y="3" width="20" height="23" rx="2" fill="#FFFFFF" stroke="#E0D2C5" strokeWidth="1" />
-            <rect x="47" y="6" width="14" height="14" rx="1" fill="#F2CFC6" />
+            {shelfPhotoUrl ? (
+              <image
+                href={shelfPhotoUrl}
+                x="46.5"
+                y="5.5"
+                width="15"
+                height="15"
+                preserveAspectRatio="xMidYMid slice"
+                clipPath="url(#room-shelf-polaroid-clip)"
+              />
+            ) : (
+              <rect x="47" y="6" width="14" height="14" rx="1" fill="#F2CFC6" />
+            )}
           </g>
         )}
 
@@ -881,7 +900,35 @@ export function PlushieRoomScene({
             />
           </g>
         )}
+
+        {activeDecor.has('tea_table') && viewMode === 'group' && (
+          <g transform="translate(138, 209)">
+            <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
+            <line x1="62" y1="21" x2="65" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
+            <ellipse cx="42" cy="20" rx="34" ry="7.2" fill="#B58B69" />
+            <ellipse cx="42" cy="17" rx="34" ry="6.8" fill="#CFA581" />
+            <rect x="26" y="9" width="10" height="8.5" rx="2.2" fill="#FFFFFF" stroke="#E0CFC1" strokeWidth="1" />
+            <path d="M36 11 C39 11 39 15 36 15" fill="none" stroke="#E0CFC1" strokeWidth="1.2" />
+            <rect x="48" y="9" width="10" height="8.5" rx="2.2" fill="#F2CFC6" stroke="#D39D92" strokeWidth="1" />
+            <path d="M58 11 C61 11 61 15 58 15" fill="none" stroke="#D39D92" strokeWidth="1.2" />
+            {!sleeping && (
+              <g fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.72">
+                <path d="M30 7 C29 5 32 4 30 2" />
+                <path d="M53 7 C52 5 55 4 53 2" />
+              </g>
+            )}
+          </g>
+        )}
       </svg>
+
+      {activeDecor.has('bookshelf') && onOpenShelfPolaroid && (
+        <button
+          type="button"
+          className="room-shelf-polaroid-hit"
+          aria-label="Customize Polaroid on shelf"
+          onClick={onOpenShelfPolaroid}
+        />
+      )}
 
       {sleeping && (
         <span className="zzz-float" aria-hidden="true">
@@ -1057,25 +1104,6 @@ export function PlushieRoomScene({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {activeDecor.has('tea_table') && viewMode === 'group' && (
-        <svg className="room-tea-foreground" viewBox="0 0 84 30" aria-hidden="true">
-          <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
-          <line x1="62" y1="21" x2="65" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
-          <ellipse cx="42" cy="20" rx="34" ry="7.2" fill="#B58B69" />
-          <ellipse cx="42" cy="17" rx="34" ry="6.8" fill="#CFA581" />
-          <rect x="26" y="9" width="10" height="8.5" rx="2.2" fill="#FFFFFF" stroke="#E0CFC1" strokeWidth="1" />
-          <path d="M36 11 C39 11 39 15 36 15" fill="none" stroke="#E0CFC1" strokeWidth="1.2" />
-          <rect x="48" y="9" width="10" height="8.5" rx="2.2" fill="#F2CFC6" stroke="#D39D92" strokeWidth="1" />
-          <path d="M58 11 C61 11 61 15 58 15" fill="none" stroke="#D39D92" strokeWidth="1.2" />
-          {!sleeping && (
-            <g fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.72">
-              <path d="M30 7 C29 5 32 4 30 2" />
-              <path d="M53 7 C52 5 55 4 53 2" />
-            </g>
-          )}
-        </svg>
-      )}
 
       {packingStage > 0 && (
         <div className="room-suitcase-wrap">

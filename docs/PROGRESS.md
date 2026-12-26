@@ -36,6 +36,10 @@
 
 ## Changelog
 
+### 2026-12-25 — Centered Tea Table & Custom E2EE Shelf Polaroid
+- **Centered Tea Table (`PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Moved the Tea Table inside the room SVG centered squarely on the oval Cozy Rug (`cx=180, cy=228`) in both the live room and 10-Kid Group Photo.
+- **Custom Shelf Polaroid (`src/lib/petLogic.ts`, `src/lib/petApi.ts`, `PetsScreen.tsx`, `PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Upload, swap, tap-to-view, and remove your own encrypted (`AES-GCM-256`) photo right inside the Polaroid Shelf frame — synced across both phones via `pet_state.plushie_outfits._shelf_polaroid` (**zero SQL migrations**) and included in exported 10-Kid Group Photo Polaroids.
+
 ### 2026-12-25 — Wave D: Plushie Drag-and-Drop, Polaroid Group Photo, Cozy Physics & Trophy Celebration
 - **Drag-and-Drop Plushies (`src/lib/plushieRoom.ts`, `PlushieRoomScene.tsx`):** Pick up any of the 10 kids in `All 10` view and drop them on the window seat, couch, cozy rug, or floor with a live drop-zone hint pill, zone-snapped landing bounce, cozy reaction quip, and 22s stay-put timer (tap-vs-drag threshold keeps quick cuddles snappy).
 - **Cozy Physics, Sleep Masks & Countdown Dialogue (`PlushieArt.tsx`, `PlushieRoomScene.tsx`):** Added squish-and-stretch cuddle bounce, cookie-munch animation with floating crumb sparkle, pastel-indigo sleep masks with tiny crescent moons during naps, and visit-countdown speech bubbles referencing your partner's name and real days left.

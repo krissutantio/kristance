@@ -6,11 +6,13 @@ import {
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
   ROOM_THEMES,
+  SHELF_POLAROID_KEY,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
   buildDailyTreatsClaimKey,
   buildOotdClaimKey,
+  buildShelfPolaroidStoragePath,
   checkMilestoneUnlocks,
   computeAwayHearts,
   computeCareStats,
@@ -23,6 +25,7 @@ import {
   computeShopPurchase,
   computeThemePurchase,
   countWellFedPlushies,
+  encodeShelfPolaroidMeta,
   formatHeartCount,
   getActiveStreakDays,
   getCareUpgradeCost,
@@ -33,6 +36,7 @@ import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  parseShelfPolaroidMeta,
   getTotalTummyBars,
   getWellFedHoursLeft,
   isKidWellFed,
@@ -538,4 +542,30 @@ test('multi-level 3-bar tummy meter, decay, feeding order, and Daily Treat Baske
   assert.equal(oneKid.cookiesNeeded, 1);
 
   assert.equal(buildDailyTreatsClaimKey('2026-12-24'), 'daily_treats:2026-12-24');
+});
+
+test('shelf Polaroid metadata round-trips cleanly and ignores malformed entries', () => {
+  assert.equal(
+    buildShelfPolaroidStoragePath('couple-1', 'photo-9'),
+    'couple-1/shelf/photo-9.enc',
+  );
+  const encoded = encodeShelfPolaroidMeta({
+    v: 1,
+    path: 'couple-1/shelf/photo-9.enc',
+    iv: 'abc123',
+    mime: 'image/jpeg',
+  });
+  const parsed = parseShelfPolaroidMeta({
+    rogers: 'bow_tie',
+    [SHELF_POLAROID_KEY]: encoded,
+  });
+  assert.deepEqual(parsed, {
+    v: 1,
+    path: 'couple-1/shelf/photo-9.enc',
+    iv: 'abc123',
+    mime: 'image/jpeg',
+  });
+  assert.equal(getPlushieOutfit({ plushie_outfits: { [SHELF_POLAROID_KEY]: encoded } }, 'rogers'), 'none');
+  assert.equal(parseShelfPolaroidMeta({ [SHELF_POLAROID_KEY]: '{not-json' }), null);
+  assert.equal(parseShelfPolaroidMeta(null), null);
 });

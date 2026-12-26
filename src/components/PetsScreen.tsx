@@ -14,6 +14,7 @@ import {
   Glasses,
   Headphones,
   Heart,
+  ImagePlus,
   Layers,
   Lock,
   Music,
@@ -25,11 +26,13 @@ import {
   Sparkles,
   Sprout,
   Sun,
+  Trash2,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import {
@@ -42,9 +45,11 @@ import {
   ensurePetState,
   feedPetCrew,
   recordPlushieCare,
+  removeShelfPolaroidPhoto,
   selectRoomTheme,
   toggleRoomDecorItem,
   updatePetLook,
+  uploadShelfPolaroidPhoto,
 } from '../lib/petApi';
 import {
   CARE_UPGRADES,
@@ -67,6 +72,7 @@ import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTotalTummyBars,
+  parseShelfPolaroidMeta,
   type CareUpgradeId,
   type KidTummyInfo,
   type PlushieId,
@@ -76,6 +82,8 @@ import {
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
 import { getLocalDateString } from '../lib/timeline';
 import { computeCountdownParts } from '../lib/visitOotd';
+import { IosSheet } from './IosSheet';
+import { ModalHeader } from './ModalHeader';
 import { PlushieArt } from './PlushieArt';
 import { PlushieGroupPhotoModal } from './PlushieGroupPhotoModal';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
@@ -88,6 +96,7 @@ interface PetsScreenProps {
   couple: Couple;
   profile: Profile;
   partner: Profile | null;
+  aesKey: CryptoKey;
 }
 
 type PetsPanelTab = 'upgrades' | 'wardrobe' | 'decor';
@@ -158,7 +167,7 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
   }
 }
 
-export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
+export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
   const [todayDate] = useState(() => getLocalDateString());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -179,6 +188,10 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
   const [busy, setBusy] = useState(false);
   const [viewMode, setViewMode] = useState<'group' | 'closeup'>('group');
   const [groupPhotoOpen, setGroupPhotoOpen] = useState(false);
+  const [shelfPhotoDataUrl, setShelfPhotoDataUrl] = useState<string | null>(null);
+  const [shelfPhotoBusy, setShelfPhotoBusy] = useState(false);
+  const [shelfPhotoSheetOpen, setShelfPhotoSheetOpen] = useState(false);
+  const shelfInputRef = useRef<HTMLInputElement | null>(null);
   const [panelTab, setPanelTab] = useState<PetsPanelTab>('upgrades');
   const [feedBurstKey, setFeedBurstKey] = useState(0);
   const [localPetBump, setLocalPetBump] = useState(0);
@@ -652,6 +665,90 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
     }
   };
 
+  const shelfPolaroidMeta = useMemo(
+    () => parseShelfPolaroidMeta(petState?.plushie_outfits),
+    [petState?.plushie_outfits],
+  );
+
+  // Decrypt custom Polaroid Shelf photo to a Data URL so both live SVG and exported Group Photo PNG share it
+  useEffect(() => {
+    let active = true;
+    if (!shelfPolaroidMeta) {
+      setShelfPhotoDataUrl(null);
+      return;
+    }
+
+    void loadDecryptedMediaBlob({
+      storagePath: shelfPolaroidMeta.path,
+      iv: shelfPolaroidMeta.iv,
+      mimeType: shelfPolaroidMeta.mime,
+      aesKey,
+    })
+      .then(({ blob }) => {
+        if (!active) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (active && typeof reader.result === 'string') {
+            setShelfPhotoDataUrl(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(() => {
+        if (active) setShelfPhotoDataUrl(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shelfPolaroidMeta, aesKey]);
+
+  const handleShelfPhotoPick = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !petState || shelfPhotoBusy) return;
+
+    setError(null);
+    setShelfPhotoBusy(true);
+    try {
+      const { state: updated } = await uploadShelfPolaroidPhoto({
+        coupleId: couple.id,
+        file,
+        aesKey,
+        current: petState,
+      });
+      setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
+      playCozyChime();
+      showToast('Custom Polaroid placed on your shelf!');
+    } catch (err) {
+      setError(formatError(err, 'Could not upload shelf Polaroid.'));
+    } finally {
+      setShelfPhotoBusy(false);
+    }
+  };
+
+  const handleRemoveShelfPhoto = async () => {
+    if (!petState || shelfPhotoBusy) return;
+    setError(null);
+    setShelfPhotoBusy(true);
+    try {
+      const updated = await removeShelfPolaroidPhoto({
+        coupleId: couple.id,
+        current: petState,
+      });
+      setPetState(updated);
+      writeOfflineCache(cacheKey, updated);
+      setShelfPhotoDataUrl(null);
+      setShelfPhotoSheetOpen(false);
+      showToast('Cleared custom shelf Polaroid.');
+    } catch (err) {
+      setError(formatError(err, 'Could not remove shelf Polaroid.'));
+    } finally {
+      setShelfPhotoBusy(false);
+    }
+  };
+
   const handleToggleOrBuyDecor = async (decorId: string) => {
     if (!petState || busy) return;
     const unlocked = new Set([
@@ -875,6 +972,8 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
           selectedTummy={selectedTummy}
           partnerName={partner?.display_name}
           visitDays={visitDays}
+          shelfPhotoUrl={shelfPhotoDataUrl}
+          onOpenShelfPolaroid={() => setShelfPhotoSheetOpen(true)}
           onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
@@ -1228,6 +1327,64 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
                 );
               })}
             </div>
+
+            <input
+              ref={shelfInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={(e) => void handleShelfPhotoPick(e)}
+            />
+
+            {unlockedDecorSet.has('bookshelf') && (
+              <div className="shelf-photo-row">
+                <button
+                  type="button"
+                  className="shelf-photo-thumb"
+                  aria-label="Preview shelf Polaroid"
+                  onClick={() =>
+                    shelfPhotoDataUrl
+                      ? setShelfPhotoSheetOpen(true)
+                      : shelfInputRef.current?.click()
+                  }
+                >
+                  {shelfPhotoDataUrl ? (
+                    <img src={shelfPhotoDataUrl} alt="Custom shelf Polaroid" />
+                  ) : (
+                    <ImagePlus size={16} strokeWidth={2} aria-hidden="true" />
+                  )}
+                </button>
+                <div className="shelf-photo-meta">
+                  <strong>Polaroid Shelf Photo</strong>
+                  <span>
+                    {shelfPhotoDataUrl
+                      ? 'Encrypted & synced on both phones'
+                      : 'Add a tiny photo to hang on your wall'}
+                  </span>
+                </div>
+                <div className="shelf-photo-actions">
+                  <button
+                    type="button"
+                    className="map-action-pill"
+                    disabled={shelfPhotoBusy}
+                    onClick={() => shelfInputRef.current?.click()}
+                  >
+                    <span>{shelfPhotoBusy ? '...' : shelfPhotoDataUrl ? 'Swap' : 'Add'}</span>
+                  </button>
+                  {shelfPhotoDataUrl && (
+                    <button
+                      type="button"
+                      className="map-delete-link"
+                      aria-label="Remove shelf Polaroid"
+                      disabled={shelfPhotoBusy}
+                      onClick={() => void handleRemoveShelfPhoto()}
+                    >
+                      <Trash2 size={14} strokeWidth={2.1} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </section>
         </>
       )}
@@ -1242,9 +1399,70 @@ export function PetsScreen({ couple, profile, partner }: PetsScreenProps) {
             partner={partner}
             sleeping={moodInfo.mood === 'napping'}
             packingStage={moodInfo.packingStage}
+            shelfPhotoUrl={shelfPhotoDataUrl}
             onClose={() => setGroupPhotoOpen(false)}
             onSaved={(msg) => showToast(msg)}
           />
+        )}
+        {shelfPhotoSheetOpen && (
+          <IosSheet
+            ariaLabel="Shelf Polaroid photo"
+            onClose={() => setShelfPhotoSheetOpen(false)}
+            header={
+              <ModalHeader
+                title="Shelf Polaroid"
+                subtitle="Encrypted & synced on your wall"
+                leftLabel="Done"
+                leftIcon="close"
+                onLeftClick={() => setShelfPhotoSheetOpen(false)}
+              />
+            }
+          >
+            <div className="group-photo-polaroid">
+              <div className="shelf-photo-preview-frame">
+                {shelfPhotoDataUrl ? (
+                  <img src={shelfPhotoDataUrl} alt="Custom shelf Polaroid" />
+                ) : (
+                  <div className="shelf-photo-empty">
+                    <ImagePlus size={28} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Pick any favorite photo to display on your plushie room shelf.</span>
+                  </div>
+                )}
+              </div>
+              <div className="group-photo-chin">
+                <div className="group-photo-caption">On our Polaroid Shelf</div>
+              </div>
+            </div>
+
+            <section className="card" style={{ gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                disabled={shelfPhotoBusy}
+                onClick={() => shelfInputRef.current?.click()}
+              >
+                <ImagePlus size={16} strokeWidth={2.2} aria-hidden="true" />
+                <span>
+                  {shelfPhotoBusy
+                    ? 'Encrypting...'
+                    : shelfPhotoDataUrl
+                      ? 'Choose Different Photo'
+                      : 'Choose Photo'}
+                </span>
+              </button>
+              {shelfPhotoDataUrl && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-full"
+                  disabled={shelfPhotoBusy}
+                  onClick={() => void handleRemoveShelfPhoto()}
+                >
+                  <Trash2 size={15} strokeWidth={2.1} aria-hidden="true" />
+                  <span>Remove from Shelf</span>
+                </button>
+              )}
+            </section>
+          </IosSheet>
         )}
       </AnimatePresence>
     </>

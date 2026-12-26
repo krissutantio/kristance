@@ -1,12 +1,18 @@
+import { evictMemoryByPath } from './clipsApi';
+import { encryptBytes } from './crypto';
 import { buildDailyQuestionClaimKey } from './dailyQuestion';
+import { compressImageToJpeg } from './imageCompress';
+import { deleteCachedMedia, putCachedMedia } from './mediaCache';
 import {
   DAILY_TREAT_BASKET_AMOUNT,
   MAX_TUMMY_LEVEL,
+  SHELF_POLAROID_KEY,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
   buildDailyTreatsClaimKey,
   buildOotdClaimKey,
+  buildShelfPolaroidStoragePath,
   checkMilestoneUnlocks,
   computeCareStats,
   computeCareUpgradePurchase,
@@ -16,8 +22,10 @@ import {
   computeOotdReward,
   computeShopPurchase,
   computeThemePurchase,
+  encodeShelfPolaroidMeta,
   getKidTummyInfo,
   getOutfitInfo,
+  parseShelfPolaroidMeta,
   toggleActiveDecor,
   type CareUpgradeId,
   type CareUpgradeItem,
@@ -26,8 +34,9 @@ import {
   type RoomDecorItem,
   type RoomTheme,
   type RoomThemeId,
+  type ShelfPolaroidMeta,
 } from './petLogic';
-import { supabase, type KidFedEntry, type PetStateRow } from './supabase';
+import { MEDIA_BUCKET, supabase, type KidFedEntry, type PetStateRow } from './supabase';
 
 export async function ensurePetState(coupleId: string): Promise<PetStateRow> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -719,4 +728,102 @@ export async function collectAwayHearts(
     .single();
   if (error) throw error;
   return data as PetStateRow;
+}
+
+
+function toShelfBlobBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
+
+async function cleanupShelfPhotoPath(path?: string | null): Promise<void> {
+  if (!path) return;
+  if (supabase) {
+    try {
+      await supabase.storage.from(MEDIA_BUCKET).remove([path]);
+    } catch {
+      // Best-effort cleanup
+    }
+  }
+  evictMemoryByPath(path);
+  await deleteCachedMedia(path);
+}
+
+/**
+ * Compresses, encrypts (AES-GCM-256), and saves a custom Polaroid photo for the
+ * Polaroid Shelf decor item, storing only the encrypted path/IV metadata inside
+ * existing pet_state.plushie_outfits (zero SQL migrations).
+ */
+export async function uploadShelfPolaroidPhoto(params: {
+  coupleId: string;
+  file: File;
+  aesKey: CryptoKey;
+  current: PetStateRow;
+}): Promise<{ state: PetStateRow; meta: ShelfPolaroidMeta }> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const previous = parseShelfPolaroidMeta(params.current.plushie_outfits);
+  const compressed = await compressImageToJpeg(params.file, 720);
+  const rawBytes = new Uint8Array(await compressed.blob.arrayBuffer());
+  const encrypted = await encryptBytes(params.aesKey, rawBytes);
+  const storagePath = buildShelfPolaroidStoragePath(params.coupleId, crypto.randomUUID());
+  const mime = compressed.blob.type || 'image/jpeg';
+
+  const encryptedBlob = new Blob([toShelfBlobBuffer(encrypted.ciphertext)], {
+    type: 'application/octet-stream',
+  });
+  const { error: uploadErr } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(storagePath, encryptedBlob, {
+      contentType: 'application/octet-stream',
+      upsert: false,
+    });
+  if (uploadErr) throw uploadErr;
+
+  await putCachedMedia(storagePath, encrypted.ciphertext);
+
+  const meta: ShelfPolaroidMeta = {
+    v: 1,
+    path: storagePath,
+    iv: encrypted.iv,
+    mime,
+  };
+  const nextOutfits: Record<string, string> = {
+    ...(params.current.plushie_outfits ?? {}),
+    [SHELF_POLAROID_KEY]: encodeShelfPolaroidMeta(meta),
+  };
+
+  const state = await updatePetLook(params.coupleId, {
+    plushie_outfits: nextOutfits,
+  });
+
+  if (previous?.path && previous.path !== storagePath) {
+    void cleanupShelfPhotoPath(previous.path);
+  }
+
+  return { state, meta };
+}
+
+export async function removeShelfPolaroidPhoto(params: {
+  coupleId: string;
+  current: PetStateRow;
+}): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+
+  const previous = parseShelfPolaroidMeta(params.current.plushie_outfits);
+  const nextOutfits: Record<string, string> = {
+    ...(params.current.plushie_outfits ?? {}),
+  };
+  delete nextOutfits[SHELF_POLAROID_KEY];
+
+  const state = await updatePetLook(params.coupleId, {
+    plushie_outfits: nextOutfits,
+  });
+
+  if (previous?.path) {
+    void cleanupShelfPhotoPath(previous.path);
+  }
+
+  return state;
 }

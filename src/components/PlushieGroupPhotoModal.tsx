@@ -23,6 +23,7 @@ interface PlushieGroupPhotoModalProps {
   partner: Profile | null;
   sleeping: boolean;
   packingStage: 0 | 1 | 2 | 3;
+  shelfPhotoUrl?: string | null;
   onClose: () => void;
   onSaved?: (msg: string) => void;
 }
@@ -40,6 +41,7 @@ export function PlushieGroupPhotoModal({
   partner,
   sleeping,
   packingStage,
+  shelfPhotoUrl,
   onClose,
   onSaved,
 }: PlushieGroupPhotoModalProps) {
@@ -131,6 +133,9 @@ export function PlushieGroupPhotoModal({
                 <stop offset="0%" stopColor={sky.top} />
                 <stop offset="100%" stopColor={sky.bot} />
               </linearGradient>
+              <clipPath id="gp-shelf-polaroid-clip">
+                <rect x="46.5" y="5.5" width="15" height="15" rx="1" />
+              </clipPath>
             </defs>
 
             <rect x="0" y="0" width="360" height="163" fill="url(#gpWall)" />
@@ -180,7 +185,19 @@ export function PlushieGroupPhotoModal({
                 <rect x="17" y="6" width="7" height="20" rx="1.5" fill="#5F8D6E" />
                 <rect x="25" y="12" width="9" height="14" rx="1.5" fill="#E3AA4B" />
                 <rect x="44" y="3" width="20" height="23" rx="2" fill="#FFFFFF" stroke="#E0D2C5" strokeWidth="1" />
-                <rect x="47" y="6" width="14" height="14" rx="1" fill="#F2CFC6" />
+                {shelfPhotoUrl ? (
+                  <image
+                    href={shelfPhotoUrl}
+                    x="46.5"
+                    y="5.5"
+                    width="15"
+                    height="15"
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath="url(#gp-shelf-polaroid-clip)"
+                  />
+                ) : (
+                  <rect x="47" y="6" width="14" height="14" rx="1" fill="#F2CFC6" />
+                )}
               </g>
             )}
 
@@ -262,6 +279,17 @@ export function PlushieGroupPhotoModal({
               </g>
             )}
 
+            {activeDecor.has('tea_table') && (
+              <g transform="translate(138, 207)">
+                <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
+                <line x1="62" y1="21" x2="65" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
+                <ellipse cx="42" cy="20" rx="34" ry="7.2" fill="#B58B69" />
+                <ellipse cx="42" cy="17" rx="34" ry="6.8" fill="#CFA581" />
+                <rect x="26" y="9" width="10" height="8.5" rx="2.2" fill="#FFFFFF" stroke="#E0CFC1" strokeWidth="1" />
+                <rect x="48" y="9" width="10" height="8.5" rx="2.2" fill="#F2CFC6" stroke="#D39D92" strokeWidth="1" />
+              </g>
+            )}
+
             {/* All 10 kids lined up cleanly in their real outfits */}
             {GROUP_PHOTO_SLOTS.map((slot) => (
               <g
@@ -276,17 +304,6 @@ export function PlushieGroupPhotoModal({
                 />
               </g>
             ))}
-
-            {activeDecor.has('tea_table') && (
-              <g transform="translate(138, 236)">
-                <line x1="22" y1="21" x2="19" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
-                <line x1="62" y1="21" x2="65" y2="28" stroke="#8F6748" strokeWidth="3.2" strokeLinecap="round" />
-                <ellipse cx="42" cy="20" rx="34" ry="7.2" fill="#B58B69" />
-                <ellipse cx="42" cy="17" rx="34" ry="6.8" fill="#CFA581" />
-                <rect x="26" y="9" width="10" height="8.5" rx="2.2" fill="#FFFFFF" stroke="#E0CFC1" strokeWidth="1" />
-                <rect x="48" y="9" width="10" height="8.5" rx="2.2" fill="#F2CFC6" stroke="#D39D92" strokeWidth="1" />
-              </g>
-            )}
 
             {packingStage > 0 && (
               <g transform="translate(306, 178) scale(0.68)">

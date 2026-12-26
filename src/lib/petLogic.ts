@@ -603,9 +603,57 @@ export const ROOM_DECOR_ITEMS: RoomDecorItem[] = [
   { id: 'cozy_rug', label: 'Woven Rug', subtitle: 'Soft oval rug for lounging', cost: 0 },
   { id: 'potted_plant', label: 'Monstera Plant', subtitle: 'Leafy green corner buddy', cost: 4 },
   { id: 'tea_table', label: 'Tea Table', subtitle: 'Low table with two warm mugs', cost: 5 },
-  { id: 'bookshelf', label: 'Polaroid Shelf', subtitle: 'Tiny wall shelf & snapshots', cost: 6 },
+  { id: 'bookshelf', label: 'Polaroid Shelf', subtitle: 'Wall shelf with your own custom Polaroid', cost: 6 },
   { id: 'record_player', label: 'Record Player', subtitle: 'Turntable playing gentle tunes', cost: 7 },
 ];
+
+export const SHELF_POLAROID_KEY = '_shelf_polaroid';
+
+export interface ShelfPolaroidMeta {
+  v: 1;
+  path: string;
+  iv: string;
+  mime: string;
+}
+
+export function buildShelfPolaroidStoragePath(coupleId: string, photoId: string): string {
+  return `${coupleId}/shelf/${photoId}.enc`;
+}
+
+export function encodeShelfPolaroidMeta(meta: ShelfPolaroidMeta): string {
+  return JSON.stringify(meta);
+}
+
+export function parseShelfPolaroidMeta(
+  plushieOutfits?: Record<string, string> | null,
+): ShelfPolaroidMeta | null {
+  const raw = plushieOutfits?.[SHELF_POLAROID_KEY];
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<ShelfPolaroidMeta>;
+    if (
+      parsed &&
+      parsed.v === 1 &&
+      typeof parsed.path === 'string' &&
+      parsed.path.trim() &&
+      typeof parsed.iv === 'string' &&
+      parsed.iv.trim()
+    ) {
+      return {
+        v: 1,
+        path: parsed.path.trim(),
+        iv: parsed.iv.trim(),
+        mime:
+          typeof parsed.mime === 'string' && parsed.mime.trim()
+            ? parsed.mime.trim()
+            : 'image/jpeg',
+      };
+    }
+  } catch {
+    // Ignore malformed value
+  }
+  return null;
+}
 
 export const PLUSHIE_QUIPS: Record<PlushieId, string[]> = {
   rogers: ['Saving snacks for later!', 'Bandit patrol: all cozy.', 'Did someone say treats?'],
