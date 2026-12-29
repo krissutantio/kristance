@@ -81,8 +81,8 @@ interface ClipViewerModalProps {
 const QUICK_EMOJIS = ['❤️', '🥹', '😂', '🔥', '🫂', '✨'];
 const MAX_VOICE_MS = 15_000;
 const EDGE_START_PX = 36;
-const HOLD_DELAY_MS = 160;
-const MOVE_CANCEL_PX = 12;
+const HOLD_DELAY_MS = 260;
+const MOVE_CANCEL_PX = 14;
 
 function formatShortTime(iso: string): string {
   try {
@@ -497,6 +497,7 @@ export function ClipViewerModal({
     } else if (videoRef.current) {
       videoRef.current.currentTime = 0;
       if (activeFillRef.current) activeFillRef.current.style.transform = 'scaleX(0)';
+      void videoRef.current.play().catch(() => {});
     }
   };
 
@@ -830,7 +831,7 @@ export function ClipViewerModal({
 
     startPullGesture(e);
 
-    if (overlayActive || loadingVideo || !videoUrl || e.clientX <= EDGE_START_PX) return;
+    if (overlayActive) return;
 
     clearHoldTimer();
     holdActiveRef.current = false;
@@ -841,12 +842,14 @@ export function ClipViewerModal({
       pointerId: e.pointerId,
     };
 
-    holdTimerRef.current = window.setTimeout(() => {
-      holdTimerRef.current = null;
-      if (didDragRef.current || edgeSwipeRef.current?.locked) return;
-      holdActiveRef.current = true;
-      setHoldingPause(true);
-    }, HOLD_DELAY_MS);
+    if (!loadingVideo && videoUrl && e.clientX > EDGE_START_PX) {
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        if (didDragRef.current || edgeSwipeRef.current?.locked) return;
+        holdActiveRef.current = true;
+        setHoldingPause(true);
+      }, HOLD_DELAY_MS);
+    }
   };
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -874,7 +877,7 @@ export function ClipViewerModal({
 
     const elapsed = Date.now() - down.time;
     const dist = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-    if (elapsed > 260 || dist > MOVE_CANCEL_PX) return;
+    if (elapsed > 300 || dist > MOVE_CANCEL_PX) return;
 
     if (menuOpen) {
       setMenuOpen(false);
@@ -889,7 +892,7 @@ export function ClipViewerModal({
     if (isPlaylist) {
       const rect = e.currentTarget.getBoundingClientRect();
       const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-      if (relX < 0.3) {
+      if (relX < 0.35) {
         handlePrev();
       } else {
         if (safeIndex + 1 >= playlist.length) {
@@ -940,12 +943,14 @@ export function ClipViewerModal({
           dragListener={false}
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0, bottom: 0.45 }}
-          onDragStart={() => {
-            didDragRef.current = true;
-            clearHoldTimer();
-            if (holdActiveRef.current) {
-              holdActiveRef.current = false;
-              setHoldingPause(false);
+          onDrag={(_, info) => {
+            if (Math.abs(info.offset.y) > 12) {
+              didDragRef.current = true;
+              clearHoldTimer();
+              if (holdActiveRef.current) {
+                holdActiveRef.current = false;
+                setHoldingPause(false);
+              }
             }
           }}
           onDragEnd={(_, info) => {
@@ -957,7 +962,7 @@ export function ClipViewerModal({
             } else {
               window.setTimeout(() => {
                 didDragRef.current = false;
-              }, 80);
+              }, 60);
             }
           }}
           onTouchStart={handleEdgeTouchStart}

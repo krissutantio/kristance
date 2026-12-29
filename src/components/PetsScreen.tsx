@@ -1005,14 +1005,11 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       </Portal>
 
       <section className="card pet-stage-card">
-        <div className="card-header" style={{ alignItems: 'center', gap: 8 }}>
+        <div className="card-header pet-stage-header">
           <div className="currency-pills">
             <span className="currency-pill hearts">
               <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
               <span>{formatHeartCount(displayedHearts)}</span>
-              {careStats.passiveHeartsPerMin > 0 && (
-                <span className="currency-rate">+{careStats.passiveHeartsPerMin}/m</span>
-              )}
             </span>
             <span className="currency-pill snacks">
               <Cookie size={13} strokeWidth={2.2} aria-hidden="true" />

@@ -36,6 +36,11 @@
 
 ## Changelog
 
+### 2026-12-30 — Play All Back-Tap Fix, Live Travel Timezone Sync & Single-Line Currency Header
+- **Play All Go-Back Reliability (`ClipViewerModal.tsx`):** Removed the left-edge tap dead zone, widened the left go-back tap area to `35%`, raised hold-to-pause to `260ms`, ignored `<12px` drag jitter, allowed prev/next taps while clips are loading, and restarted playback cleanly when tapping back on clip 1.
+- **Live Travel Timezone Sync (`App.tsx`, `TodayScreen.tsx`, `pulseApi.ts`, `WeatherCityCard.tsx`):** Auto-syncs `profiles.timezone` to the iPhone's live IANA timezone on launch and foreground resume (plus updates timezone when picking a city in Weather & City), and prefers live device timezone for `myTz` so the time under clips always shows your current local time & zone alongside your partner's.
+- **Single-Line Plushie Currency Header (`PetsScreen.tsx`, `app.css`):** Removed the extra passive rate suffix from the top-left Hearts pill and locked `.currency-pills` / `.pet-stage-header` to `flex-wrap: nowrap` so Hearts and Cookies stay on one steady line regardless of decimals.
+
 ### 2026-12-25 — Dual-Currency Mega Wardrobe, Decor & Room Themes Expansion
 - **14 New Heart-Unlockable Outfits (`src/lib/petLogic.ts`, `PlushieArt.tsx`, `PetsScreen.tsx`):** Expanded `PET_OUTFITS` from 12 → **26** outfits (*Tiny Sprout, Cozy Bandana, Round Specs, Oversized Bow, Heart Shades, Fluffy Earmuffs, Frog Hat, Cat-Ear Beanie, Sailor Collar, Boba Cup, Cowboy Hat, Straw Sun Hat, Wizard Hat, Golden Halo*), priced from `45 ❤️` up to `7,500 ❤️` so cuddling and the Music Box unlock endless cosmetics without spending Snacks.
 - **3 New Room Themes & 8 New Props (`PlushieRoomScene.tsx`, `PlushieGroupPhotoModal.tsx`):** Expanded to **7 themes** (*Midnight Observatory, Rainy Day Cabin* with diagonal window rain streaks, *Picnic Meadow*) and **14 props** (*Linen Curtains, Pennant Garland, Hanging Ivy, Moon Wall Lamp, Throw Pillows, Cookie Jar, Cozy Beanbag, Cozy Stove* with flickering hearth flame), arranged overlap-free and included in 10-Kid Group Photos.

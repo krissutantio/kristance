@@ -103,9 +103,12 @@ export function TodayScreen({
   const didAutoSelectDateRef = useRef<string | null>(null);
   const ootdInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [deviceTz, setDeviceTz] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone?.trim() || '',
+  );
   const myTz = useMemo(
-    () => profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    [profile.timezone],
+    () => deviceTz || profile.timezone || 'UTC',
+    [deviceTz, profile.timezone],
   );
   const dayBounds = useMemo(() => getDayUtcBounds(selectedDate, myTz), [selectedDate, myTz]);
 
@@ -178,6 +181,8 @@ export function TodayScreen({
       const now = new Date();
       setCurrentHour(now.getHours());
       setCurrentUtcBucket(getUtcHourBucket(now.toISOString()));
+      const liveTz = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim() || '';
+      if (liveTz) setDeviceTz((curr) => (curr === liveTz ? curr : liveTz));
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') syncClock();

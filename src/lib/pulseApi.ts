@@ -47,16 +47,21 @@ export async function updateMyWeatherSettings(params: {
   lat: number | null;
   lon: number | null;
   tempUnit: 'F' | 'C';
+  timezone?: string | null;
 }): Promise<Profile> {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const patch: Record<string, unknown> = {
+    weather_city: params.city,
+    weather_lat: params.lat,
+    weather_lon: params.lon,
+    temp_unit: params.tempUnit,
+  };
+  if (typeof params.timezone === 'string' && params.timezone.trim()) {
+    patch.timezone = params.timezone.trim();
+  }
   const { data, error } = await supabase
     .from('profiles')
-    .update({
-      weather_city: params.city,
-      weather_lat: params.lat,
-      weather_lon: params.lon,
-      temp_unit: params.tempUnit,
-    })
+    .update(patch)
     .eq('id', params.userId)
     .select('*')
     .single();

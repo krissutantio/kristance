@@ -115,6 +115,13 @@ test('formatSyncedHourBadge handles PST/EST offset, midnight rollover, and same 
   const sameTz = formatSyncedHourBadge(morningBucket, 'America/Los_Angeles', 'America/Los_Angeles');
   assert.equal(sameTz.primary, '7 AM');
   assert.equal(sameTz.secondary, null);
+
+  const vnBucket = getUtcHourBucket('2026-12-29T17:00:00Z');
+  const vnBadge = formatSyncedHourBadge(vnBucket, 'Asia/Ho_Chi_Minh', 'America/New_York');
+  assert.ok(vnBadge.primary.startsWith('12 AM'));
+  assert.ok(vnBadge.primary.includes('GMT+7'));
+  assert.ok(vnBadge.secondary?.startsWith('12 PM'));
+  assert.ok(vnBadge.secondary?.includes('EST'));
 });
 
 test('buildSyncedMomentSlots sorts earliest to latest, pairs partners, and includes current bucket', () => {

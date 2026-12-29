@@ -134,7 +134,19 @@ export function App() {
         profData = created;
       }
 
-      const myProfile = profData as Profile | null;
+      let myProfile = profData as Profile | null;
+      const deviceTz =
+        typeof Intl !== 'undefined'
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone?.trim() || null
+          : null;
+      if (myProfile && deviceTz && myProfile.timezone !== deviceTz) {
+        myProfile = { ...myProfile, timezone: deviceTz };
+        void supabase
+          .from('profiles')
+          .update({ timezone: deviceTz })
+          .eq('id', userId)
+          .then(() => {});
+      }
       setProfile(myProfile);
 
       if (!myProfile?.couple_id) {
@@ -231,8 +243,22 @@ export function App() {
           .select('*')
           .eq('couple_id', coupleId);
         if (!data) return;
+        const deviceTz =
+          typeof Intl !== 'undefined'
+            ? Intl.DateTimeFormat().resolvedOptions().timeZone?.trim() || null
+            : null;
         for (const row of data as Profile[]) {
-          setProfile((curr) => (curr && curr.id === row.id ? row : curr));
+          if (row.id === profile?.id && deviceTz && row.timezone !== deviceTz) {
+            const synced = { ...row, timezone: deviceTz };
+            setProfile((curr) => (curr && curr.id === row.id ? synced : curr));
+            void supabase!
+              .from('profiles')
+              .update({ timezone: deviceTz })
+              .eq('id', row.id)
+              .then(() => {});
+          } else {
+            setProfile((curr) => (curr && curr.id === row.id ? row : curr));
+          }
           setPartner((curr) => (curr && curr.id === row.id ? row : curr));
         }
       } catch {

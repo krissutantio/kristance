@@ -48,6 +48,7 @@ export function WeatherCityCard({ profile, onUpdated }: WeatherCityCardProps) {
         lat: city.lat,
         lon: city.lon,
         tempUnit: unit,
+        timezone: city.timezone ?? null,
       });
       setResults([]);
       setQuery('');
@@ -122,6 +123,12 @@ export function WeatherCityCard({ profile, onUpdated }: WeatherCityCardProps) {
       <div className="diag-row" style={{ paddingTop: 0 }}>
         <span className="diag-key">Your city</span>
         <span className="diag-val">{profile.weather_city || 'Not set'}</span>
+      </div>
+      <div className="diag-row" style={{ paddingTop: 0 }}>
+        <span className="diag-key">Your time zone</span>
+        <span className="diag-val">
+          {profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
+        </span>
       </div>
 
       <div className="segmented" role="tablist" aria-label="Temperature unit">
