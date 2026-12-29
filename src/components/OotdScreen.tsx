@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CalendarDays, ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Star, X } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozySparkle, playCozyTap } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
@@ -323,6 +324,14 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
     [posts],
   );
   const isToday = selectedDate === todayDate;
+  const maxSelectableDate = useMemo(() => {
+    let max = todayDate;
+    for (const p of posts) {
+      if (p.local_date > max) max = p.local_date;
+    }
+    return max;
+  }, [posts, todayDate]);
+  const isAtMaxDate = selectedDate >= maxSelectableDate;
   const myTz = profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   const openPicker = () => {
@@ -392,7 +401,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        style={{ display: 'none' }}
+        className="sr-only-file-input"
         onChange={(e) => {
           const picked = e.target.files?.[0];
           if (picked) setPendingFile(picked);
@@ -477,7 +486,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                     type="button"
                     className="date-arrow"
                     aria-label="Next day"
-                    disabled={isToday}
+                    disabled={isAtMaxDate}
                     onClick={() => setSelectedDate((d) => shiftLocalDate(d, 1))}
                   >
                     <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -577,6 +586,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             myTz={myTz}
             selectedDate={selectedDate}
             todayDate={todayDate}
+            maxDate={maxSelectableDate}
             customActiveDays={ootdActiveDays}
             favoriteDays={ootdFavoriteDays}
             legendText="Outfit posted"
@@ -606,6 +616,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
                 .then(({ message }) => {
                   setRewardToast(message);
+                  playCozySparkle();
                   if (/streak|unlocked/i.test(message)) fireCozyConfetti();
                   setTimeout(() => setRewardToast(null), 5000);
                 })
@@ -636,6 +647,8 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
             coupleId={couple.id}
             aesKey={aesKey}
             onFavoriteChanged={(updated) => {
+              if (updated.is_favorite) playCozySparkle();
+              else playCozyTap();
               setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
               setViewingPost(updated);
             }}

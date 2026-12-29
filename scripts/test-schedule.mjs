@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildPartnerActivityPayload,
+  computeTomorrowWakeIso,
   getActiveWakingHours,
   getLocalClockInTimezone,
   getLowKeyHours,
@@ -125,7 +126,7 @@ test('shouldNotifyPartnerActivity respects pause, snooze, and partner quiet hour
       sleepHour: 22,
       nowDate,
     }),
-    { allowed: false, reason: 'paused' },
+    { allowed: true },
   );
 
   assert.deepEqual(
@@ -137,7 +138,7 @@ test('shouldNotifyPartnerActivity respects pause, snooze, and partner quiet hour
       sleepHour: 22,
       nowDate,
     }),
-    { allowed: false, reason: 'paused' },
+    { allowed: true },
   );
 
   assert.deepEqual(
@@ -153,50 +154,85 @@ test('shouldNotifyPartnerActivity respects pause, snooze, and partner quiet hour
   );
 });
 
-test('buildPartnerActivityPayload generates generic content-free payloads for all 4 events', () => {
+test('buildPartnerActivityPayload generates warm expressive E2EE-safe payloads', () => {
   assert.deepEqual(buildPartnerActivityPayload('Tiff', 'new_clip'), {
     title: 'Kristance',
-    body: 'Tiff shared a new hourly clip',
+    body: 'Tiff shared a new clip',
     tag: 'kristance-partner-clip',
   });
   assert.deepEqual(buildPartnerActivityPayload('Tiff', 'new_ootd'), {
     title: 'Kristance',
-    body: "Tiff posted today's outfit",
+    body: "Tiff posted today's fit",
     tag: 'kristance-partner-ootd',
   });
   assert.deepEqual(buildPartnerActivityPayload('  ', 'clip_reaction'), {
     title: 'Kristance',
-    body: 'Your partner reacted to a clip',
-    tag: 'kristance-partner-reaction',
+    body: 'Your partner reacted to your clip',
+    tag: 'kristance-partner-clip-react',
   });
   assert.deepEqual(buildPartnerActivityPayload('kris', 'ootd_reaction'), {
     title: 'Kristance',
-    body: 'kris reacted to an outfit',
-    tag: 'kristance-partner-reaction',
+    body: 'kris loved your fit',
+    tag: 'kristance-partner-ootd-react',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'check_in', 'miss_you'), {
+    title: 'Kristance',
+    body: 'Tiff is missing you ♥',
+    tag: 'kristance-partner-checkin',
   });
   assert.deepEqual(buildPartnerActivityPayload('Tiff', 'check_in'), {
     title: 'Kristance',
-    body: 'Tiff sent a gentle check-in',
+    body: 'Tiff sent you a gentle check-in ♥',
     tag: 'kristance-partner-checkin',
   });
   assert.deepEqual(buildPartnerActivityPayload('kris', 'daily_question'), {
     title: 'Kristance',
-    body: "kris answered today's question",
+    body: "kris answered today's question — open to unseal",
     tag: 'kristance-partner-question',
   });
   assert.deepEqual(buildPartnerActivityPayload('Tiff', 'doodle'), {
     title: 'Kristance',
-    body: 'Tiff left you a doodle',
+    body: 'Tiff drew you a doodle',
     tag: 'kristance-partner-doodle',
   });
   assert.deepEqual(buildPartnerActivityPayload('kris', 'watch_queue'), {
     title: 'Kristance',
-    body: 'kris added to your watch & listen queue',
+    body: 'kris added to your watch & listen list',
     tag: 'kristance-partner-queue',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('kris', 'watch_pick'), {
+    title: 'Kristance',
+    body: "kris spun tonight's watch pick",
+    tag: 'kristance-partner-watch-pick',
   });
   assert.deepEqual(buildPartnerActivityPayload('Tiff', 'memory_map'), {
     title: 'Kristance',
     body: 'Tiff pinned a spot on your memory map',
     tag: 'kristance-partner-map',
   });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'pet_care'), {
+    title: 'Kristance',
+    body: 'Tiff checked in on the plushies',
+    tag: 'kristance-partner-pets',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('kris', 'visit_update'), {
+    title: 'Kristance',
+    body: 'kris updated your next visit',
+    tag: 'kristance-partner-visit',
+  });
+  assert.deepEqual(buildPartnerActivityPayload('Tiff', 'quick_nudge'), {
+    title: 'Kristance',
+    body: 'Tiff poked you in Kristance ♥',
+    tag: 'kristance-partner-nudge',
+  });
+});
+
+test('computeTomorrowWakeIso handles pre-wake after-midnight hours in partner timezone', () => {
+  // 2026-12-25 06:30 UTC = 1:30 AM EST in New York -> wakeHour 8 should target SAME morning 8:00 AM EST (13:00 UTC)
+  const nyNight = new Date('2026-12-25T06:30:00Z');
+  assert.equal(computeTomorrowWakeIso(8, nyNight, 'America/New_York'), '2026-12-25T13:00:00.000Z');
+
+  // 2026-12-25 20:00 UTC = 3:00 PM EST in New York -> wakeHour 8 should target NEXT morning 8:00 AM EST (2026-12-26T13:00:00Z)
+  const nyAfternoon = new Date('2026-12-25T20:00:00Z');
+  assert.equal(computeTomorrowWakeIso(8, nyAfternoon, 'America/New_York'), '2026-12-26T13:00:00.000Z');
 });

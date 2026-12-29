@@ -79,8 +79,8 @@ export const STATUS_PRESETS = [
 ] as const;
 
 export const STATUS_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
-export const CHECKIN_FRESH_MS = 4 * 60 * 60 * 1000; // 4 hours
-export const CHECKIN_PUSH_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
+export const CHECKIN_FRESH_MS = 14 * 60 * 60 * 1000; // 14 hours (survives 12h sleep gaps)
+export const CHECKIN_PUSH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 export const WEATHER_CACHE_FRESH_MS = 30 * 60 * 1000; // 30 minutes
 export const WEATHER_CACHE_STALE_MS = 3 * 60 * 60 * 1000; // 3 hours offline fallback
 

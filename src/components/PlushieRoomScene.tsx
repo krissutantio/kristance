@@ -30,6 +30,7 @@ interface PlushieRoomSceneProps {
   viewMode: 'group' | 'closeup';
   selectedId: PlushieId;
   feedBurstKey: number;
+  lastFedPlushieId?: PlushieId | 'all' | null;
   heartsPerTap: number;
   heartsPerCuddleBubble: number;
   heartsPerSnack: number;
@@ -96,6 +97,7 @@ export function PlushieRoomScene({
   viewMode,
   selectedId,
   feedBurstKey,
+  lastFedPlushieId,
   heartsPerTap,
   hasSnacks,
   hungryIds,
@@ -225,10 +227,14 @@ export function PlushieRoomScene({
   useEffect(() => {
     if (feedBurstKey <= 0) return;
     setShowFeedBurst(true);
-    triggerMunch(PLUSHIE_ROSTER.map((k) => k.id));
+    const ids =
+      lastFedPlushieId && lastFedPlushieId !== 'all'
+        ? [lastFedPlushieId]
+        : PLUSHIE_ROSTER.map((k) => k.id);
+    triggerMunch(ids);
     if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
     feedTimerRef.current = window.setTimeout(() => setShowFeedBurst(false), 1200);
-  }, [feedBurstKey]);
+  }, [feedBurstKey, lastFedPlushieId]);
 
   // Calm autonomous roaming engine (paused when napping, in Close-Up, dragging, or reduced-motion)
   useEffect(() => {

@@ -171,7 +171,7 @@ export function PromptSettingsCard({ profile, onUpdated }: PromptSettingsCardPro
   };
 
   const handlePauseUntilTomorrow = () => {
-    const untilIso = computeTomorrowWakeIso(wakeHour);
+    const untilIso = computeTomorrowWakeIso(wakeHour, new Date(), timezone);
     void handleSaveSettings({ prompts_paused: false, prompts_paused_until: untilIso });
   };
 
@@ -335,10 +335,15 @@ export function PromptSettingsCard({ profile, onUpdated }: PromptSettingsCardPro
           aria-checked={promptsPaused}
           aria-labelledby="pause-prompts-label"
           className="ios-switch"
+          disabled={busySave}
           onClick={() => {
             const next = !promptsPaused;
             setPromptsPaused(next);
             if (next) setPromptsPausedUntil(null);
+            void handleSaveSettings({
+              prompts_paused: next,
+              prompts_paused_until: next ? null : promptsPausedUntil,
+            });
           }}
         >
           <span className="ios-switch-thumb" aria-hidden="true" />

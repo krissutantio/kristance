@@ -92,7 +92,7 @@ export async function sendPartnerCheckin(params: {
     .single();
 
   if (error) throw error;
-  void notifyPartnerActivity('check_in');
+  void notifyPartnerActivity('check_in', params.kind);
   return data as PartnerCheckinRow;
 }
 

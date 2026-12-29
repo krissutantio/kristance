@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Award, CloudRain, Heart, Moon, Send, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { playCozyHeartbeat, playCozyTap } from '../lib/cozyAudio';
 import {
   PRIMARY_CHECKIN_PRESETS,
   STATUS_PRESETS,
@@ -65,6 +66,7 @@ export function PulseSheetModal({
   onClose,
 }: PulseSheetModalProps) {
   const [statusDraft, setStatusDraft] = useState(myStatus ?? '');
+  const [noteDraft, setNoteDraft] = useState('');
   const [busyKind, setBusyKind] = useState<CheckinKind | null>(null);
   const [busyStatus, setBusyStatus] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -105,13 +107,17 @@ export function PulseSheetModal({
   const handleSendCheckin = async (kind: CheckinKind) => {
     setError(null);
     setBusyKind(kind);
+    const trimmedNote = noteDraft.trim();
     try {
       const row = await sendPartnerCheckin({
         coupleId,
         userId: myProfile.id,
         kind,
+        note: trimmedNote || undefined,
         aesKey,
       });
+      playCozyHeartbeat();
+      setNoteDraft('');
       onCheckinSent(row, kind);
       if (kind === 'hug_back') {
         onAcknowledgeIncoming?.();
@@ -140,6 +146,7 @@ export function PulseSheetModal({
         text,
         aesKey,
       });
+      playCozyTap();
       setStatusDraft(text);
       onStatusUpdated(updated);
       setToastMsg(text.trim() ? 'Status updated' : 'Status cleared');
@@ -207,9 +214,19 @@ export function PulseSheetModal({
         <div>
           <h3 className="card-title">Send a gentle check-in</h3>
           <p className="card-desc">
-            A soft ping for {partner.display_name} — lock screen text stays completely private.
+            Warm alerts stay safe — any custom note below is encrypted end to end.
           </p>
         </div>
+
+        <input
+          type="text"
+          className="text-input-plain"
+          placeholder="Add a tiny private note (optional)..."
+          maxLength={80}
+          value={noteDraft}
+          disabled={busyKind !== null}
+          onChange={(e) => setNoteDraft(e.target.value)}
+        />
 
         <div className="checkin-grid">
           {gridPresets.map((preset) => {

@@ -150,10 +150,31 @@ export function isCurrentlyPaused(
   return false;
 }
 
-export function computeTomorrowWakeIso(wakeHour: number, now: Date = new Date()): string {
+export function computeTomorrowWakeIso(
+  wakeHour: number,
+  now: Date = new Date(),
+  timeZone?: string,
+): string {
+  const safeWake = Math.max(0, Math.min(23, Math.floor(wakeHour)));
+  if (timeZone) {
+    const { localDate, localHour } = getLocalClockInTimezone(now, timeZone);
+    const [y, m, d] = localDate.split('-').map((n) => Number.parseInt(n, 10));
+    const targetDayOffset = localHour < safeWake ? 0 : 1;
+    // Probe UTC timestamp matching target local YYYY-MM-DD HH:00 in timeZone
+    const baseUtcMs = Date.UTC(y, (m || 1) - 1, (d || 1) + targetDayOffset, safeWake, 0, 0, 0);
+    const probe = getLocalClockInTimezone(new Date(baseUtcMs), timeZone);
+    const [py, pm, pd] = probe.localDate.split('-').map((n) => Number.parseInt(n, 10));
+    const probeDays = Math.round(Date.UTC(py, (pm || 1) - 1, pd || 1) / 86_400_000);
+    const targetDays = Math.round(Date.UTC(y, (m || 1) - 1, (d || 1) + targetDayOffset) / 86_400_000);
+    const deltaHours = (targetDays - probeDays) * 24 + (safeWake - probe.localHour);
+    return new Date(baseUtcMs + deltaHours * 3_600_000).toISOString();
+  }
+
   const next = new Date(now);
-  next.setDate(next.getDate() + 1);
-  next.setHours(Math.max(0, Math.min(23, wakeHour)), 0, 0, 0);
+  if (next.getHours() >= safeWake) {
+    next.setDate(next.getDate() + 1);
+  }
+  next.setHours(safeWake, 0, 0, 0);
   return next.toISOString();
 }
 
@@ -166,7 +187,19 @@ export type PartnerNotifyEvent =
   | 'daily_question'
   | 'doodle'
   | 'watch_queue'
-  | 'memory_map';
+  | 'watch_pick'
+  | 'memory_map'
+  | 'pet_care'
+  | 'visit_update'
+  | 'quick_nudge';
+
+export type PartnerNotifyDetail =
+  | 'miss_you'
+  | 'thinking'
+  | 'rough_day'
+  | 'proud'
+  | 'sweet_dreams'
+  | 'hug_back';
 
 export function shouldNotifyPartnerActivity(params: {
   promptsPaused: boolean;
@@ -175,20 +208,9 @@ export function shouldNotifyPartnerActivity(params: {
   wakeHour: number;
   sleepHour: number;
   nowDate?: Date;
-}): { allowed: boolean; reason?: 'paused' | 'quiet_hours' } {
+}): { allowed: boolean; reason?: 'quiet_hours' } {
+  // Partner-initiated warmth bypasses hourly clip reminder pause; only quiet hours suppress lock-screen pings.
   const nowDate = params.nowDate ?? new Date();
-  if (
-    isCurrentlyPaused(
-      {
-        prompts_paused: params.promptsPaused,
-        prompts_paused_until: params.promptsPausedUntil,
-      },
-      nowDate.getTime(),
-    )
-  ) {
-    return { allowed: false, reason: 'paused' };
-  }
-
   const { localHour } = getLocalClockInTimezone(nowDate, params.timezone);
   if (!isHourInWakingWindow(localHour, params.wakeHour, params.sleepHour)) {
     return { allowed: false, reason: 'quiet_hours' };
@@ -198,67 +220,102 @@ export function shouldNotifyPartnerActivity(params: {
 }
 
 /**
- * Builds a strictly generic, content-free push notification payload (never includes captions/notes/emojis).
+ * Builds a warm, expressive, privacy-safe push payload using only whitelisted event + preset enums.
+ * Never includes private notes, captions, doodles, photos, or custom user text.
  */
 export function buildPartnerActivityPayload(
   senderName: string,
   event: PartnerNotifyEvent,
+  detail?: PartnerNotifyDetail | string,
 ): { title: string; body: string; tag: string } {
   const cleanName = senderName.trim() || 'Your partner';
   switch (event) {
     case 'new_clip':
       return {
         title: 'Kristance',
-        body: `${cleanName} shared a new hourly clip`,
+        body: `${cleanName} shared a new clip`,
         tag: 'kristance-partner-clip',
       };
     case 'new_ootd':
       return {
         title: 'Kristance',
-        body: `${cleanName} posted today's outfit`,
+        body: `${cleanName} posted today's fit`,
         tag: 'kristance-partner-ootd',
       };
     case 'clip_reaction':
       return {
         title: 'Kristance',
-        body: `${cleanName} reacted to a clip`,
-        tag: 'kristance-partner-reaction',
+        body: `${cleanName} reacted to your clip`,
+        tag: 'kristance-partner-clip-react',
       };
     case 'ootd_reaction':
       return {
         title: 'Kristance',
-        body: `${cleanName} reacted to an outfit`,
-        tag: 'kristance-partner-reaction',
+        body: `${cleanName} loved your fit`,
+        tag: 'kristance-partner-ootd-react',
       };
-    case 'check_in':
+    case 'check_in': {
+      const bodyByDetail: Record<string, string> = {
+        miss_you: `${cleanName} is missing you ♥`,
+        thinking: `${cleanName} is thinking of you ✨`,
+        rough_day: `${cleanName} is having a rough day — send hugs`,
+        proud: `${cleanName} is proud of you`,
+        sweet_dreams: `${cleanName} wished you sweet dreams 🌙`,
+        hug_back: `${cleanName} sent hugs back ♥`,
+      };
       return {
         title: 'Kristance',
-        body: `${cleanName} sent a gentle check-in`,
+        body: (detail && bodyByDetail[detail]) || `${cleanName} sent you a gentle check-in ♥`,
         tag: 'kristance-partner-checkin',
       };
+    }
     case 'daily_question':
       return {
         title: 'Kristance',
-        body: `${cleanName} answered today's question`,
+        body: `${cleanName} answered today's question — open to unseal`,
         tag: 'kristance-partner-question',
       };
     case 'doodle':
       return {
         title: 'Kristance',
-        body: `${cleanName} left you a doodle`,
+        body: `${cleanName} drew you a doodle`,
         tag: 'kristance-partner-doodle',
       };
     case 'watch_queue':
       return {
         title: 'Kristance',
-        body: `${cleanName} added to your watch & listen queue`,
+        body: `${cleanName} added to your watch & listen list`,
         tag: 'kristance-partner-queue',
+      };
+    case 'watch_pick':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} spun tonight's watch pick`,
+        tag: 'kristance-partner-watch-pick',
       };
     case 'memory_map':
       return {
         title: 'Kristance',
         body: `${cleanName} pinned a spot on your memory map`,
         tag: 'kristance-partner-map',
+      };
+    case 'pet_care':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} checked in on the plushies`,
+        tag: 'kristance-partner-pets',
+      };
+    case 'visit_update':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} updated your next visit`,
+        tag: 'kristance-partner-visit',
+      };
+    case 'quick_nudge':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} poked you in Kristance ♥`,
+        tag: 'kristance-partner-nudge',
       };
   }
 }

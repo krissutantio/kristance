@@ -493,7 +493,10 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
   const clearDraftPhoto = () => {
     setDraftPhotoFile(null);
-    setDraftPhotoPreviewUrl(null);
+    setDraftPhotoPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -577,6 +580,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
   const handlePickPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (draftPhotoPreviewUrl) URL.revokeObjectURL(draftPhotoPreviewUrl);
     setDraftPhotoFile(file);
@@ -1368,7 +1372,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                hidden
+                className="sr-only-file-input"
                 onChange={handlePickPhoto}
               />
 
@@ -1384,7 +1388,12 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                       type="button"
                       className="map-action-pill"
                       disabled={!isOnline}
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => {
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = '';
+                          fileInputRef.current.click();
+                        }
+                      }}
                     >
                       <ImagePlus size={14} strokeWidth={2.2} aria-hidden="true" />
                       <span>Replace</span>
@@ -1413,7 +1422,12 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                   type="button"
                   className="map-photo-picker-btn"
                   disabled={!isOnline}
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => {
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = '';
+                      fileInputRef.current.click();
+                    }
+                  }}
                 >
                   <ImagePlus size={17} strokeWidth={2.2} aria-hidden="true" />
                   <span>{isOnline ? 'Add keepsake photo' : 'Reconnect to add a photo'}</span>

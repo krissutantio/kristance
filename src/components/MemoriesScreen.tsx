@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Layers, Lock, PenTool, Plus, Star } from 'lucide-react';
+import { Layers, Lock, PenTool, Plus, Star, X } from 'lucide-react';
+import { fireCozyConfetti } from '../lib/confetti';
+import { playCozySparkle } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
 import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
@@ -14,6 +16,7 @@ import {
   type DoodleRow,
   type Profile,
 } from '../lib/supabase';
+import { getSharedCoupleDate } from '../lib/timeline';
 import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
@@ -22,6 +25,7 @@ import { DoodleSheetModal } from './DoodleSheetModal';
 import { GlidingTabs } from './GlidingTabs';
 import { MemoryMapPanel } from './MemoryMapPanel';
 import { OotdScreen } from './OotdScreen';
+import { Portal } from './Portal';
 
 export type MemoriesSubTab = 'map' | 'outfits' | 'doodles' | 'journal';
 
@@ -54,7 +58,9 @@ export function MemoriesScreen({
   onTabChange,
 }: MemoriesScreenProps) {
   const [tab, setTab] = useState<MemoriesSubTab>(initialTab);
-  const todayDate = useLiveTodayDate();
+  const localTodayDate = useLiveTodayDate();
+  const sharedDate = getSharedCoupleDate();
+  void localTodayDate; // Keeps date live across midnight
   const partnerName = partner?.display_name ?? 'Partner';
 
   // Sync external navigation jumps (e.g., from Today → "View outfits" / "Doodles")
@@ -77,6 +83,8 @@ export function MemoriesScreen({
   );
   const [decryptedAnswers, setDecryptedAnswers] = useState<Record<string, string>>({});
   const [dailyQOpen, setDailyQOpen] = useState(false);
+  const [dailyQInitialDate, setDailyQInitialDate] = useState<string | undefined>(undefined);
+  const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   const refreshDoodles = useCallback(async () => {
     if (!supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
@@ -105,11 +113,105 @@ export function MemoriesScreen({
     if (tab === 'journal') void refreshAnswers();
   }, [tab, refreshDoodles, refreshAnswers]);
 
-  // Decode visible doodle previews
+  // Live Realtime updates & resume refresh for Doodles & Daily Q Journal
+  useEffect(() => {
+    if (!supabase) return;
+    const doodleCacheKey = `doodles:${couple.id}`;
+    const dqCacheKey = `daily_questions:${couple.id}`;
+
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (tab === 'doodles') void refreshDoodles();
+      if (tab === 'journal') void refreshAnswers();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const channel = supabase
+      .channel(`memories-live-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const incoming = payload.new as DoodleRow;
+          setDoodles((prev) => {
+            const next = [incoming, ...prev.filter((d) => d.id !== incoming.id)];
+            writeOfflineCache(doodleCacheKey, next);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const updated = payload.new as DoodleRow;
+          setDoodles((prev) => {
+            const next = prev.map((d) => (d.id === updated.id ? updated : d));
+            writeOfflineCache(doodleCacheKey, next);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'doodles', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (!id) return;
+          setDoodles((prev) => {
+            const next = prev.filter((d) => d.id !== id);
+            writeOfflineCache(doodleCacheKey, next);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'daily_question_answers', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const id = (payload.old as { id?: string }).id;
+            if (!id) return;
+            setAnswers((prev) => {
+              const next = prev.filter((r) => r.id !== id);
+              writeOfflineCache(dqCacheKey, next);
+              return next;
+            });
+            return;
+          }
+          const incoming = payload.new as DailyQuestionAnswerRow;
+          setAnswers((prev) => {
+            const next = [
+              incoming,
+              ...prev.filter(
+                (r) =>
+                  r.id !== incoming.id &&
+                  !(r.question_date === incoming.question_date && r.user_id === incoming.user_id),
+              ),
+            ];
+            writeOfflineCache(dqCacheKey, next);
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, tab, refreshDoodles, refreshAnswers]);
+
+  const filteredDoodles = useMemo(
+    () => (doodleFilter === 'fav' ? doodles.filter((d) => d.is_favorite) : doodles),
+    [doodles, doodleFilter],
+  );
+
+  // Decode visible doodle previews (uses filteredDoodles so older starred doodles never stick loading)
   useEffect(() => {
     if (tab !== 'doodles') return;
     let active = true;
-    const toDecode = doodles.filter((d) => !(d.id in decodedDoodles)).slice(0, 12);
+    const toDecode = filteredDoodles.filter((d) => !(d.id in decodedDoodles)).slice(0, 12);
     if (toDecode.length === 0) return;
 
     void Promise.all(
@@ -136,7 +238,7 @@ export function MemoriesScreen({
     return () => {
       active = false;
     };
-  }, [tab, doodles, decodedDoodles, aesKey]);
+  }, [tab, filteredDoodles, decodedDoodles, aesKey]);
 
   const answersByDate = useMemo(() => {
     const map = new Map<
@@ -200,11 +302,6 @@ export function MemoriesScreen({
       active = false;
     };
   }, [tab, answersByDate, decryptedAnswers, aesKey]);
-
-  const filteredDoodles = useMemo(
-    () => (doodleFilter === 'fav' ? doodles.filter((d) => d.is_favorite) : doodles),
-    [doodles, doodleFilter],
-  );
 
   const handleSelectTab = (next: MemoriesSubTab) => {
     setTab(next);
@@ -377,7 +474,10 @@ export function MemoriesScreen({
                 <button
                   type="button"
                   className="memories-action-btn"
-                  onClick={() => setDailyQOpen(true)}
+                  onClick={() => {
+                    setDailyQInitialDate(undefined);
+                    setDailyQOpen(true);
+                  }}
                 >
                   <span>Today&apos;s Q</span>
                 </button>
@@ -392,7 +492,10 @@ export function MemoriesScreen({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => setDailyQOpen(true)}
+                    onClick={() => {
+                      setDailyQInitialDate(undefined);
+                      setDailyQOpen(true);
+                    }}
                   >
                     Answer today&apos;s question
                   </button>
@@ -418,7 +521,7 @@ export function MemoriesScreen({
                       <article key={dateStr} className="memories-journal-entry">
                         <div className="memories-journal-head">
                           <span className="memories-journal-date">
-                            {formatJournalDate(dateStr, todayDate)}
+                            {formatJournalDate(dateStr, sharedDate)}
                           </span>
                           <span className="badge badge-soft">{prompt.category}</span>
                         </div>
@@ -428,7 +531,10 @@ export function MemoriesScreen({
                           <button
                             type="button"
                             className="btn btn-secondary btn-full"
-                            onClick={() => setDailyQOpen(true)}
+                            onClick={() => {
+                              setDailyQInitialDate(dateStr);
+                              setDailyQOpen(true);
+                            }}
                           >
                             Answer to unseal {partnerName}&apos;s note
                           </button>
@@ -505,7 +611,8 @@ export function MemoriesScreen({
       <AnimatePresence>
         {dailyQOpen && (
           <DailyQuestionSheetModal
-            todayDate={todayDate}
+            todayDate={sharedDate}
+            initialDate={dailyQInitialDate}
             coupleId={couple.id}
             myProfile={profile}
             partnerProfile={partner}
@@ -532,11 +639,47 @@ export function MemoriesScreen({
                 void trackWeeklyStat(couple.id, { questions: 1 });
               }
             }}
-            onRewardToast={() => {}}
-            onClose={() => setDailyQOpen(false)}
+            onRewardToast={(msg) => {
+              setRewardToast(msg);
+              playCozySparkle();
+              if (/streak|unlocked/i.test(msg)) fireCozyConfetti();
+              window.setTimeout(() => {
+                setRewardToast((curr) => (curr === msg ? null : curr));
+              }, 4800);
+            }}
+            onClose={() => {
+              setDailyQInitialDate(undefined);
+              setDailyQOpen(false);
+            }}
           />
         )}
       </AnimatePresence>
+
+      <Portal>
+        <AnimatePresence>
+          {rewardToast && (
+            <div className="floating-toast-wrap" role="status" aria-live="polite">
+              <motion.div
+                className="floating-toast"
+                initial={{ opacity: 0, y: -16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.2 }}
+              >
+                <span>{rewardToast}</span>
+                <button
+                  type="button"
+                  className="toast-close"
+                  aria-label="Dismiss"
+                  onClick={() => setRewardToast(null)}
+                >
+                  <X size={16} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </Portal>
     </>
   );
 }

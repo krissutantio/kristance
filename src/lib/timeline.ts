@@ -307,3 +307,31 @@ export function buildSyncedMomentSlots<T extends { user_id: string; recorded_at:
 
   return [...map.values()].sort((a, b) => a.utcHourBucket - b.utcHourBucket);
 }
+
+/**
+ * Canonical shared couple calendar date (UTC YYYY-MM-DD), matching weeklyStats.getUtcWeekKey.
+ * Ensures partners 12+ hours apart (e.g. Vietnam <-> NYC) share the exact same Daily Question,
+ * daily streak bucket, both-posted bonus window, and Daily Treat Basket.
+ */
+export function getSharedCoupleDate(now: Date = new Date()): string {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(now.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the UTC [startIso, endIso) bounds for a shared couple date (YYYY-MM-DD).
+ */
+export function getSharedDayUtcBounds(sharedDate: string): { startIso: string; endIso: string } {
+  const start = new Date(`${sharedDate}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime())) {
+    const fallback = getSharedCoupleDate();
+    return getSharedDayUtcBounds(fallback);
+  }
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return {
+    startIso: start.toISOString(),
+    endIso: end.toISOString(),
+  };
+}

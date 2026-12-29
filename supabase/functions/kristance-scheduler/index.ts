@@ -377,12 +377,14 @@ Deno.serve(async (req: Request) => {
 
   let action = 'hourly_tick';
   let eventName = '';
+  let eventDetail = '';
   let flightNumberInput = '';
   let flightDateInput = '';
   try {
     const body = (await req.json()) as {
       action?: string;
       event?: string;
+      detail?: string;
       flightNumber?: string;
       date?: string;
     };
@@ -391,6 +393,9 @@ Deno.serve(async (req: Request) => {
     }
     if (body && typeof body.event === 'string') {
       eventName = body.event;
+    }
+    if (body && typeof body.detail === 'string') {
+      eventDetail = body.detail.trim();
     }
     if (body && typeof body.flightNumber === 'string') {
       flightNumberInput = body.flightNumber;
@@ -471,7 +476,11 @@ Deno.serve(async (req: Request) => {
       'daily_question',
       'doodle',
       'watch_queue',
+      'watch_pick',
       'memory_map',
+      'pet_care',
+      'visit_update',
+      'quick_nudge',
     ]);
     if (!validEvents.has(eventName)) {
       return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
@@ -516,26 +525,17 @@ Deno.serve(async (req: Request) => {
 
     const now = new Date();
     const nowMs = now.getTime();
-    if (partnerProfile.prompts_paused) {
-      return jsonResponse({ ok: true, skipped: 'paused', sent: 0 });
-    }
-    if (partnerProfile.prompts_paused_until) {
-      const untilMs = new Date(partnerProfile.prompts_paused_until).getTime();
-      if (!Number.isNaN(untilMs) && untilMs > nowMs) {
-        return jsonResponse({ ok: true, skipped: 'paused', sent: 0 });
-      }
-    }
-
+    // Partner-initiated warmth bypasses hourly clip reminder pause; only quiet hours suppress lock-screen pings.
     const { localHour } = getLocalClockInTimezone(now, partnerProfile.timezone);
     const wakingHours = getActiveWakingHours(partnerProfile.wake_hour, partnerProfile.sleep_hour);
     if (!wakingHours.includes(localHour)) {
       return jsonResponse({ ok: true, skipped: 'quiet_hours', sent: 0 });
     }
 
-    // Enforce 30-minute soft cooldown on gentle check-in pushes so lock screens stay calm
+    // Enforce 5-minute soft cooldown on gentle check-in pushes so rapid back-and-forth hugs still deliver
     if (eventName === 'check_in' && partnerProfile.last_checkin_push_at) {
       const lastPushMs = new Date(partnerProfile.last_checkin_push_at).getTime();
-      if (!Number.isNaN(lastPushMs) && nowMs - lastPushMs < 30 * 60 * 1000) {
+      if (!Number.isNaN(lastPushMs) && nowMs - lastPushMs < 5 * 60 * 1000) {
         return jsonResponse({ ok: true, skipped: 'cooldown', sent: 0 });
       }
     }
@@ -558,24 +558,46 @@ Deno.serve(async (req: Request) => {
         ? callerProfile.display_name.trim()
         : 'Your partner';
 
+    const checkinBodies: Record<string, string> = {
+      miss_you: `${senderName} is missing you ♥`,
+      thinking: `${senderName} is thinking of you ✨`,
+      rough_day: `${senderName} is having a rough day — send hugs`,
+      proud: `${senderName} is proud of you`,
+      sweet_dreams: `${senderName} wished you sweet dreams 🌙`,
+      hug_back: `${senderName} sent hugs back ♥`,
+    };
+    const stamp = Math.floor(nowMs / 1000);
+
     const payload =
       eventName === 'new_clip'
-        ? { title: 'Kristance', body: `${senderName} shared a new hourly clip`, tag: 'kristance-partner-clip' }
+        ? { title: 'Kristance', body: `${senderName} shared a new clip`, tag: 'kristance-partner-clip' }
         : eventName === 'new_ootd'
-          ? { title: 'Kristance', body: `${senderName} posted today's outfit`, tag: 'kristance-partner-ootd' }
+          ? { title: 'Kristance', body: `${senderName} posted today's fit`, tag: 'kristance-partner-ootd' }
           : eventName === 'clip_reaction'
-            ? { title: 'Kristance', body: `${senderName} reacted to a clip`, tag: 'kristance-partner-reaction' }
+            ? { title: 'Kristance', body: `${senderName} reacted to your clip`, tag: 'kristance-partner-clip-react' }
             : eventName === 'ootd_reaction'
-              ? { title: 'Kristance', body: `${senderName} reacted to an outfit`, tag: 'kristance-partner-reaction' }
+              ? { title: 'Kristance', body: `${senderName} loved your fit`, tag: 'kristance-partner-ootd-react' }
               : eventName === 'daily_question'
-                ? { title: 'Kristance', body: `${senderName} answered today's question`, tag: 'kristance-partner-question' }
+                ? { title: 'Kristance', body: `${senderName} answered today's question — open to unseal`, tag: 'kristance-partner-question' }
                 : eventName === 'doodle'
-                  ? { title: 'Kristance', body: `${senderName} left you a doodle`, tag: 'kristance-partner-doodle' }
+                  ? { title: 'Kristance', body: `${senderName} drew you a doodle`, tag: `kristance-partner-doodle-${stamp}` }
                   : eventName === 'watch_queue'
-                    ? { title: 'Kristance', body: `${senderName} added to your watch & listen queue`, tag: 'kristance-partner-queue' }
-                    : eventName === 'memory_map'
-                      ? { title: 'Kristance', body: `${senderName} pinned a spot on your memory map`, tag: 'kristance-partner-map' }
-                      : { title: 'Kristance', body: `${senderName} sent a gentle check-in`, tag: 'kristance-partner-checkin' };
+                    ? { title: 'Kristance', body: `${senderName} added to your watch & listen list`, tag: 'kristance-partner-queue' }
+                    : eventName === 'watch_pick'
+                      ? { title: 'Kristance', body: `${senderName} spun tonight's watch pick`, tag: 'kristance-partner-watch-pick' }
+                      : eventName === 'memory_map'
+                        ? { title: 'Kristance', body: `${senderName} pinned a spot on your memory map`, tag: 'kristance-partner-map' }
+                        : eventName === 'pet_care'
+                          ? { title: 'Kristance', body: `${senderName} checked in on the plushies`, tag: 'kristance-partner-pets' }
+                          : eventName === 'visit_update'
+                            ? { title: 'Kristance', body: `${senderName} updated your next visit`, tag: 'kristance-partner-visit' }
+                            : eventName === 'quick_nudge'
+                              ? { title: 'Kristance', body: `${senderName} poked you in Kristance ♥`, tag: `kristance-partner-nudge-${stamp}` }
+                              : {
+                                  title: 'Kristance',
+                                  body: checkinBodies[eventDetail] ?? `${senderName} sent you a gentle check-in ♥`,
+                                  tag: `kristance-partner-checkin-${stamp}`,
+                                };
 
     const stats = await sendToSubscriptions(adminClient, partnerSubs as PushSubRow[], payload);
     if (eventName === 'check_in' && stats.sent > 0) {

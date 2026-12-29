@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { PenTool, Shirt, X } from 'lucide-react';
 import { sendEmojiReaction, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyHeartbeat, playCozySparkle } from '../lib/cozyAudio';
 import { decryptText, encodeRecoveryCode } from '../lib/crypto';
 import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
 import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
@@ -37,6 +38,7 @@ import {
   formatDateHeader,
   getDayUtcBounds,
   getLocalDateString,
+  getSharedCoupleDate,
   getUtcHourBucket,
   shiftLocalDate,
   sortClipsChronologically,
@@ -199,14 +201,88 @@ export function TodayScreen({
     };
   }, []);
 
-  // Sync today's OOTD status from shared offline cache when returning to Today
+  // Sync today's OOTD status from shared cache + Supabase Realtime (plus resume refresh)
+  const refreshOotds = useCallback(async () => {
+    if (!supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+    const cacheKey = `ootd:${couple.id}`;
+    try {
+      const { data, error: fetchErr } = await supabase
+        .from('ootd_posts')
+        .select('*')
+        .eq('couple_id', couple.id)
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (fetchErr || !data) return;
+      const rows = data as OotdPostRow[];
+      setOotdPosts(rows);
+      const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+        cacheKey,
+      );
+      writeOfflineCache(cacheKey, {
+        posts: rows,
+        reactions: cached?.reactions ?? [],
+      });
+    } catch {
+      // Keep cached state on transient failure
+    }
+  }, [couple.id]);
+
   useEffect(() => {
     if (!isActiveTab) return;
     const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
       `ootd:${couple.id}`,
     );
     if (cached?.posts) setOotdPosts(cached.posts);
-  }, [isActiveTab, couple.id]);
+    void refreshOotds();
+  }, [isActiveTab, couple.id, refreshOotds]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const cacheKey = `ootd:${couple.id}`;
+    const upsertOotd = (incoming: OotdPostRow) => {
+      setOotdPosts((prev) => {
+        const next = [incoming, ...prev.filter((p) => p.id !== incoming.id)];
+        const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+          cacheKey,
+        );
+        writeOfflineCache(cacheKey, { posts: next, reactions: cached?.reactions ?? [] });
+        return next;
+      });
+    };
+    const channel = supabase
+      .channel(`today-ootd-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'ootd_posts', filter: `couple_id=eq.${couple.id}` },
+        (payload) => upsertOotd(payload.new as OotdPostRow),
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'ootd_posts', filter: `couple_id=eq.${couple.id}` },
+        (payload) => upsertOotd(payload.new as OotdPostRow),
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'ootd_posts', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (!id) return;
+          setOotdPosts((prev) => {
+            const next = prev.filter((p) => p.id !== id);
+            const cached = readOfflineCache<{ posts: OotdPostRow[]; reactions: OotdReactionRow[] }>(
+              cacheKey,
+            );
+            writeOfflineCache(cacheKey, { posts: next, reactions: cached?.reactions ?? [] });
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id]);
 
   useEffect(() => {
     let active = true;
@@ -748,21 +824,31 @@ export function TodayScreen({
   }, [momentSlots, loading, selectedDate]);
 
   const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
-  const todayPrompt = useMemo(() => pickDailyQuestion(todayDate, couple.id), [todayDate, couple.id]);
+  const sharedDate = getSharedCoupleDate();
+  const todayPrompt = useMemo(() => pickDailyQuestion(sharedDate, couple.id), [sharedDate, couple.id]);
   const todayDailyQState = useMemo(() => {
-    const mine = dailyQAnswers.some((r) => r.question_date === todayDate && r.user_id === profile.id);
-    const theirs = dailyQAnswers.some((r) => r.question_date === todayDate && r.user_id !== profile.id);
+    const mine = dailyQAnswers.some((r) => r.question_date === sharedDate && r.user_id === profile.id);
+    const theirs = dailyQAnswers.some((r) => r.question_date === sharedDate && r.user_id !== profile.id);
     return computeDailyQuestionState({ myAnswer: mine, partnerAnswer: theirs }).state;
-  }, [dailyQAnswers, todayDate, profile.id]);
+  }, [dailyQAnswers, sharedDate, profile.id]);
 
   const myTodayOotd = useMemo(
     () => ootdPosts.find((p) => p.local_date === todayDate && p.user_id === profile.id),
     [ootdPosts, todayDate, profile.id],
   );
-  const partnerTodayOotd = useMemo(
-    () => ootdPosts.find((p) => p.local_date === todayDate && p.user_id !== profile.id),
-    [ootdPosts, todayDate, profile.id],
-  );
+  // Across a 12h timezone offset, partner's fresh fit may carry tomorrow's or yesterday's local_date
+  const partnerTodayOotd = useMemo(() => {
+    const nowMs = Date.now();
+    const recentWindowMs = 18 * 60 * 60 * 1000;
+    const candidates = ootdPosts.filter((p) => {
+      if (p.user_id === profile.id) return false;
+      if (p.local_date === todayDate || p.local_date === sharedDate) return true;
+      const createdMs = Date.parse(p.created_at);
+      return Number.isFinite(createdMs) && nowMs - createdMs <= recentWindowMs;
+    });
+    if (candidates.length === 0) return undefined;
+    return candidates.sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+  }, [ootdPosts, todayDate, sharedDate, profile.id]);
 
   const promptsPaused = isCurrentlyPaused({
     prompts_paused: profile.prompts_paused ?? false,
@@ -833,6 +919,7 @@ export function TodayScreen({
           return { ...prev, [created.clip_id]: [...list, decoded] };
         });
         void notifyPartnerActivity('clip_reaction');
+        playCozyHeartbeat();
       } catch (err) {
         setError(formatError(err, 'Could not send reaction.'));
       }
@@ -932,7 +1019,7 @@ export function TodayScreen({
         ref={ootdInputRef}
         type="file"
         accept="image/*"
-        style={{ display: 'none' }}
+        className="sr-only-file-input"
         onChange={(e) => {
           const picked = e.target.files?.[0];
           if (picked) setPendingOotdFile(picked);
@@ -1132,6 +1219,7 @@ export function TodayScreen({
               )
                 .then(({ message }) => {
                   setRewardToast(message);
+                  playCozySparkle();
                   if (/streak|unlocked/i.test(message)) fireCozyConfetti();
                   setTimeout(() => setRewardToast(null), 5000);
                 })
@@ -1168,6 +1256,7 @@ export function TodayScreen({
               void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
                 .then(({ message }) => {
                   setRewardToast(message);
+                  playCozySparkle();
                   if (/streak|unlocked/i.test(message)) fireCozyConfetti();
                   setTimeout(() => setRewardToast(null), 5000);
                 })
@@ -1276,7 +1365,7 @@ export function TodayScreen({
       <AnimatePresence>
         {dailyQOpen && (
           <DailyQuestionSheetModal
-            todayDate={todayDate}
+            todayDate={sharedDate}
             coupleId={couple.id}
             myProfile={profile}
             partnerProfile={partner}

@@ -992,6 +992,25 @@ details.sub-panel summary {
   cursor: not-allowed;
 }
 
+.sr-only-file-input {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  left: -9999px;
+  top: 0;
+}
+
+@keyframes shimmerSlide {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 .date-label {
   font-size: 13.5px;
   font-weight: 700;

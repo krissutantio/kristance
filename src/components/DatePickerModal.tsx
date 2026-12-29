@@ -15,6 +15,7 @@ interface DatePickerModalProps {
   myTz: string;
   selectedDate: string;
   todayDate: string;
+  maxDate?: string;
   customActiveDays?: Set<string>;
   favoriteDays?: Set<string>;
   legendText?: string;
@@ -50,6 +51,7 @@ export function DatePickerModal({
   myTz,
   selectedDate,
   todayDate,
+  maxDate,
   customActiveDays,
   favoriteDays,
   legendText = 'Moments recorded',
@@ -57,7 +59,8 @@ export function DatePickerModal({
   onSelectDate,
   onClose,
 }: DatePickerModalProps) {
-  const todayYm = useMemo(() => parseYm(todayDate), [todayDate]);
+  const effectiveMaxDate = maxDate && maxDate > todayDate ? maxDate : todayDate;
+  const maxYm = useMemo(() => parseYm(effectiveMaxDate), [effectiveMaxDate]);
   const [view, setView] = useState(() => parseYm(selectedDate));
   const [fetchedActiveDays, setFetchedActiveDays] = useState<Set<string>>(() => {
     if (customActiveDays) return customActiveDays;
@@ -97,7 +100,7 @@ export function DatePickerModal({
   }, []);
 
   const isAtCurrentMonth =
-    view.year > todayYm.year || (view.year === todayYm.year && view.month >= todayYm.month);
+    view.year > maxYm.year || (view.year === maxYm.year && view.month >= maxYm.month);
 
   useEffect(() => {
     if (customActiveDays) return;
@@ -257,7 +260,7 @@ export function DatePickerModal({
                 return <span key={`b-${idx}`} className="cal-day-blank" aria-hidden="true" />;
               }
               const dateStr = cell.dateStr;
-              const isFuture = dateStr > todayDate;
+              const isFuture = dateStr > effectiveMaxDate;
               const isSelected = dateStr === selectedDate;
               const isToday = dateStr === todayDate;
               const hasMoments = activeDays.has(dateStr);

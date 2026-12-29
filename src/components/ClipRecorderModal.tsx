@@ -14,6 +14,7 @@ import {
   type CameraZoomBounds,
 } from '../lib/cameraZoom';
 import { uploadEncryptedClip } from '../lib/clipsApi';
+import { playCozyShutter } from '../lib/cozyAudio';
 import { VIDEO_PRESETS, formatBytes, pickSupportedVideoMimeType } from '../lib/media';
 import { formatError, type ClipRow } from '../lib/supabase';
 import { formatHourSlot } from '../lib/timeline';
@@ -469,6 +470,7 @@ export function ClipRecorderModal({
     startTimeRef.current = Date.now();
     setElapsedMs(0);
     setIsRecording(true);
+    playCozyShutter();
     // Call start() without timeslice so iOS writes a clean MP4 container on stop()
     recorder.start();
 

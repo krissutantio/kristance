@@ -17,6 +17,7 @@ import {
 } from '../lib/flightDetails';
 import { haversineMiles } from '../lib/memoryMap';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
+import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
 import { getLocalDateString } from '../lib/timeline';
 import {
@@ -188,6 +189,11 @@ export function VisitScreen({
     };
     void loadTodos();
 
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void loadTodos();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     const channel = supabase
       .channel(`visit-todos-${couple.id}`)
       .on(
@@ -195,7 +201,13 @@ export function VisitScreen({
         { event: 'INSERT', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
         async (payload) => {
           const decoded = await decryptTodoRow(payload.new as VisitTodoRow);
-          setTodos((prev) => (prev.some((t) => t.row.id === decoded.row.id) ? prev : [decoded, ...prev]));
+          setTodos((prev) => {
+            const next = prev.some((t) => t.row.id === decoded.row.id)
+              ? prev
+              : [decoded, ...prev];
+            writeOfflineCache(cacheKey, next.map((t) => t.row));
+            return next;
+          });
         },
       )
       .on(
@@ -203,7 +215,11 @@ export function VisitScreen({
         { event: 'UPDATE', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
         async (payload) => {
           const decoded = await decryptTodoRow(payload.new as VisitTodoRow);
-          setTodos((prev) => prev.map((t) => (t.row.id === decoded.row.id ? decoded : t)));
+          setTodos((prev) => {
+            const next = prev.map((t) => (t.row.id === decoded.row.id ? decoded : t));
+            writeOfflineCache(cacheKey, next.map((t) => t.row));
+            return next;
+          });
         },
       )
       .on(
@@ -211,13 +227,19 @@ export function VisitScreen({
         { event: 'DELETE', schema: 'public', table: 'visit_todos', filter: `couple_id=eq.${couple.id}` },
         (payload) => {
           const id = (payload.old as { id?: string }).id;
-          if (id) setTodos((prev) => prev.filter((t) => t.row.id !== id));
+          if (!id) return;
+          setTodos((prev) => {
+            const next = prev.filter((t) => t.row.id !== id);
+            writeOfflineCache(cacheKey, next.map((t) => t.row));
+            return next;
+          });
         },
       )
       .subscribe();
 
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
       void supabase?.removeChannel(channel);
     };
   }, [couple.id, decryptTodoRow]);
@@ -335,8 +357,12 @@ export function VisitScreen({
 
     setError(null);
     setRefreshingFlight(true);
-    const baseIso = visitFlight.departIso || couple.next_visit_at;
-    const lookupDate = baseIso.slice(0, 10) || getLocalDateString();
+    // Prefer local departure date so late-evening US flights never query the next UTC day
+    const baseDate =
+      visitFlight.departLocal?.slice(0, 10) ||
+      visitFlight.departIso?.slice(0, 10) ||
+      couple.next_visit_at.slice(0, 10);
+    const lookupDate = baseDate || getLocalDateString();
 
     try {
       const { flight } = await pullFlightDetails({
@@ -406,6 +432,7 @@ export function VisitScreen({
         // Ignore storage errors
       }
       onCoupleUpdated(updated);
+      void notifyPartnerActivity('visit_update');
       setEditing(false);
     } catch (err) {
       setError(formatError(err, 'Could not save visit date.'));
@@ -420,6 +447,7 @@ export function VisitScreen({
     try {
       const updated = await saveNextVisit({ nextVisitIso: null, aesKey });
       onCoupleUpdated(updated);
+      void notifyPartnerActivity('visit_update');
       setEditing(false);
     } catch (err) {
       setError(formatError(err, 'Could not clear visit date.'));
@@ -443,7 +471,11 @@ export function VisitScreen({
       });
       setTodoDraft('');
       const decoded = await decryptTodoRow(row);
-      setTodos((prev) => (prev.some((t) => t.row.id === decoded.row.id) ? prev : [decoded, ...prev]));
+      setTodos((prev) => {
+        const next = prev.some((t) => t.row.id === decoded.row.id) ? prev : [decoded, ...prev];
+        writeOfflineCache(`visit_todos:${couple.id}`, next.map((t) => t.row));
+        return next;
+      });
     } catch (err) {
       setError(formatError(err, 'Could not add checklist item.'));
     } finally {
@@ -462,7 +494,11 @@ export function VisitScreen({
         isDone: nextDone,
         userId: profile.id,
       });
-      setTodos((prev) => prev.map((t) => (t.row.id === updated.id ? { ...t, row: updated } : t)));
+      setTodos((prev) => {
+        const next = prev.map((t) => (t.row.id === updated.id ? { ...t, row: updated } : t));
+        writeOfflineCache(`visit_todos:${couple.id}`, next.map((t) => t.row));
+        return next;
+      });
     } catch (err) {
       setError(formatError(err, 'Could not update item.'));
     }
@@ -473,7 +509,11 @@ export function VisitScreen({
     try {
       await deleteVisitTodo(id);
       setConfirmDeleteTodoId(null);
-      setTodos((prev) => prev.filter((t) => t.row.id !== id));
+      setTodos((prev) => {
+        const next = prev.filter((t) => t.row.id !== id);
+        writeOfflineCache(`visit_todos:${couple.id}`, next.map((t) => t.row));
+        return next;
+      });
     } catch (err) {
       setError(formatError(err, 'Could not delete item.'));
     }

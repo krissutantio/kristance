@@ -239,3 +239,8 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
   - **OOTD retention (Option B):** Regular OOTDs auto-delete after 30 days; starred favorites remain encrypted on the server (~150 KB each; 100 favorites ≈ 15 MB).
 - **Supabase Bandwidth (5 GB/month limit):** Local device caching (Step 2+) prevents repeated downloads when replaying clips or daily vlogs.
 - **Inactivity pause:** Supabase Free pauses projects after 7 days with no activity. A plain-English restore guide will be added in Step 6.
+
+## Warm Privacy-Safe Pushes & Shared Couple Date (Wave F)
+
+- **Push notification privacy model (`supabase/functions/kristance-scheduler/index.ts`, `src/lib/promptSchedule.ts`, `src/lib/pushApi.ts`):** Partner notifications use **whitelisted event + preset enums only** (e.g. `event: 'check_in', detail: 'miss_you'` → `"Tiff is missing you ♥"`). Zero arbitrary plaintext, custom notes, captions, doodles, or media are ever sent through push payloads — all user data stays strictly `AES-GCM-256` encrypted. Partner-initiated warmth bypasses `prompts_paused` (which pauses scheduled `hourly_tick` clip reminders) while continuing to respect partner quiet hours.
+- **Canonical shared couple date (`src/lib/timeline.ts`):** `getSharedCoupleDate()` / `getSharedDayUtcBounds()` provide a single UTC `YYYY-MM-DD` anchor (matching `weeklyStats.ts`) for Daily Questions, shared 5/5 daily streak tasks, the Both-Posted bonus rolling 24h window, and the Daily Treat Basket — preventing 12-hour timezone gaps (e.g. Vietnam ↔ NYC) from splitting paired rituals across two dates, with zero SQL migrations.

@@ -15,6 +15,7 @@ import { Portal } from './Portal';
 
 interface DailyQuestionSheetModalProps {
   todayDate: string;
+  initialDate?: string;
   coupleId: string;
   myProfile: Profile;
   partnerProfile: Profile | null;
@@ -39,6 +40,7 @@ function formatHumanDate(dateStr: string, todayDate: string): string {
 
 export function DailyQuestionSheetModal({
   todayDate,
+  initialDate,
   coupleId,
   myProfile,
   partnerProfile,
@@ -50,7 +52,18 @@ export function DailyQuestionSheetModal({
   onClose,
 }: DailyQuestionSheetModalProps) {
   const [tab, setTab] = useState<'active' | 'journal'>('active');
-  const [activeDate, setActiveDate] = useState(todayDate);
+  const [activeDate, setActiveDate] = useState(initialDate ?? todayDate);
+  const prevTodayRef = useRef(todayDate);
+
+  useEffect(() => {
+    if (initialDate) {
+      setActiveDate(initialDate);
+      setTab('active');
+    } else if (prevTodayRef.current !== todayDate) {
+      setActiveDate((curr) => (curr === prevTodayRef.current ? todayDate : curr));
+    }
+    prevTodayRef.current = todayDate;
+  }, [initialDate, todayDate]);
   const [draftsByDate, setDraftsByDate] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);

@@ -545,7 +545,14 @@ export function App() {
           )}
 
           {/* Keep Today mounted so Realtime subscriptions, decrypted clips & hour selection never reset */}
-          <div
+          <motion.div
+            initial={false}
+            animate={
+              activeTab === 'today'
+                ? { opacity: 1, y: 0 }
+                : { opacity: 0, y: 6 }
+            }
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             style={{
               display: activeTab === 'today' ? 'flex' : 'none',
               flexDirection: 'column',
@@ -566,14 +573,14 @@ export function App() {
                 setActiveTab('memories');
               }}
             />
-          </div>
+          </motion.div>
 
           {activeTab !== 'today' && (
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0.88 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
             >
               {activeTab === 'pets' && (

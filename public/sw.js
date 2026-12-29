@@ -39,6 +39,7 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       tag,
+      renotify: Boolean(tag),
       data: { url: '/' },
     }),
   );

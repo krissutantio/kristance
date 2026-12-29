@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
+import { playCozyShutter } from '../lib/cozyAudio';
 import { compressImageToJpeg } from '../lib/imageCompress';
 import { formatBytes } from '../lib/media';
 import { uploadEncryptedOotd } from '../lib/ootdApi';
@@ -74,6 +75,7 @@ export function OotdComposerModal({
         localDate,
         caption,
       });
+      playCozyShutter();
       onPosted(post);
     } catch (err) {
       setError(formatError(err, 'Could not upload outfit photo.'));

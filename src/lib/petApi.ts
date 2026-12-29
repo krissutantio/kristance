@@ -37,6 +37,7 @@ import {
   type ShelfPolaroidMeta,
 } from './petLogic';
 import { MEDIA_BUCKET, supabase, type KidFedEntry, type PetStateRow } from './supabase';
+import { getSharedCoupleDate, getSharedDayUtcBounds } from './timeline';
 
 export async function ensurePetState(coupleId: string): Promise<PetStateRow> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -107,23 +108,27 @@ export async function awardClipPosted(
   if (!supabase) throw new Error('Supabase is not configured.');
 
   const current = await ensurePetState(coupleId);
+  const sharedDate = getSharedCoupleDate();
+  const { startIso, endIso } = getSharedDayUtcBounds(sharedDate);
   const clipClaim = await tryInsertRewardClaim(
     coupleId,
     buildClipClaimKey(userId, localDate, hourSlot),
   );
 
+  // Use canonical shared UTC day window so 12h-apart partners both count toward the bonus
   const { data: dayClips } = await supabase
     .from('clips')
     .select('user_id')
     .eq('couple_id', coupleId)
-    .eq('local_date', localDate);
+    .gte('recorded_at', startIso)
+    .lt('recorded_at', endIso);
 
   const uniquePosters = new Set((dayClips ?? []).map((r: { user_id: string }) => r.user_id));
   const bothPostedToday = uniquePosters.size >= 2;
 
   let canClaimBothBonus = false;
-  if (bothPostedToday && current.last_bonus_date !== localDate) {
-    const bonusClaim = await tryInsertRewardClaim(coupleId, buildBothBonusClaimKey(localDate));
+  if (bothPostedToday && current.last_bonus_date !== sharedDate) {
+    const bonusClaim = await tryInsertRewardClaim(coupleId, buildBothBonusClaimKey(sharedDate));
     canClaimBothBonus = bonusClaim === 'claimed';
   }
 
@@ -141,7 +146,7 @@ export async function awardClipPosted(
       .from('pet_state')
       .update({
         food_count: current.food_count + 5,
-        last_bonus_date: localDate,
+        last_bonus_date: sharedDate,
         last_activity_at: nowIso,
         updated_at: nowIso,
       })
@@ -162,12 +167,12 @@ export async function awardClipPosted(
     unlockedOutfits: current.unlocked_outfits ?? ['none'],
     bothPostedToday: canClaimBothBonus,
     lastBonusDate: current.last_bonus_date,
-    localDate,
+    localDate: sharedDate,
   });
 
   const taskRes = applyDailyTaskEvent({
     dailyTasks: current.daily_tasks,
-    localDate,
+    localDate: sharedDate,
     userId,
     partnerIds,
     taskType: 'clip',
@@ -217,12 +222,13 @@ export async function awardOotdPosted(
   coupleId: string,
   userId: string,
   partnerIds: string[],
-  localDate: string,
+  _localDate: string,
 ): Promise<{ message: string; state: PetStateRow }> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
   const current = await ensurePetState(coupleId);
-  const claim = await tryInsertRewardClaim(coupleId, buildOotdClaimKey(userId, localDate));
+  const sharedDate = getSharedCoupleDate();
+  const claim = await tryInsertRewardClaim(coupleId, buildOotdClaimKey(userId, sharedDate));
 
   if (claim === 'duplicate') {
     return {
@@ -237,7 +243,7 @@ export async function awardOotdPosted(
 
   const taskRes = applyDailyTaskEvent({
     dailyTasks: current.daily_tasks,
-    localDate,
+    localDate: sharedDate,
     userId,
     partnerIds,
     taskType: 'ootd',
@@ -283,13 +289,14 @@ export async function feedPetCrew(
   coupleId: string,
   userId: string,
   partnerIds: string[],
-  localDate: string,
+  _localDate: string,
   current: PetStateRow,
   pendingPets = 0,
   pendingHearts = 0,
   targetKidId?: PlushieId,
 ): Promise<{ state: PetStateRow; message: string | null; heartsEarned: number; fedCount: number }> {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const sharedDate = getSharedCoupleDate();
 
   const plan = computeFeedPlan({
     foodCount: current.food_count,
@@ -331,7 +338,7 @@ export async function feedPetCrew(
   for (let i = 0; i < feedTaskCredits; i += 1) {
     const res = applyDailyTaskEvent({
       dailyTasks: workingDailyTasks,
-      localDate,
+      localDate: sharedDate,
       userId,
       partnerIds,
       taskType: 'feed',
@@ -402,22 +409,23 @@ export async function feedPetCrew(
 
 export async function claimDailyTreatBasket(
   coupleId: string,
-  localDate: string,
+  _localDate: string,
   current: PetStateRow,
 ): Promise<{ claimed: boolean; state: PetStateRow; message: string }> {
   if (!supabase) throw new Error('Supabase is not configured.');
+  const sharedDate = getSharedCoupleDate();
 
-  const claim = await tryInsertRewardClaim(coupleId, buildDailyTreatsClaimKey(localDate));
+  const claim = await tryInsertRewardClaim(coupleId, buildDailyTreatsClaimKey(sharedDate));
   if (claim === 'duplicate') {
-    if (current.last_treat_basket_date !== localDate) {
+    if (current.last_treat_basket_date !== sharedDate) {
       await supabase
         .from('pet_state')
-        .update({ last_treat_basket_date: localDate })
+        .update({ last_treat_basket_date: sharedDate })
         .eq('couple_id', coupleId);
     }
     return {
       claimed: false,
-      state: { ...current, last_treat_basket_date: localDate },
+      state: { ...current, last_treat_basket_date: sharedDate },
       message: 'Daily Treat Basket already claimed today!',
     };
   }
@@ -427,7 +435,7 @@ export async function claimDailyTreatBasket(
     .from('pet_state')
     .update({
       food_count: current.food_count + DAILY_TREAT_BASKET_AMOUNT,
-      last_treat_basket_date: localDate,
+      last_treat_basket_date: sharedDate,
       last_activity_at: nowIso,
       updated_at: nowIso,
     })

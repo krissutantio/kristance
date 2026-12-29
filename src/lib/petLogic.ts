@@ -203,8 +203,11 @@ export function getActiveStreakDays(
   todayDate: string,
 ): number {
   if (!streakDays || streakDays <= 0 || !lastStreakDate) return 0;
+  const yesterday = previousDateString(todayDate);
+  const twoDaysAgo = previousDateString(yesterday);
   if (lastStreakDate === todayDate) return streakDays;
-  if (lastStreakDate === previousDateString(todayDate)) return streakDays;
+  // Soft 1-day grace cushion so a busy/travel day never guilt-resets a shared streak
+  if (lastStreakDate === yesterday || lastStreakDate === twoDaysAgo) return streakDays;
   // Partner in a timezone ahead of us may already have completed tomorrow's date
   if (lastStreakDate > todayDate) return streakDays;
   return 0;
@@ -284,8 +287,12 @@ export function applyDailyTaskEvent(params: {
     nextLastStreakDate !== params.localDate &&
     (!nextLastStreakDate || params.localDate > nextLastStreakDate)
   ) {
+    const yesterday = previousDateString(params.localDate);
+    const twoDaysAgo = previousDateString(yesterday);
     nextStreakDays =
-      nextLastStreakDate === previousDateString(params.localDate) ? nextStreakDays + 1 : 1;
+      nextLastStreakDate === yesterday || nextLastStreakDate === twoDaysAgo
+        ? nextStreakDays + 1
+        : 1;
     nextBestStreak = Math.max(nextBestStreak, nextStreakDays);
     nextLastStreakDate = params.localDate;
     streakIncremented = true;

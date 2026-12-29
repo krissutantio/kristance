@@ -12,6 +12,8 @@ import {
   formatSyncedHourBadge,
   getDayUtcBounds,
   getLocalDateString,
+  getSharedCoupleDate,
+  getSharedDayUtcBounds,
   getUtcHourBucket,
   shiftLocalDate,
   sortClipsChronologically,
@@ -159,4 +161,13 @@ test('formatSpelledOutDate formats full month name, day, and year cleanly', () =
   assert.equal(formatSpelledOutDate('2026-12-25T06:00:00Z', 'America/Los_Angeles'), 'December 24, 2026');
   assert.equal(formatSpelledOutDate('2026-12-25T06:00:00Z', 'America/New_York'), 'December 25, 2026');
   assert.equal(formatSpelledOutDate('invalid-date'), '');
+});
+
+test('getSharedCoupleDate and getSharedDayUtcBounds return canonical UTC day bounds', () => {
+  assert.equal(getSharedCoupleDate(new Date('2026-12-29T23:59:59Z')), '2026-12-29');
+  assert.equal(getSharedCoupleDate(new Date('2026-12-30T00:00:00Z')), '2026-12-30');
+  assert.deepEqual(getSharedDayUtcBounds('2026-12-29'), {
+    startIso: '2026-12-29T00:00:00.000Z',
+    endIso: '2026-12-30T00:00:00.000Z',
+  });
 });

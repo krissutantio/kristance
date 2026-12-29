@@ -92,6 +92,7 @@ import {
   type RoomThemeId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
+import { getSharedCoupleDate } from '../lib/timeline';
 import { useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { computeCountdownParts } from '../lib/visitOotd';
 import { IosSheet } from './IosSheet';
@@ -250,6 +251,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
   const shelfInputRef = useRef<HTMLInputElement | null>(null);
   const [panelTab, setPanelTab] = useState<PetsPanelTab>('upgrades');
   const [feedBurstKey, setFeedBurstKey] = useState(0);
+  const [lastFedPlushieId, setLastFedPlushieId] = useState<PlushieId | 'all' | null>(null);
   const [localPetBump, setLocalPetBump] = useState(0);
   const [localHeartsBump, setLocalHeartsBump] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -258,6 +260,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
   const pendingPetsRef = useRef(0);
   const pendingHeartsRef = useRef(0);
   const careFlushTimerRef = useRef<number | null>(null);
+  const lastTapSoundRef = useRef(0);
   const lastGroupTabRef = useRef<PetsPanelTab>('upgrades');
   const petStateRef = useRef<PetStateRow | null>(petState);
   petStateRef.current = petState;
@@ -379,6 +382,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         pendingPetsRef.current = 0;
         pendingHeartsRef.current = 0;
         void recordPlushieCare(couple.id, petDelta, heartDelta, latest).catch(() => {});
+        if (petDelta > 0) void trackWeeklyStat(couple.id, { cuddles: petDelta });
       }
       void supabase?.removeChannel(channel);
     };
@@ -443,6 +447,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       setLocalPetBump(0);
       setLocalHeartsBump(0);
       writeOfflineCache(cacheKey, updated);
+      setLastFedPlushieId(targetKidId ?? 'all');
       setFeedBurstKey((k) => k + 1);
       void trackWeeklyStat(couple.id, { feeds: fedCount, cuddles: petDelta });
       if (message) {
@@ -532,6 +537,11 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
 
     const awarded =
       kind === 'cuddle_bubble' ? careStats.heartsPerCuddleBubble : careStats.heartsPerTap;
+    const nowTap = Date.now();
+    if (kind === 'cuddle_bubble' || nowTap - lastTapSoundRef.current > 180) {
+      lastTapSoundRef.current = nowTap;
+      playCozyPop();
+    }
 
     pendingPetsRef.current += 1;
     pendingHeartsRef.current += awarded;
@@ -690,6 +700,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       pendingHeartsRef.current = 0;
       setLocalPetBump(0);
       setLocalHeartsBump(0);
+      if (pendingPets > 0) void trackWeeklyStat(couple.id, { cuddles: pendingPets });
       const featuredId = selectedPlushieId;
       const equipped = await updatePetLook(couple.id, {
         equipped_outfit: outfit.id,
@@ -723,15 +734,17 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         writeOfflineCache(cacheKey, updated);
       } else {
         if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+        const pendingPets = pendingPetsRef.current;
         const { state: updated, theme } = await buyRoomTheme(
           couple.id,
           themeId,
           petState,
-          pendingPetsRef.current,
+          pendingPets,
           pendingHeartsRef.current,
         );
         pendingPetsRef.current = 0;
         pendingHeartsRef.current = 0;
+        if (pendingPets > 0) void trackWeeklyStat(couple.id, { cuddles: pendingPets });
         setLocalPetBump(0);
         setLocalHeartsBump(0);
         setPetState(updated);
@@ -847,15 +860,17 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         writeOfflineCache(cacheKey, updated);
       } else {
         if (careFlushTimerRef.current !== null) window.clearTimeout(careFlushTimerRef.current);
+        const pendingPets = pendingPetsRef.current;
         const { state: updated, decor } = await buyRoomDecor(
           couple.id,
           decorId,
           petState,
-          pendingPetsRef.current,
+          pendingPets,
           pendingHeartsRef.current,
         );
         pendingPetsRef.current = 0;
         pendingHeartsRef.current = 0;
+        if (pendingPets > 0) void trackWeeklyStat(couple.id, { cuddles: pendingPets });
         setLocalPetBump(0);
         setLocalHeartsBump(0);
         setPetState(updated);
@@ -925,7 +940,8 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     kidFedAt: petState.kid_fed_at,
     nowMs,
   });
-  const canClaimTreatBasket = petState.last_treat_basket_date !== todayDate;
+  const sharedDate = getSharedCoupleDate();
+  const canClaimTreatBasket = petState.last_treat_basket_date !== sharedDate;
   const plannedCount = feedPlan.kidsToFeed.length;
   const plannedHearts = careStats.heartsPerSnack * plannedCount;
 
@@ -971,8 +987,23 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     </span>
   );
 
+  const openShelfPhotoPicker = () => {
+    if (!shelfInputRef.current) return;
+    shelfInputRef.current.value = '';
+    shelfInputRef.current.click();
+  };
+
   return (
     <>
+      {/* Always mounted outside conditional sub-tabs so Shelf Polaroid upload works from anywhere */}
+      <input
+        ref={shelfInputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only-file-input"
+        onChange={(e) => void handleShelfPhotoPick(e)}
+      />
+
       {error && (
         <div className="notice notice-danger" role="alert">
           {error}
@@ -1054,6 +1085,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           viewMode={viewMode}
           selectedId={featured.id}
           feedBurstKey={feedBurstKey}
+          lastFedPlushieId={lastFedPlushieId}
           heartsPerTap={careStats.heartsPerTap}
           heartsPerCuddleBubble={careStats.heartsPerCuddleBubble}
           heartsPerSnack={careStats.heartsPerSnack}
@@ -1471,14 +1503,6 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
               })}
             </div>
 
-            <input
-              ref={shelfInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => void handleShelfPhotoPick(e)}
-            />
-
             {unlockedDecorSet.has('bookshelf') && (
               <div className="shelf-photo-row">
                 <button
@@ -1488,7 +1512,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                   onClick={() =>
                     shelfPhotoDataUrl
                       ? setShelfPhotoSheetOpen(true)
-                      : shelfInputRef.current?.click()
+                      : openShelfPhotoPicker()
                   }
                 >
                   {shelfPhotoDataUrl ? (
@@ -1510,7 +1534,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
                     type="button"
                     className="map-action-pill"
                     disabled={shelfPhotoBusy}
-                    onClick={() => shelfInputRef.current?.click()}
+                    onClick={openShelfPhotoPicker}
                   >
                     <span>{shelfPhotoBusy ? '...' : shelfPhotoDataUrl ? 'Swap' : 'Add'}</span>
                   </button>
@@ -1578,11 +1602,16 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
             </div>
 
             <section className="card" style={{ gap: 10 }}>
+              {error && (
+                <div className="notice notice-danger" role="alert">
+                  {error}
+                </div>
+              )}
               <button
                 type="button"
                 className="btn btn-primary btn-full"
                 disabled={shelfPhotoBusy}
-                onClick={() => shelfInputRef.current?.click()}
+                onClick={openShelfPhotoPicker}
               >
                 <ImagePlus size={16} strokeWidth={2.2} aria-hidden="true" />
                 <span>

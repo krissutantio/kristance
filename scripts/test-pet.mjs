@@ -284,13 +284,22 @@ test('both-partner streak progresses across 1, 3, 5, 10, 15 days and resets afte
   assert.equal(getNextStreakOutfit(unlocked), null);
   assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-15'), 15);
   assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-16'), 15);
-  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-17'), 0);
+  // Soft 1-day grace cushion preserves streak across 1 missed day
+  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-17'), 15);
+  // Resets only after 2+ missed days
+  assert.equal(getActiveStreakDays(15, '2026-12-15', '2026-12-18'), 0);
 
-  // Skipping a day resets current streak to 1 while preserving bestStreak = 15
+  // Completing a day after 1 missed day continues the streak instead of resetting
+  const afterGrace = completeDay('2026-12-17');
+  assert.equal(afterGrace.streakIncremented, true);
+  assert.equal(afterGrace.nextStreakDays, 16);
+  assert.equal(afterGrace.nextBestStreak, 16);
+
+  // Skipping 2+ days resets current streak to 1 while preserving bestStreak = 16
   const afterGap = completeDay('2026-12-20');
   assert.equal(afterGap.streakIncremented, true);
   assert.equal(afterGap.nextStreakDays, 1);
-  assert.equal(afterGap.nextBestStreak, 15);
+  assert.equal(afterGap.nextBestStreak, 16);
 });
 
 test('Snack Shop purchases deduct snacks and validate eligibility', () => {
