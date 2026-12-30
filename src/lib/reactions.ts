@@ -18,6 +18,10 @@ export const PLUSHIE_STICKER_REACTIONS: PlushieStickerReaction[] = [
   { token: 'sticker:bows:cozy', plushieId: 'bows', label: 'Cozy' },
   { token: 'sticker:chubs:hugs', plushieId: 'chubs', label: 'Hugs' },
   { token: 'sticker:charles:cool', plushieId: 'charles', label: 'Cool' },
+  { token: 'sticker:snowy:sparkle', plushieId: 'snowy', label: 'Sparkle' },
+  { token: 'sticker:ella:sweet', plushieId: 'ella', label: 'Sweet' },
+  { token: 'sticker:pammy:snack', plushieId: 'pammy', label: 'Snack' },
+  { token: 'sticker:lanabelle:dream', plushieId: 'lanabelle', label: 'Dream' },
 ];
 
 export function parseStickerReaction(raw?: string | null): PlushieStickerReaction | null {

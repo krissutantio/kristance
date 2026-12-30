@@ -58,6 +58,7 @@ import {
   feedPetCrew,
   recordPlushieCare,
   removeShelfPolaroidPhoto,
+  savePlushieRoomSpot,
   selectRoomTheme,
   toggleRoomDecorItem,
   updatePetLook,
@@ -69,12 +70,15 @@ import {
   PET_OUTFITS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
+  ROOM_LOG_KEY,
   ROOM_THEMES,
+  appendRoomActivityLog,
   computeAwayHearts,
   computeCareStats,
   computeFeedPlan,
   computePetMood,
   formatHeartCount,
+  formatRoomLogAge,
   getCareUpgradeCost,
   getCareUpgradeLevel,
   getHungryPlushies,
@@ -84,16 +88,21 @@ import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTotalTummyBars,
+  parseRoomActivityLog,
   parseShelfPolaroidMeta,
+  parseSyncedRoomSpots,
   type CareUpgradeId,
   type KidTummyInfo,
   type PlushieId,
   type RoomDecorId,
   type RoomThemeId,
 } from '../lib/petLogic';
+import { generateAwayStory, type WindowWeatherMood } from '../lib/plushieRoom';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
 import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { computeCountdownParts } from '../lib/visitOotd';
+import { fetchCurrentWeather } from '../lib/weather';
+import { computeHeadToHead, emptyWeeklyCounts, getUtcWeekKey } from '../lib/weeklyStats';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
 import { PlushieArt } from './PlushieArt';
@@ -101,7 +110,7 @@ import { PlushieGroupPhotoModal } from './PlushieGroupPhotoModal';
 import { PlushieRoomScene, type CareInteractKind } from './PlushieRoomScene';
 import { Portal } from './Portal';
 import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
-import { trackWeeklyStat } from '../lib/weeklyStatsApi';
+import { fetchCoupleWeeklyStats, trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { GlidingTabs } from './GlidingTabs';
 
 interface PetsScreenProps {
@@ -256,6 +265,58 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
   const [localHeartsBump, setLocalHeartsBump] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [windowWeather, setWindowWeather] = useState<WindowWeatherMood>(null);
+  const [weeklyLeaderName, setWeeklyLeaderName] = useState<string | null>(null);
+  const [awayStoryDismissed, setAwayStoryDismissed] = useState(false);
+  const [footprintsExpanded, setFootprintsExpanded] = useState(false);
+
+  // Pull Open-Meteo sky mood for the room window (zero GPS — reuses saved city)
+  useEffect(() => {
+    let active = true;
+    const lat = typeof partner?.weather_lat === 'number' ? partner.weather_lat : profile.weather_lat;
+    const lon = typeof partner?.weather_lon === 'number' ? partner.weather_lon : profile.weather_lon;
+    if (typeof lat !== 'number' || typeof lon !== 'number') {
+      setWindowWeather(null);
+      return;
+    }
+    void fetchCurrentWeather(lat, lon)
+      .then((res) => {
+        if (!active || !res) return;
+        const code = res.weatherCode;
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+          setWindowWeather('snow');
+        } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+          setWindowWeather('rain');
+        } else {
+          setWindowWeather('clear');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [partner?.weather_lat, partner?.weather_lon, profile.weather_lat, profile.weather_lon]);
+
+  // Pull current week's Cozy Cup leader for the in-room golden trophy
+  useEffect(() => {
+    if (!supabase || !partner) return;
+    let active = true;
+    void fetchCoupleWeeklyStats(couple.id)
+      .then((rows) => {
+        if (!active) return;
+        const wk = getUtcWeekKey();
+        const myRow = rows.find((r) => r.week_key === wk && r.user_id === profile.id);
+        const partnerRow = rows.find((r) => r.week_key === wk && r.user_id === partner.id);
+        const h2h = computeHeadToHead(myRow ?? emptyWeeklyCounts(), partnerRow ?? emptyWeeklyCounts());
+        if (h2h.leader === 'me') setWeeklyLeaderName(profile.display_name);
+        else if (h2h.leader === 'partner') setWeeklyLeaderName(partner.display_name);
+        else setWeeklyLeaderName(null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [couple.id, profile.id, profile.display_name, partner]);
 
   const pendingPetsRef = useRef(0);
   const pendingHeartsRef = useRef(0);
@@ -668,6 +729,16 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     const nextMap: Record<string, string> = {
       ...(petState.plushie_outfits ?? {}),
       [featuredId]: outfitId,
+      [ROOM_LOG_KEY]: JSON.stringify(
+        appendRoomActivityLog(parseRoomActivityLog(petState.plushie_outfits), {
+          actor: profile.display_name,
+          text:
+            outfitId === 'none'
+              ? `undressed ${getPlushieInfo(featuredId).name}`
+              : `dressed ${getPlushieInfo(featuredId).name} in ${getOutfitInfo(outfitId).label}`,
+          at: new Date().toISOString(),
+        }),
+      ),
     };
 
     setError(null);
@@ -988,6 +1059,28 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     </span>
   );
 
+  const syncedSpots = useMemo(
+    () => parseSyncedRoomSpots(petState?.plushie_outfits, nowMs),
+    [petState?.plushie_outfits, nowMs],
+  );
+  const roomLog = useMemo(
+    () => parseRoomActivityLog(petState?.plushie_outfits),
+    [petState?.plushie_outfits],
+  );
+  const awayStory = useMemo(() => {
+    if (!petState || moodInfo.mood === 'napping') return null;
+    const lastMs = Date.parse(petState.last_activity_at || '');
+    const awayMinutes = Number.isFinite(lastMs) ? (nowMs - lastMs) / 60_000 : 99;
+    if (awayMinutes < 20) return null;
+    return generateAwayStory({
+      coupleId: couple.id,
+      dateSeed: `${todayDate}:${new Date(nowMs).getHours()}`,
+      activeDecor: petState.room_decor ?? ['fairy_lights', 'cozy_rug'],
+      partnerCity: partner?.weather_city ?? profile.weather_city,
+      weatherMood: windowWeather,
+    });
+  }, [petState, moodInfo.mood, nowMs, couple.id, todayDate, partner?.weather_city, profile.weather_city, windowWeather]);
+
   const openShelfPhotoPicker = () => {
     if (!shelfInputRef.current) return;
     shelfInputRef.current.value = '';
@@ -1079,6 +1172,17 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           </div>
         </div>
 
+        {awayStory && !awayStoryDismissed && (
+          <button
+            type="button"
+            className="room-away-story"
+            onClick={() => setAwayStoryDismissed(true)}
+          >
+            <Sparkles size={13} strokeWidth={2.2} aria-hidden="true" />
+            <span>{awayStory}</span>
+          </button>
+        )}
+
         <PlushieRoomScene
           petState={petState}
           mood={moodInfo.mood}
@@ -1097,7 +1201,32 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           partnerName={partner?.display_name}
           visitDays={visitDays}
           shelfPhotoUrl={shelfPhotoDataUrl}
+          syncedSpots={syncedSpots}
+          windowWeather={windowWeather}
+          weeklyLeaderName={weeklyLeaderName}
           onOpenShelfPolaroid={() => setShelfPhotoSheetOpen(true)}
+          onDropSpotPlaced={({ id, x, y, zone, zoneLabel }) => {
+            if (!petState) return;
+            void savePlushieRoomSpot({
+              coupleId: couple.id,
+              current: petState,
+              plushieId: id,
+              spot: {
+                x,
+                y,
+                zone,
+                by: profile.display_name,
+                at: new Date().toISOString(),
+              },
+              actorName: profile.display_name,
+              zoneLabel,
+            })
+              .then((updated) => {
+                setPetState(updated);
+                writeOfflineCache(cacheKey, updated);
+              })
+              .catch(() => {});
+          }}
           onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
@@ -1156,6 +1285,38 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}</strong></span>
           <span>Outfits: <strong>{unlockedSet.size}/{PET_OUTFITS.length}</strong></span>
         </div>
+
+        {roomLog.length > 0 && (
+          <div className="room-footprints-wrap">
+            <button
+              type="button"
+              className="room-footprints-strip"
+              aria-expanded={footprintsExpanded}
+              onClick={() => setFootprintsExpanded((v) => !v)}
+            >
+              <span className="room-footprints-text">
+                <strong>{roomLog[0].actor}</strong> {roomLog[0].text}
+              </span>
+              <span className="room-footprints-age">
+                {formatRoomLogAge(roomLog[0].at, nowMs)}
+              </span>
+            </button>
+            {footprintsExpanded && roomLog.length > 1 && (
+              <div className="room-footprints-list">
+                {roomLog.slice(1, 5).map((entry, idx) => (
+                  <div key={`${entry.at}-${idx}`} className="room-footprints-item">
+                    <span>
+                      <strong>{entry.actor}</strong> {entry.text}
+                    </span>
+                    <span className="room-footprints-age">
+                      {formatRoomLogAge(entry.at, nowMs)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <GlidingTabs

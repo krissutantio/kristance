@@ -20,12 +20,14 @@ import {
 } from 'lucide-react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { playCozyPop } from '../lib/cozyAudio';
+import { readOfflineCache } from '../lib/offlineCache';
+import { getPlushieOutfit } from '../lib/petLogic';
 import {
   PLUSHIE_STICKER_REACTIONS,
   classifyTextReaction,
   type PlushieStickerReaction,
 } from '../lib/reactions';
-import type { ClipRow } from '../lib/supabase';
+import type { ClipRow, PetStateRow } from '../lib/supabase';
 import { isHourInWakingWindow } from '../lib/promptSchedule';
 import {
   formatHourInTimezone,
@@ -148,6 +150,9 @@ export function MomentDeck({
   const [reactMenuClipId, setReactMenuClipId] = useState<string | null>(null);
   const [showStickersInMenu, setShowStickersInMenu] = useState(false);
   const [burstHearts, setBurstHearts] = useState<BurstHeart[]>([]);
+  const petCache = readOfflineCache<PetStateRow>(`pet_state:${coupleId}`);
+  const stickerOutfit = (id: PlushieStickerReaction['plushieId']) =>
+    petCache ? getPlushieOutfit(petCache, id) : 'none';
 
   // Revoke all object URLs on unmount or when key changes
   useEffect(() => {
@@ -627,7 +632,7 @@ export function MomentDeck({
                           void onQuickReact(clip, sticker.token);
                         }}
                       >
-                        <PlushieArt id={sticker.plushieId} size={22} />
+                        <PlushieArt id={sticker.plushieId} size={22} outfitId={stickerOutfit(sticker.plushieId)} />
                       </button>
                     ))}
                   </div>
@@ -676,7 +681,7 @@ export function MomentDeck({
                 >
                   {badgeItems.slice(0, 2).map((item) =>
                     item.sticker ? (
-                      <PlushieArt key={item.id} id={item.sticker.plushieId} size={14} />
+                      <PlushieArt key={item.id} id={item.sticker.plushieId} size={14} outfitId={stickerOutfit(item.sticker.plushieId)} />
                     ) : (
                       <span key={item.id}>{item.emoji ?? <Lock size={10} aria-hidden="true" />}</span>
                     ),

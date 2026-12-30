@@ -1288,3 +1288,122 @@ export function parseWatchPickMeta(
     return null;
   }
 }
+
+export const ROOM_SPOTS_KEY = '_room_spots';
+export const ROOM_LOG_KEY = '_room_log';
+export const ROOM_SPOT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+export interface SyncedRoomSpot {
+  x: number;
+  y: number;
+  zone: string;
+  by: string;
+  at: string;
+}
+
+export interface RoomActivityEntry {
+  actor: string;
+  text: string;
+  at: string;
+}
+
+export function encodeSyncedRoomSpots(
+  spots: Partial<Record<PlushieId, SyncedRoomSpot>>,
+): string {
+  const validIds = new Set(PLUSHIE_ROSTER.map((k) => k.id));
+  const clean: Record<string, SyncedRoomSpot> = {};
+  for (const [key, spot] of Object.entries(spots)) {
+    if (!validIds.has(key as PlushieId) || !spot) continue;
+    clean[key] = {
+      x: Math.round(Math.max(8, Math.min(92, spot.x)) * 10) / 10,
+      y: Math.round(Math.max(38, Math.min(93, spot.y)) * 10) / 10,
+      zone: String(spot.zone || 'floor').slice(0, 24),
+      by: String(spot.by || '').slice(0, 64),
+      at: String(spot.at || new Date().toISOString()),
+    };
+  }
+  return JSON.stringify(clean);
+}
+
+export function parseSyncedRoomSpots(
+  plushieOutfits: Record<string, string> | null | undefined,
+  nowMs: number = Date.now(),
+): Partial<Record<PlushieId, SyncedRoomSpot>> {
+  const raw = plushieOutfits?.[ROOM_SPOTS_KEY];
+  if (!raw || typeof raw !== 'string') return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, Partial<SyncedRoomSpot>>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const validIds = new Set(PLUSHIE_ROSTER.map((k) => k.id));
+    const result: Partial<Record<PlushieId, SyncedRoomSpot>> = {};
+    for (const [key, item] of Object.entries(parsed)) {
+      if (!validIds.has(key as PlushieId) || !item || typeof item !== 'object') continue;
+      if (typeof item.x !== 'number' || typeof item.y !== 'number' || typeof item.at !== 'string') {
+        continue;
+      }
+      const atMs = Date.parse(item.at);
+      if (!Number.isFinite(atMs) || nowMs - atMs > ROOM_SPOT_TTL_MS) continue;
+      result[key as PlushieId] = {
+        x: Math.max(8, Math.min(92, item.x)),
+        y: Math.max(38, Math.min(93, item.y)),
+        zone: typeof item.zone === 'string' ? item.zone.slice(0, 24) : 'floor',
+        by: typeof item.by === 'string' ? item.by.slice(0, 64) : '',
+        at: item.at,
+      };
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function parseRoomActivityLog(
+  plushieOutfits: Record<string, string> | null | undefined,
+): RoomActivityEntry[] {
+  const raw = plushieOutfits?.[ROOM_LOG_KEY];
+  if (!raw || typeof raw !== 'string') return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is RoomActivityEntry =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.actor === 'string' &&
+              typeof item.text === 'string' &&
+              typeof item.at === 'string',
+          ),
+      )
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+export function appendRoomActivityLog(
+  existing: RoomActivityEntry[],
+  entry: RoomActivityEntry,
+  maxEntries = 6,
+): RoomActivityEntry[] {
+  const clean: RoomActivityEntry = {
+    actor: entry.actor.trim().slice(0, 32) || 'Someone',
+    text: entry.text.trim().slice(0, 120),
+    at: entry.at || new Date().toISOString(),
+  };
+  return [clean, ...existing].slice(0, Math.max(1, maxEntries));
+}
+
+export function formatRoomLogAge(iso: string, nowMs: number = Date.now()): string {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const diffMin = Math.floor((nowMs - ms) / 60_000);
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'yesterday';
+  return `${diffDays}d ago`;
+}

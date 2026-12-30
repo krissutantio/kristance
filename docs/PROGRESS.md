@@ -36,6 +36,12 @@
 
 ## Changelog
 
+### 2026-12-31 — Wave H: Living Plushie Ecosystem, Smart Objects, Room Footprints & Dressed Stickers
+- **Smart Objects, 10 Personalities & Off-Screen Continuity (`src/lib/plushieRoom.ts`, `PlushieRoomScene.tsx`, `PetsScreen.tsx`):** Gave all 10 kids distinct personalities, roam speeds, and favorite active decor props; added smart drop zones for `beanbag`, `floor_pillows`, and `mini_fireplace`; added neighbor greetings when walking near another kid; added live Open-Meteo rain/snow outside the window; added contextual dialogue (visit countdown, hungry prompt, outfit compliment, weather); and added dismissible *"While you were away"* micro-stories.
+- **Synced Room Placements & Rolling Footprints (`petLogic.ts`, `petApi.ts`, `PetsScreen.tsx`):** Dragging a plushie now syncs its spot across both phones for 6 hours via `pet_state.plushie_outfits._room_spots` (**zero SQL migrations**), and room actions record into a collapsible rolling **Room Footprints** feed (`_room_log`).
+- **Tactile Care & Cozy Cup Trophy (`PlushieRoomScene.tsx`, `PetsScreen.tsx`):** Added rub-to-cuddle stroking in Close-Up, subtle hungry/zoomies animations, and a tappable golden **Cozy Cup** trophy sitting on the windowsill showing the live weekly leader.
+- **Connected Cameos & All 10 Dressed Clip Stickers (`PlushieCameo.tsx`, `reactions.ts`, `ClipViewerModal.tsx`, `MomentDeck.tsx`):** `PlushieCameo` now reflects live room mood & hunger and awards real batched hearts/cuddles (+ weekly stats) on tap. Expanded clip sticker reactions from `6 → 10` kids and rendered every sticker in its equipped outfit from `pet_state`.
+
 ### 2026-12-30 — Wave G: Live Presence, 1-Tap Heart Wave, Synced Watch Pick, Authorship Footprints & Reactions
 - **Live Presence & Broadcast (`src/lib/presence.ts`, `src/lib/useCouplePresence.ts`, `App.tsx`, `BottomTabBar.tsx`, `scripts/test-presence.mjs`):** Added Supabase Free Plan Realtime Presence + Broadcast (zero SQL migrations, \$0 cost) showing a breathing sage pill when your partner is online, a live tab indicator dot on `BottomTabBar`, and ephemeral floating Heart Wave / Poke banners with heartbeat audio (falling back to a rate-limited `quick_nudge` push if offline).
 - **1-Tap Warmth & Dynamic Visit Emphasis (`PartnerPulseStrip.tsx`, `TodayScreen.tsx`):** Separated the atmospheric pulse card into a clickable check-in surface + dedicated **1-tap Heart Wave** button on the right, added a live `Here now / In Plushies` pill, and added a tappable Boarding Pass banner chip on `Today` when reunion is `<= 3` days away.

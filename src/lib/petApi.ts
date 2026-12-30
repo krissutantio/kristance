@@ -7,8 +7,11 @@ import { notifyPartnerActivity } from './pushApi';
 import {
   DAILY_TREAT_BASKET_AMOUNT,
   MAX_TUMMY_LEVEL,
+  ROOM_LOG_KEY,
+  ROOM_SPOTS_KEY,
   SHELF_POLAROID_KEY,
   WATCH_PICK_KEY,
+  appendRoomActivityLog,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
@@ -25,10 +28,14 @@ import {
   computeShopPurchase,
   computeThemePurchase,
   encodeShelfPolaroidMeta,
+  encodeSyncedRoomSpots,
   encodeWatchPickMeta,
   getKidTummyInfo,
   getOutfitInfo,
+  getPlushieInfo,
+  parseRoomActivityLog,
   parseShelfPolaroidMeta,
+  parseSyncedRoomSpots,
   toggleActiveDecor,
   type CareUpgradeId,
   type CareUpgradeItem,
@@ -38,6 +45,7 @@ import {
   type RoomTheme,
   type RoomThemeId,
   type ShelfPolaroidMeta,
+  type SyncedRoomSpot,
   type WatchPickMeta,
 } from './petLogic';
 import { MEDIA_BUCKET, supabase, type KidFedEntry, type PetStateRow } from './supabase';
@@ -901,4 +909,57 @@ export async function saveWatchPickMeta(
     void notifyPartnerActivity('watch_pick');
   }
   return updated;
+}
+
+/**
+ * Persists a dragged plushie's room spot & appends a rolling footprint line
+ * inside pet_state.plushie_outfits (zero SQL migrations).
+ */
+export async function savePlushieRoomSpot(params: {
+  coupleId: string;
+  current: PetStateRow;
+  plushieId: PlushieId;
+  spot: SyncedRoomSpot;
+  actorName: string;
+  zoneLabel: string;
+}): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const baseOutfits = params.current.plushie_outfits ?? {};
+  const existingSpots = parseSyncedRoomSpots(baseOutfits);
+  const nextSpots: Partial<Record<PlushieId, SyncedRoomSpot>> = {
+    ...existingSpots,
+    [params.plushieId]: params.spot,
+  };
+  const kidName = getPlushieInfo(params.plushieId).name;
+  const nextLog = appendRoomActivityLog(parseRoomActivityLog(baseOutfits), {
+    actor: params.actorName,
+    text: `tucked ${kidName} on ${params.zoneLabel}`,
+    at: params.spot.at,
+  });
+  const nextOutfits: Record<string, string> = {
+    ...baseOutfits,
+    [ROOM_SPOTS_KEY]: encodeSyncedRoomSpots(nextSpots),
+    [ROOM_LOG_KEY]: JSON.stringify(nextLog),
+  };
+  return updatePetLook(params.coupleId, { plushie_outfits: nextOutfits });
+}
+
+export async function appendRoomLogEntry(params: {
+  coupleId: string;
+  current: PetStateRow;
+  actorName: string;
+  text: string;
+}): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const baseOutfits = params.current.plushie_outfits ?? {};
+  const nextLog = appendRoomActivityLog(parseRoomActivityLog(baseOutfits), {
+    actor: params.actorName,
+    text: params.text,
+    at: new Date().toISOString(),
+  });
+  const nextOutfits: Record<string, string> = {
+    ...baseOutfits,
+    [ROOM_LOG_KEY]: JSON.stringify(nextLog),
+  };
+  return updatePetLook(params.coupleId, { plushie_outfits: nextOutfits });
 }

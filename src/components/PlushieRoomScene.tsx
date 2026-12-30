@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Cookie, Heart } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { playCozyPop } from '../lib/cozyAudio';
+import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
 import {
   PLUSHIE_ROSTER,
+  getOutfitInfo,
   getPlushieInfo,
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
-  pickPlushieQuip,
   type KidTummyInfo,
   type PlushieId,
+  type SyncedRoomSpot,
   type TimeOfDayBucket,
 } from '../lib/petLogic';
 import {
-  computeVisitCountdownQuip,
+  pickContextualPlushieQuip,
   pickDropSpotQuip,
+  pickSmartRoamTarget,
   resolveRoomDropSpot,
+  type RoomDropZone,
+  type WindowWeatherMood,
 } from '../lib/plushieRoom';
 import type { PetStateRow } from '../lib/supabase';
 import { PlushieArt, SuitcaseArt } from './PlushieArt';
@@ -41,7 +45,17 @@ interface PlushieRoomSceneProps {
   partnerName?: string | null;
   visitDays?: number | null;
   shelfPhotoUrl?: string | null;
+  syncedSpots?: Partial<Record<PlushieId, SyncedRoomSpot>>;
+  windowWeather?: WindowWeatherMood;
+  weeklyLeaderName?: string | null;
   onOpenShelfPolaroid?: () => void;
+  onDropSpotPlaced?: (event: {
+    id: PlushieId;
+    x: number;
+    y: number;
+    zone: RoomDropZone;
+    zoneLabel: string;
+  }) => void;
   onStepPlushie: (delta: -1 | 1) => void;
   onCareInteract: (event: {
     id: PlushieId;
@@ -106,7 +120,11 @@ export function PlushieRoomScene({
   partnerName,
   visitDays,
   shelfPhotoUrl,
+  syncedSpots,
+  windowWeather = null,
+  weeklyLeaderName = null,
   onOpenShelfPolaroid,
+  onDropSpotPlaced,
   onStepPlushie,
   onCareInteract,
 }: PlushieRoomSceneProps) {
@@ -150,11 +168,28 @@ export function PlushieRoomScene({
   } | null>(null);
   const suppressClickIdRef = useRef<PlushieId | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const rubStateRef = useRef<{
+    active: boolean;
+    lastX: number;
+    lastY: number;
+    accumDist: number;
+    didRub: boolean;
+    lastSoundAt: number;
+  }>({ active: false, lastX: 0, lastY: 0, accumDist: 0, didRub: false, lastSoundAt: 0 });
+  const activeQuipRef = useRef(activeQuip);
+  activeQuipRef.current = activeQuip;
+  const tummyLevelsRef = useRef(tummyLevels);
+  tummyLevelsRef.current = tummyLevels;
+  const windowWeatherRef = useRef<WindowWeatherMood>(windowWeather);
+  windowWeatherRef.current = windowWeather;
   const tapSeqRef = useRef(0);
 
   const sleeping = mood === 'napping';
   const theme = getRoomThemeInfo(petState.room_theme);
   const activeDecor = new Set(petState.room_decor ?? ['fairy_lights', 'cozy_rug']);
+  const activeDecorList = [...activeDecor];
+  const activeDecorRef = useRef<string[]>(activeDecorList);
+  activeDecorRef.current = activeDecorList;
   const tod = getTimeOfDayBucket(new Date().getHours());
   const sky = skyGradient(tod, sleeping);
   const isDarkTheme =
@@ -163,6 +198,35 @@ export function PlushieRoomScene({
     theme.id === 'rainy_cabin' ||
     sleeping;
   const isRainyCabin = theme.id === 'rainy_cabin';
+  const showWindowRain = (isRainyCabin || windowWeather === 'rain') && !sleeping;
+  const showWindowSnow = windowWeather === 'snow' && !sleeping;
+
+  // Hydrate synced partner placements whenever pet_state updates live
+  useEffect(() => {
+    if (!syncedSpots) return;
+    setActors((prev) => {
+      let changed = false;
+      const next: Record<PlushieId, RoamActor> = { ...prev };
+      for (const [key, spot] of Object.entries(syncedSpots) as [PlushieId, SyncedRoomSpot][]) {
+        if (!spot || key === draggingIdRef.current) continue;
+        const curr = next[key];
+        if (!curr) continue;
+        if (Math.hypot(curr.x - spot.x, curr.y - spot.y) > 1.2) {
+          next[key] = {
+            ...curr,
+            x: spot.x,
+            y: spot.y,
+            facing: spot.x < curr.x ? -1 : 1,
+            walking: false,
+            moveDuration: 0.45,
+            placedUntil: Date.now() + 60_000,
+          };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [syncedSpots]);
 
   // Measure room stage so roaming uses GPU translate3d() pixels instead of left/top layout
   useEffect(() => {
@@ -260,47 +324,58 @@ export function PlushieRoomScene({
           const curr = next[id];
           if (!curr) continue;
 
-          let chosenX = curr.x;
-          let chosenY = curr.y;
-          let found = false;
-
-          for (let attempt = 0; attempt < 10; attempt += 1) {
-            const onCouch = Math.random() < 0.34;
-            const nx = onCouch ? 16 + Math.random() * 68 : 12 + Math.random() * 76;
-            const ny = onCouch ? 58 + Math.random() * 3.5 : 72 + Math.random() * 17;
-
-            const tooClose = PLUSHIE_ROSTER.some((other) => {
-              if (other.id === id) return false;
-              const o = next[other.id];
-              return Math.hypot((nx - o.x) * 0.9, (ny - o.y) * 1.4) < 13;
-            });
-            if (!tooClose) {
-              chosenX = nx;
-              chosenY = ny;
-              found = true;
-              break;
-            }
-          }
-
-          if (!found) continue;
-          const dist = Math.hypot(chosenX - curr.x, chosenY - curr.y);
-          const duration = Math.min(3.4, Math.max(2.0, 1.65 + dist * 0.045));
+          const target = pickSmartRoamTarget({
+            id,
+            activeDecor: activeDecorRef.current,
+            weatherMood: windowWeatherRef.current,
+            currentActors: next,
+            tummyLevel: tummyLevelsRef.current[id],
+          });
+          if (!target) continue;
+          const dist = Math.hypot(target.x - curr.x, target.y - curr.y);
+          const duration = Math.min(3.8, Math.max(1.4, (1.6 + dist * 0.045) * target.durationScale));
 
           next[id] = {
-            x: chosenX,
-            y: chosenY,
-            facing: chosenX < curr.x ? -1 : 1,
+            x: target.x,
+            y: target.y,
+            facing: target.x < curr.x ? -1 : 1,
             walking: true,
             moveDuration: duration,
           };
 
+          const arrivedX = target.x;
+          const arrivedY = target.y;
           const existingTimer = walkTimersRef.current[id];
           if (typeof existingTimer === 'number') window.clearTimeout(existingTimer);
           walkTimersRef.current[id] = window.setTimeout(() => {
-            setActors((latest) => ({
-              ...latest,
-              [id]: { ...latest[id], walking: false },
-            }));
+            setActors((latest) => {
+              const updated: Record<PlushieId, RoamActor> = {
+                ...latest,
+                [id]: { ...latest[id], walking: false },
+              };
+              // Neighbor greeting when landing near another kid
+              if (!activeQuipRef.current && Math.random() < 0.28) {
+                const neighbor = PLUSHIE_ROSTER.find(
+                  (other) =>
+                    other.id !== id &&
+                    Math.hypot(latest[other.id].x - arrivedX, latest[other.id].y - arrivedY) < 20,
+                );
+                if (neighbor) {
+                  updated[id] = {
+                    ...updated[id],
+                    facing: latest[neighbor.id].x < arrivedX ? -1 : 1,
+                  };
+                  tapSeqRef.current += 1;
+                  const gSeq = tapSeqRef.current;
+                  setActiveQuip({ id, text: `Hi ${neighbor.name}!`, key: gSeq });
+                  if (quipTimerRef.current !== null) window.clearTimeout(quipTimerRef.current);
+                  quipTimerRef.current = window.setTimeout(() => {
+                    setActiveQuip((c) => (c?.key === gSeq ? null : c));
+                  }, 2100);
+                }
+              }
+              return updated;
+            });
           }, Math.round(duration * 1000) + 60);
         }
 
@@ -417,10 +492,19 @@ export function PlushieRoomScene({
 
     const result = onCareInteract({ id, kind });
     const awarded = result?.heartsAwarded ?? heartsPerTap;
+    const outfitId = getPlushieOutfit(petState, id);
+    const outfitLabel = outfitId !== 'none' ? getOutfitInfo(outfitId).label : null;
     const quipText =
       result?.customQuip ??
-      computeVisitCountdownQuip(partnerName, visitDays, seq) ??
-      pickPlushieQuip(id, seq);
+      pickContextualPlushieQuip({
+        id,
+        seq,
+        partnerName,
+        visitDays,
+        tummyLevel: tummyLevels[id] ?? 1,
+        outfitLabel,
+        weatherMood: windowWeather,
+      });
 
     setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
     setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind }]);
@@ -434,7 +518,17 @@ export function PlushieRoomScene({
   };
 
   const handleKidPointerDown = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
-    if (viewMode !== 'group') return;
+    if (viewMode === 'closeup') {
+      rubStateRef.current = {
+        active: true,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        accumDist: 0,
+        didRub: false,
+        lastSoundAt: 0,
+      };
+      return;
+    }
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const actor = actors[id];
     dragStateRef.current = {
@@ -449,6 +543,35 @@ export function PlushieRoomScene({
   };
 
   const handleKidPointerMove = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (viewMode === 'closeup') {
+      const rub = rubStateRef.current;
+      if (!rub.active) return;
+      const step = Math.hypot(e.clientX - rub.lastX, e.clientY - rub.lastY);
+      rub.lastX = e.clientX;
+      rub.lastY = e.clientY;
+      rub.accumDist += step;
+      if (rub.accumDist >= 46) {
+        rub.accumDist = 0;
+        rub.didRub = true;
+        swipeStartRef.current = null;
+        tapSeqRef.current += 1;
+        const seq = tapSeqRef.current;
+        const res = onCareInteract({ id, kind: 'cuddle' });
+        const awarded = res?.heartsAwarded ?? heartsPerTap;
+        setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+        setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind: 'cuddle' }]);
+        const popTimer = window.setTimeout(() => {
+          setPopups((curr) => curr.filter((p) => p.key !== seq));
+        }, 900);
+        popupTimersRef.current.push(popTimer);
+        const now = Date.now();
+        if (now - rub.lastSoundAt > 240) {
+          rub.lastSoundAt = now;
+          playCozyPop();
+        }
+      }
+      return;
+    }
     const drag = dragStateRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
 
@@ -480,7 +603,7 @@ export function PlushieRoomScene({
     drag.lastX = xPct;
     drag.lastY = yPct;
 
-    const spot = resolveRoomDropSpot(xPct, yPct);
+    const spot = resolveRoomDropSpot(xPct, yPct, activeDecorRef.current);
     setDragZoneLabel(spot.zoneLabel);
     setActors((prev) => ({
       ...prev,
@@ -500,6 +623,18 @@ export function PlushieRoomScene({
     e: React.PointerEvent<HTMLButtonElement>,
     cancelled: boolean,
   ) => {
+    if (viewMode === 'closeup') {
+      const rub = rubStateRef.current;
+      rub.active = false;
+      if (rub.didRub) {
+        rub.didRub = false;
+        suppressClickIdRef.current = id;
+        window.setTimeout(() => {
+          if (suppressClickIdRef.current === id) suppressClickIdRef.current = null;
+        }, 200);
+      }
+      return;
+    }
     const drag = dragStateRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return;
     dragStateRef.current = null;
@@ -510,7 +645,7 @@ export function PlushieRoomScene({
       if (suppressClickIdRef.current === id) suppressClickIdRef.current = null;
     }, 240);
 
-    const spot = resolveRoomDropSpot(drag.lastX, drag.lastY);
+    const spot = resolveRoomDropSpot(drag.lastX, drag.lastY, activeDecorRef.current);
     setDraggingId(null);
     setDragZoneLabel(null);
     setActors((prev) => ({
@@ -521,7 +656,7 @@ export function PlushieRoomScene({
         y: spot.y,
         walking: false,
         moveDuration: 0.22,
-        placedUntil: Date.now() + 22_000,
+        placedUntil: Date.now() + 60_000,
       },
     }));
 
@@ -531,6 +666,13 @@ export function PlushieRoomScene({
       setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
       playCozyPop();
       showSpeechQuip(id, pickDropSpotQuip(spot.zone, seq), seq);
+      onDropSpotPlaced?.({
+        id,
+        x: spot.x,
+        y: spot.y,
+        zone: spot.zone,
+        zoneLabel: spot.zoneLabel,
+      });
     }
   };
 
@@ -571,11 +713,12 @@ export function PlushieRoomScene({
       ? `${(4.8 + (staggerIdx % 3) * 0.35).toFixed(2)}s`
       : `${(3.5 + (staggerIdx % 4) * 0.28).toFixed(2)}s`;
 
+    const tummyLv = tummyLevels[id] ?? 1;
     return (
       <motion.button
         key={id}
         type="button"
-        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'} ${isDragging ? 'is-dragging' : ''}`}
+        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'} ${isDragging ? 'is-dragging' : ''} ${!sleeping && tummyLv === 0 ? 'is-hungry' : ''} ${!sleeping && tummyLv === 3 ? 'is-zoomies' : ''}`}
         aria-label={
           activeNeed === 'cuddle'
             ? `Cuddle ${info.name} for bonus hearts`
@@ -786,8 +929,8 @@ export function PlushieRoomScene({
           )}
           <line x1="44" y1="2" x2="44" y2="66" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
           <line x1="2" y1="35" x2="86" y2="35" stroke={isDarkTheme ? '#7B7487' : '#CBB4A2'} strokeWidth="2.5" />
-          {isRainyCabin && !sleeping && (
-            <g stroke="#DCE8F2" strokeWidth="1.2" strokeLinecap="round" opacity="0.65">
+          {showWindowRain && (
+            <g className="room-window-rain" stroke="#DCE8F2" strokeWidth="1.2" strokeLinecap="round" opacity="0.68">
               <line x1="16" y1="10" x2="11" y2="24" />
               <line x1="34" y1="18" x2="29" y2="32" />
               <line x1="58" y1="12" x2="53" y2="26" />
@@ -796,8 +939,27 @@ export function PlushieRoomScene({
               <line x1="64" y1="42" x2="59" y2="56" />
             </g>
           )}
+          {showWindowSnow && (
+            <g className="room-window-snow" fill="#FFFFFF" opacity="0.88">
+              <circle cx="18" cy="14" r="1.8" />
+              <circle cx="38" cy="24" r="1.4" />
+              <circle cx="62" cy="16" r="1.9" />
+              <circle cx="72" cy="36" r="1.5" />
+              <circle cx="24" cy="48" r="1.6" />
+              <circle cx="52" cy="52" r="1.3" />
+            </g>
+          )}
           <rect x="-5" y="66" width="98" height="6" rx="3" fill={isDarkTheme ? '#6B6275' : '#DEC8B6'} />
         </g>
+
+        {weeklyLeaderName && (
+          <g transform="translate(142, 74)">
+            <path d="M5 4 H19 V10 C19 14.5 15.5 16.5 12 16.5 C8.5 16.5 5 14.5 5 10 Z" fill="#F2C14E" stroke="#C59227" strokeWidth="1" />
+            <path d="M5 6 H2.5 C2.5 9.5 3.6 11 5.5 11.2 M19 6 H21.5 C21.5 9.5 20.4 11 18.5 11.2" fill="none" stroke="#C59227" strokeWidth="1.2" />
+            <rect x="10.2" y="16" width="3.6" height="3.2" fill="#D4A130" />
+            <rect x="7" y="19" width="10" height="2.4" rx="1" fill="#B5841F" />
+          </g>
+        )}
 
         {activeDecor.has('cookie_jar') && (
           <g transform="translate(194, 72)">
@@ -1031,6 +1193,20 @@ export function PlushieRoomScene({
           className="room-shelf-polaroid-hit"
           aria-label="Customize Polaroid on shelf"
           onClick={onOpenShelfPolaroid}
+        />
+      )}
+
+      {weeklyLeaderName && (
+        <button
+          type="button"
+          className="room-trophy-hit"
+          aria-label={`Cozy Cup leader: ${weeklyLeaderName}`}
+          onClick={() => {
+            tapSeqRef.current += 1;
+            const seq = tapSeqRef.current;
+            playCozyChime();
+            showSpeechQuip(selectedId, `Cozy Cup leader: ${weeklyLeaderName}!`, seq);
+          }}
         />
       )}
 

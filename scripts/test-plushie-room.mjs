@@ -3,9 +3,13 @@ import test from 'node:test';
 import { PLUSHIE_ROSTER } from '../src/lib/petLogic.ts';
 import {
   GROUP_PHOTO_SLOTS,
+  PLUSHIE_PERSONALITIES,
   clampGroupPhotoCoords,
   computeVisitCountdownQuip,
+  generateAwayStory,
+  pickContextualPlushieQuip,
   pickDropSpotQuip,
+  pickSmartRoamTarget,
   resolveRoomDropSpot,
 } from '../src/lib/plushieRoom.ts';
 
@@ -85,4 +89,46 @@ test('clampGroupPhotoCoords keeps dragged plushies inside the 360x272 frame', ()
     x: 180,
     y: 200,
   });
+});
+
+test('smart decor drop zones, personalities, roaming, contextual quips, and away stories work cleanly', () => {
+  const bean = resolveRoomDropSpot(85, 78, ['beanbag']);
+  assert.equal(bean.zone, 'beanbag');
+  assert.equal(bean.zoneLabel, 'the cozy beanbag');
+
+  const hearth = resolveRoomDropSpot(85, 58, ['mini_fireplace']);
+  assert.equal(hearth.zone, 'hearth');
+
+  const pillows = resolveRoomDropSpot(14, 78, ['floor_pillows']);
+  assert.equal(pillows.zone, 'pillows');
+
+  assert.equal(Object.keys(PLUSHIE_PERSONALITIES).length, 10);
+  const actors = Object.fromEntries(PLUSHIE_ROSTER.map((k, i) => [k.id, { x: 12 + i * 8, y: 80 }]));
+  const target = pickSmartRoamTarget({
+    id: 'charles',
+    activeDecor: ['record_player', 'beanbag'],
+    weatherMood: 'rain',
+    currentActors: actors,
+    tummyLevel: 3,
+    rand: () => 0.1,
+  });
+  assert.ok(target);
+  assert.ok(target.durationScale < 1);
+
+  assert.ok(
+    pickContextualPlushieQuip({ id: 'rogers', seq: 2, tummyLevel: 0 }).includes('rumbling'),
+  );
+  assert.ok(
+    pickContextualPlushieQuip({ id: 'rogers', seq: 1, tummyLevel: 2, outfitLabel: 'Frog Hat' }).includes('Frog Hat'),
+  );
+
+  const story = generateAwayStory({
+    coupleId: 'c1',
+    dateSeed: '2026-12-30:2',
+    activeDecor: ['mini_fireplace', 'record_player'],
+    partnerCity: 'New York, NY',
+    weatherMood: 'rain',
+  });
+  assert.ok(story.includes('New York'));
+  assert.ok(story.length > 20);
 });

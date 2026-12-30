@@ -63,7 +63,7 @@ Synthesized from the 6 core liveliness & engagement audits (autonomous plushie l
 - **Shared Authorship & Synced Picks:** Sync Watch Queue `"Tonight's Pick"` across both phones + push notification; show `Added by / Checked by` badges on Visit Checklist & Memory Map; subtle partner-activity cues on `BottomTabBar`.
 - **Close Dead-End Loops:** Add reactions on unsealed Daily Q answers, Doodles, and Memory Map pins; `"Doodle Back"` reply layer; reply-with-clip for offset timezones.
 
-### Wave H — Living Plushie Ecosystem (Smart Objects, Off-Screen Stories & Room Footprints)
+### Wave H — Living Plushie Ecosystem (Smart Objects, Off-Screen Stories & Room Footprints) *(Done ✅)*
 - **Synced Placements & Room Activity Feed:** Persist plushie placements and a rolling Room Activity Feed (*"Kris tucked Rogers by the stove · 12m ago"*) inside `pet_state` JSONB (zero SQL migrations).
 - **Personalities & Smart Objects:** Distinct kid personalities, decor-driven behaviors across all 14 props (gathering by stove/fireplace, napping on beanbag, dancing by record player, watching live Open-Meteo weather out the window, greeting neighbors), and off-screen *"While You Were Away"* micro-stories.
 - **Deeper Tactile Care & True Cross-App Cameos:** Continuous rub/stroke cuddle gesture in Close-Up, distinct hungry vs. zoomies animations, physical Weekly Cozy Cup trophy in the room, real heart-granting `PlushieCameo`, and equipped outfits on all 10 clip reaction stickers.

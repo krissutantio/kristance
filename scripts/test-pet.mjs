@@ -5,9 +5,13 @@ import {
   PLUSHIE_QUIPS,
   PLUSHIE_ROSTER,
   ROOM_DECOR_ITEMS,
+  ROOM_LOG_KEY,
+  ROOM_SPOTS_KEY,
+  ROOM_SPOT_TTL_MS,
   ROOM_THEMES,
   SHELF_POLAROID_KEY,
   WATCH_PICK_KEY,
+  appendRoomActivityLog,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
@@ -27,8 +31,10 @@ import {
   computeThemePurchase,
   countWellFedPlushies,
   encodeShelfPolaroidMeta,
+  encodeSyncedRoomSpots,
   encodeWatchPickMeta,
   formatHeartCount,
+  formatRoomLogAge,
   getActiveStreakDays,
   getCareUpgradeCost,
   getHungryPlushies,
@@ -38,7 +44,9 @@ import {
   getPlushieOutfit,
   getRoomThemeInfo,
   getTimeOfDayBucket,
+  parseRoomActivityLog,
   parseShelfPolaroidMeta,
+  parseSyncedRoomSpots,
   parseWatchPickMeta,
   getTotalTummyBars,
   getWellFedHoursLeft,
@@ -634,4 +642,28 @@ test('Watch Queue Tonight Pick metadata encodes and parses inside plushie_outfit
   });
   assert.equal(parseWatchPickMeta({ [WATCH_PICK_KEY]: '{bad-json' }), null);
   assert.equal(parseWatchPickMeta({}), null);
+});
+
+test('synced room spots TTL pruning and rolling room activity log helpers work cleanly', () => {
+  const now = Date.parse('2026-12-30T12:00:00Z');
+  const freshIso = new Date(now - 60_000).toISOString();
+  const staleIso = new Date(now - ROOM_SPOT_TTL_MS - 10_000).toISOString();
+  const encoded = encodeSyncedRoomSpots({
+    rogers: { x: 84, y: 76, zone: 'beanbag', by: 'Tiff', at: freshIso },
+    ellie: { x: 20, y: 60, zone: 'couch', by: 'kris', at: staleIso },
+  });
+  const parsed = parseSyncedRoomSpots({ [ROOM_SPOTS_KEY]: encoded }, now);
+  assert.ok(parsed.rogers);
+  assert.equal(parsed.rogers.zone, 'beanbag');
+  assert.equal(parsed.ellie, undefined);
+
+  let log = [];
+  for (let i = 1; i <= 8; i += 1) {
+    log = appendRoomActivityLog(log, { actor: 'Tiff', text: `action ${i}`, at: freshIso });
+  }
+  assert.equal(log.length, 6);
+  assert.equal(log[0].text, 'action 8');
+  assert.equal(parseRoomActivityLog({ [ROOM_LOG_KEY]: JSON.stringify(log) }).length, 6);
+  assert.equal(formatRoomLogAge(freshIso, now), '1m ago');
+  assert.equal(formatRoomLogAge(new Date(now - 5000).toISOString(), now), 'just now');
 });

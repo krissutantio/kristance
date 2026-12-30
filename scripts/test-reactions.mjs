@@ -11,11 +11,14 @@ import {
 } from '../src/lib/reactions.ts';
 
 test('parseStickerReaction recognizes valid tokens and ignores plain emojis or bad tokens', () => {
-  assert.equal(PLUSHIE_STICKER_REACTIONS.length, 6);
+  assert.equal(PLUSHIE_STICKER_REACTIONS.length, 10);
   const rogers = parseStickerReaction('sticker:rogers:yay');
   assert.ok(rogers);
   assert.equal(rogers.plushieId, 'rogers');
   assert.equal(rogers.label, 'Yay!');
+  const snowy = parseStickerReaction('sticker:snowy:sparkle');
+  assert.ok(snowy);
+  assert.equal(snowy.plushieId, 'snowy');
 
   assert.equal(parseStickerReaction('❤️'), null);
   assert.equal(parseStickerReaction('sticker:unknown:foo'), null);

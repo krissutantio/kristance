@@ -38,6 +38,8 @@ import {
   saveBlobToDevice,
 } from '../lib/media';
 import { notifyPartnerActivity } from '../lib/pushApi';
+import { readOfflineCache } from '../lib/offlineCache';
+import { getPlushieOutfit } from '../lib/petLogic';
 import {
   MAX_CLIP_REPLY_LENGTH,
   PLUSHIE_STICKER_REACTIONS,
@@ -45,7 +47,7 @@ import {
   encodeClipReply,
   type PlushieStickerReaction,
 } from '../lib/reactions';
-import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
+import { formatError, type ClipReactionRow, type ClipRow, type PetStateRow, type Profile } from '../lib/supabase';
 import { formatClipTimestampForViewer } from '../lib/timeline';
 import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { PlushieArt } from './PlushieArt';
@@ -924,6 +926,9 @@ export function ClipViewerModal({
   const latestReply = textReplies.length > 0 ? textReplies[textReplies.length - 1] : null;
   const hasTrimmedReply = replyText.trim().length > 0;
   const currentBlobReady = blobMapRef.current.has(currentClip.id);
+  const petCache = readOfflineCache<PetStateRow>(`pet_state:${coupleId}`);
+  const stickerOutfit = (id: PlushieStickerReaction['plushieId']) =>
+    petCache ? getPlushieOutfit(petCache, id) : 'none';
 
   return (
     <Portal>
@@ -1159,7 +1164,7 @@ export function ClipViewerModal({
                   >
                     {reactFeedback.sticker ? (
                       <span className="story-react-pop-sticker">
-                        <PlushieArt id={reactFeedback.sticker.plushieId} size={46} />
+                        <PlushieArt id={reactFeedback.sticker.plushieId} size={46} outfitId={stickerOutfit(reactFeedback.sticker.plushieId)} />
                         <span>{reactFeedback.sticker.label}</span>
                       </span>
                     ) : (
@@ -1195,7 +1200,7 @@ export function ClipViewerModal({
                     <span className="story-activity-badges">
                       {badgeReactions.slice(0, 4).map((item) =>
                         item.kind === 'sticker' && item.sticker ? (
-                          <PlushieArt key={item.row.id} id={item.sticker.plushieId} size={18} />
+                          <PlushieArt key={item.row.id} id={item.sticker.plushieId} size={18} outfitId={stickerOutfit(item.sticker.plushieId)} />
                         ) : (
                           <span key={item.row.id}>{item.emoji ?? <Lock size={12} aria-hidden="true" />}</span>
                         ),
@@ -1262,7 +1267,7 @@ export function ClipViewerModal({
                         className="story-sticker-btn"
                         onClick={() => void handleSendReactionPayload(sticker.token, true)}
                       >
-                        <PlushieArt id={sticker.plushieId} size={26} />
+                        <PlushieArt id={sticker.plushieId} size={26} outfitId={stickerOutfit(sticker.plushieId)} />
                         <span>{sticker.label}</span>
                       </button>
                     ))}
@@ -1414,7 +1419,7 @@ export function ClipViewerModal({
                                   >
                                     {item.kind === 'sticker' && item.sticker ? (
                                       <span className="inline-icon" style={{ gap: 4 }}>
-                                        <PlushieArt id={item.sticker.plushieId} size={24} />
+                                        <PlushieArt id={item.sticker.plushieId} size={24} outfitId={stickerOutfit(item.sticker.plushieId)} />
                                         <span>{item.sticker.label}</span>
                                       </span>
                                     ) : (
