@@ -92,8 +92,7 @@ import {
   type RoomThemeId,
 } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
-import { getSharedCoupleDate } from '../lib/timeline';
-import { useLiveTodayDate } from '../lib/useLiveTodayDate';
+import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { computeCountdownParts } from '../lib/visitOotd';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
@@ -226,7 +225,8 @@ function DecorGlyph({ id }: { id: RoomDecorId }) {
 
 export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps) {
   const cacheKey = `pet_state:${couple.id}`;
-  const todayDate = useLiveTodayDate();
+  const liveMyTz = useLiveDeviceTimezone();
+  const todayDate = useLiveCoupleDate(liveMyTz, partner?.timezone);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
@@ -442,6 +442,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         petDelta,
         heartDelta,
         targetKidId,
+        [liveMyTz, partner?.timezone],
       );
       setPetState(updated);
       setLocalPetBump(0);
@@ -479,6 +480,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         couple.id,
         todayDate,
         petState,
+        [liveMyTz, partner?.timezone],
       );
       setPetState(updated);
       writeOfflineCache(cacheKey, updated);
@@ -940,8 +942,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
     kidFedAt: petState.kid_fed_at,
     nowMs,
   });
-  const sharedDate = getSharedCoupleDate();
-  const canClaimTreatBasket = petState.last_treat_basket_date !== sharedDate;
+  const canClaimTreatBasket = petState.last_treat_basket_date !== todayDate;
   const plannedCount = feedPlan.kidsToFeed.length;
   const plannedHearts = careStats.heartsPerSnack * plannedCount;
 

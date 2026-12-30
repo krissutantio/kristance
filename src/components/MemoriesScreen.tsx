@@ -16,8 +16,7 @@ import {
   type DoodleRow,
   type Profile,
 } from '../lib/supabase';
-import { getSharedCoupleDate } from '../lib/timeline';
-import { useLiveTodayDate } from '../lib/useLiveTodayDate';
+import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DoodleCanvas } from './DoodleCanvas';
@@ -58,9 +57,8 @@ export function MemoriesScreen({
   onTabChange,
 }: MemoriesScreenProps) {
   const [tab, setTab] = useState<MemoriesSubTab>(initialTab);
-  const localTodayDate = useLiveTodayDate();
-  const sharedDate = getSharedCoupleDate();
-  void localTodayDate; // Keeps date live across midnight
+  const liveMyTz = useLiveDeviceTimezone();
+  const sharedDate = useLiveCoupleDate(liveMyTz, partner?.timezone);
   const partnerName = partner?.display_name ?? 'Partner';
 
   // Sync external navigation jumps (e.g., from Today → "View outfits" / "Doodles")

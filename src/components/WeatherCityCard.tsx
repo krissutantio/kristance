@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { CloudSun, MapPin, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CloudSun, MapPin, Plane, Search, X } from 'lucide-react';
 import { updateMyWeatherSettings } from '../lib/pulseApi';
 import { formatError, type Profile } from '../lib/supabase';
+import { getTimezoneOffsetMinutes, inferCityFromTimezone } from '../lib/timeline';
+import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { searchCities, type CityOption } from '../lib/weather';
 
 interface WeatherCityCardProps {
@@ -17,6 +19,61 @@ export function WeatherCityCard({ profile, onUpdated }: WeatherCityCardProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const liveTz = useLiveDeviceTimezone();
+  const [dismissedTz, setDismissedTz] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('kristance_dismiss_tz_city');
+    } catch {
+      return null;
+    }
+  });
+
+  // Zero-GPS travel detection: suggest updating weather city when phone timezone jumps > 2.5h from saved city
+  const suggestedCity = useMemo(() => {
+    if (!liveTz || dismissedTz === liveTz) return null;
+    const inferred = inferCityFromTimezone(liveTz);
+    if (!inferred) return null;
+    const saved = (profile.weather_city || '').toLowerCase();
+    if (saved.includes(inferred.toLowerCase())) return null;
+    if (typeof profile.weather_lon === 'number') {
+      const approxCityOffsetH = profile.weather_lon / 15;
+      const liveOffsetH = getTimezoneOffsetMinutes(liveTz) / 60;
+      const rawDiff = Math.abs(liveOffsetH - approxCityOffsetH);
+      const wrapDiff = Math.min(rawDiff, 24 - rawDiff);
+      if (wrapDiff <= 2.5) return null;
+    } else if (profile.weather_city) {
+      return null;
+    }
+    return inferred;
+  }, [liveTz, dismissedTz, profile.weather_city, profile.weather_lon]);
+
+  const handleUseSuggestedCity = async () => {
+    if (!suggestedCity) return;
+    setError(null);
+    setMessage(null);
+    setQuery(suggestedCity);
+    setSearching(true);
+    try {
+      const found = await searchCities(suggestedCity);
+      setResults(found);
+      if (found.length === 0) {
+        setMessage(`No exact match for ${suggestedCity} — try searching your city below.`);
+      }
+    } catch (err) {
+      setError(formatError(err, 'Could not look up that city right now.'));
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleDismissSuggestedCity = () => {
+    setDismissedTz(liveTz);
+    try {
+      window.localStorage.setItem('kristance_dismiss_tz_city', liveTz);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const handleSearch = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -48,7 +105,6 @@ export function WeatherCityCard({ profile, onUpdated }: WeatherCityCardProps) {
         lat: city.lat,
         lon: city.lon,
         tempUnit: unit,
-        timezone: city.timezone ?? null,
       });
       setResults([]);
       setQuery('');
@@ -126,10 +182,36 @@ export function WeatherCityCard({ profile, onUpdated }: WeatherCityCardProps) {
       </div>
       <div className="diag-row" style={{ paddingTop: 0 }}>
         <span className="diag-key">Your time zone</span>
-        <span className="diag-val">
-          {profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
-        </span>
+        <span className="diag-val">{liveTz}</span>
       </div>
+
+      {suggestedCity && (
+        <div className="notice notice-amber" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="inline-icon" style={{ gap: 6 }}>
+            <Plane size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>
+              Looks like you&apos;re in <strong>{suggestedCity}</strong> — update your weather city?
+            </span>
+          </span>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={searching || saving}
+              onClick={() => void handleUseSuggestedCity()}
+            >
+              Find {suggestedCity}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleDismissSuggestedCity}
+            >
+              Keep {profile.weather_city ? profile.weather_city.split(',')[0] : 'current'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="segmented" role="tablist" aria-label="Temperature unit">
         <button

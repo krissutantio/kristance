@@ -24,6 +24,8 @@ import {
   type WeatherIconKey,
 } from '../lib/pulse';
 import type { Profile } from '../lib/supabase';
+import { formatTimezoneDelta } from '../lib/timeline';
+import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { fetchCurrentWeather, type CachedWeather } from '../lib/weather';
 
 interface PartnerPulseStripProps {
@@ -73,6 +75,7 @@ export function PartnerPulseStrip({
 }: PartnerPulseStripProps) {
   const [now, setNow] = useState(() => new Date());
   const [weather, setWeather] = useState<CachedWeather | null>(null);
+  const liveMyTz = useLiveDeviceTimezone();
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -103,6 +106,10 @@ export function PartnerPulseStrip({
     partner.sleep_hour ?? 22,
     now,
   );
+  const tzDelta = formatTimezoneDelta(liveMyTz, partner.timezone, now);
+  const partnerClockLabel = tzDelta.partnerDifferentDay
+    ? `${tzDelta.partnerWeekdayShort} ${partnerClock.timeText}`
+    : partnerClock.timeText;
   const unit = myProfile.temp_unit === 'C' ? 'C' : 'F';
   const weatherInfo = weather ? describeWeatherCode(weather.weatherCode, weather.isDay) : null;
   const checkinPreset = freshPartnerCheckin ? getCheckinPreset(freshPartnerCheckin.kind) : null;
@@ -128,7 +135,11 @@ export function PartnerPulseStrip({
         <div className="pulse-strip-top">
           <span className="pulse-name">{partner.display_name}</span>
           <span className="pulse-dot" aria-hidden="true">·</span>
-          <span className="pulse-clock">{partnerClock.timeText}</span>
+          <span className="pulse-clock">{partnerClockLabel}</span>
+
+          {!tzDelta.isSameZone && (
+            <span className="pulse-meta-pill">{tzDelta.label}</span>
+          )}
 
           {partnerClock.isQuietHours ? (
             <span className="pulse-meta-pill quiet">

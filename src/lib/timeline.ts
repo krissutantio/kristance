@@ -224,6 +224,80 @@ export function getDayUtcBounds(localDate: string, timeZone: string): DayUtcBoun
   };
 }
 
+const COUPLE_DAY_ROLLOVER_MINUTES = 3 * 60; // 3:00 AM at the symmetric midpoint offset
+
+export function getTimezoneOffsetMinutes(timeZone: string, date: Date = new Date()): number {
+  const safeTz = (timeZone || '').trim() || 'UTC';
+  try {
+    const parts = getTzParts(date.getTime(), safeTz);
+    const localAsUtc = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second,
+      0,
+    );
+    return Math.round((localAsUtc - date.getTime()) / 60_000);
+  } catch {
+    return 0;
+  }
+}
+
+function getLocalYmdInTz(utcMs: number, timeZone: string): string {
+  try {
+    const p = getTzParts(utcMs, timeZone);
+    return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  } catch {
+    return new Date(utcMs).toISOString().slice(0, 10);
+  }
+}
+
+function getShortWeekdayInTz(utcMs: number, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+    }).format(new Date(utcMs));
+  } catch {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      weekday: 'short',
+    }).format(new Date(utcMs));
+  }
+}
+
+/**
+ * Computes a 100% symmetric midpoint UTC offset in minutes between two partner time zones.
+ * f(tzA, tzB) === f(tzB, tzA), using the shortest arc across the Pacific dateline when span > 12h.
+ */
+export function computeCoupleMidpointOffsetMinutes(
+  tzA?: string | null,
+  tzB?: string | null,
+  date: Date = new Date(),
+): number {
+  const a = (tzA ?? '').trim();
+  const b = (tzB ?? '').trim();
+  if (!a && !b) return 0;
+  if (!a) return getTimezoneOffsetMinutes(b, date);
+  if (!b || a === b) return getTimezoneOffsetMinutes(a, date);
+
+  const offA = getTimezoneOffsetMinutes(a, date);
+  const offB = getTimezoneOffsetMinutes(b, date);
+  const minOff = Math.min(offA, offB);
+  const maxOff = Math.max(offA, offB);
+  const span = maxOff - minOff;
+
+  if (span <= 720) {
+    return Math.round((minOff + maxOff) / 2);
+  }
+
+  // Cross-Pacific shortest arc (e.g. Tokyo +540 & LA -480 are 7h apart via dateline, not 17h)
+  const raw = Math.round((minOff + maxOff + 1440) / 2);
+  return raw > 720 ? raw - 1440 : raw;
+}
+
 export function formatHourInTimezone(
   utcMs: number,
   timeZone: string,
@@ -266,10 +340,128 @@ export function formatSyncedHourBadge(
     return { primary: mine.hourLabel, secondary: null };
   }
 
+  const myYmd = getLocalYmdInTz(utcMs, myTz);
+  const theirYmd = getLocalYmdInTz(utcMs, partnerTz!);
+  const weekdayPrefix = theirYmd !== myYmd ? `${getShortWeekdayInTz(utcMs, partnerTz!)} ` : '';
+
   return {
     primary: mine.tzShort ? `${mine.hourLabel} ${mine.tzShort}` : mine.hourLabel,
-    secondary: theirs.tzShort ? `${theirs.hourLabel} ${theirs.tzShort}` : theirs.hourLabel,
+    secondary: `${weekdayPrefix}${theirs.tzShort ? `${theirs.hourLabel} ${theirs.tzShort}` : theirs.hourLabel}`,
   };
+}
+
+export function formatTimezoneDelta(
+  myTz: string,
+  partnerTz?: string | null,
+  now: Date = new Date(),
+): {
+  diffMinutes: number;
+  label: string;
+  isSameZone: boolean;
+  partnerDifferentDay: boolean;
+  partnerWeekdayShort: string;
+} {
+  const safeMyTz = (myTz || '').trim() || 'UTC';
+  const safePartnerTz = (partnerTz ?? '').trim();
+  if (!safePartnerTz) {
+    return {
+      diffMinutes: 0,
+      label: 'Same time',
+      isSameZone: true,
+      partnerDifferentDay: false,
+      partnerWeekdayShort: getShortWeekdayInTz(now.getTime(), safeMyTz),
+    };
+  }
+
+  const myOff = getTimezoneOffsetMinutes(safeMyTz, now);
+  const partnerOff = getTimezoneOffsetMinutes(safePartnerTz, now);
+  const diffMinutes = partnerOff - myOff;
+  const myYmd = getLocalYmdInTz(now.getTime(), safeMyTz);
+  const partnerYmd = getLocalYmdInTz(now.getTime(), safePartnerTz);
+  const partnerDifferentDay = partnerYmd !== myYmd;
+  const partnerWeekdayShort = getShortWeekdayInTz(now.getTime(), safePartnerTz);
+
+  if (diffMinutes === 0) {
+    return {
+      diffMinutes: 0,
+      label: 'Same time',
+      isSameZone: true,
+      partnerDifferentDay,
+      partnerWeekdayShort,
+    };
+  }
+
+  const absHours = Math.abs(diffMinutes) / 60;
+  const formattedHours = Number.isInteger(absHours)
+    ? String(absHours)
+    : absHours.toFixed(1).replace(/\.0$/, '');
+  const direction = diffMinutes > 0 ? 'ahead' : 'behind';
+
+  return {
+    diffMinutes,
+    label: `${formattedHours}h ${direction}`,
+    isSameZone: false,
+    partnerDifferentDay,
+    partnerWeekdayShort,
+  };
+}
+
+export function formatClipTimestampForViewer(
+  recordedAtIso: string,
+  myTz: string,
+  partnerTz?: string | null,
+): {
+  spelledDate: string;
+  myTime: string;
+  partnerTime: string | null;
+  isDifferentZone: boolean;
+} {
+  const dt = new Date(recordedAtIso);
+  if (Number.isNaN(dt.getTime())) {
+    return { spelledDate: '', myTime: '', partnerTime: null, isDifferentZone: false };
+  }
+  const safeMyTz = (myTz || '').trim() || 'UTC';
+  const safePartnerTz = (partnerTz ?? '').trim();
+  const utcMs = dt.getTime();
+  const spelledDate = formatSpelledOutDate(recordedAtIso, safeMyTz);
+
+  const delta = safePartnerTz ? formatTimezoneDelta(safeMyTz, safePartnerTz, dt) : null;
+  const isDifferentZone = Boolean(delta && !delta.isSameZone);
+
+  const formatTimeWithTz = (tz: string, includeTz: boolean): string => {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hour: 'numeric',
+        minute: '2-digit',
+        ...(includeTz ? { timeZoneName: 'short' } : {}),
+      }).format(dt);
+    } catch {
+      return dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+  };
+
+  const myTime = formatTimeWithTz(safeMyTz, isDifferentZone);
+  if (!isDifferentZone || !safePartnerTz) {
+    return { spelledDate, myTime, partnerTime: null, isDifferentZone: false };
+  }
+
+  const myYmd = getLocalYmdInTz(utcMs, safeMyTz);
+  const partnerYmd = getLocalYmdInTz(utcMs, safePartnerTz);
+  const weekdayPrefix = partnerYmd !== myYmd ? `${getShortWeekdayInTz(utcMs, safePartnerTz)} ` : '';
+  const partnerTime = `${weekdayPrefix}${formatTimeWithTz(safePartnerTz, true)}`;
+
+  return { spelledDate, myTime, partnerTime, isDifferentZone: true };
+}
+
+export function inferCityFromTimezone(timeZone: string): string | null {
+  const clean = (timeZone || '').trim();
+  if (!clean || clean === 'UTC' || clean === 'GMT' || clean.startsWith('Etc/')) return null;
+  const segments = clean.split('/');
+  if (segments.length < 2) return null;
+  const cityRaw = segments[segments.length - 1];
+  if (!cityRaw) return null;
+  return cityRaw.replace(/_/g, ' ').trim() || null;
 }
 
 export interface SyncedMomentSlot<T> {
@@ -309,9 +501,47 @@ export function buildSyncedMomentSlots<T extends { user_id: string; recorded_at:
 }
 
 /**
- * Canonical shared couple calendar date (UTC YYYY-MM-DD), matching weeklyStats.getUtcWeekKey.
- * Ensures partners 12+ hours apart (e.g. Vietnam <-> NYC) share the exact same Daily Question,
- * daily streak bucket, both-posted bonus window, and Daily Treat Basket.
+ * Symmetric couple-shared calendar date (YYYY-MM-DD) rolling over at 3:00 AM at the midpoint
+ * offset between both partners' time zones (shortest arc across the Pacific dateline).
+ * Both phones compute the exact same date no matter where either partner travels.
+ */
+export function getCoupleSharedDate(
+  tzA?: string | null,
+  tzB?: string | null,
+  now: Date = new Date(),
+): string {
+  const midOff = computeCoupleMidpointOffsetMinutes(tzA, tzB, now);
+  const shifted = new Date(now.getTime() + (midOff - COUPLE_DAY_ROLLOVER_MINUTES) * 60_000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the exact UTC [startIso, endIso) bounds for a couple-shared date (YYYY-MM-DD).
+ */
+export function getCoupleSharedDayUtcBounds(
+  sharedDate: string,
+  tzA?: string | null,
+  tzB?: string | null,
+  refDate: Date = new Date(),
+): { startIso: string; endIso: string } {
+  const [y, m, d] = sharedDate.split('-').map((n) => Number.parseInt(n, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return getCoupleSharedDayUtcBounds(getCoupleSharedDate(tzA, tzB, refDate), tzA, tzB, refDate);
+  }
+  const midOff = computeCoupleMidpointOffsetMinutes(tzA, tzB, refDate);
+  const startMs = Date.UTC(y, m - 1, d) - (midOff - COUPLE_DAY_ROLLOVER_MINUTES) * 60_000;
+  const endMs = startMs + 24 * 60 * 60 * 1000;
+  return {
+    startIso: new Date(startMs).toISOString(),
+    endIso: new Date(endMs).toISOString(),
+  };
+}
+
+/**
+ * Backwards-compatible canonical UTC couple calendar date (UTC YYYY-MM-DD).
  */
 export function getSharedCoupleDate(now: Date = new Date()): string {
   const year = now.getUTCFullYear();

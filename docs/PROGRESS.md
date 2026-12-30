@@ -36,6 +36,16 @@
 
 ## Changelog
 
+### 2026-12-30 — Automatic Global Timezone Cohesion (Anywhere on Earth)
+- **Symmetric Midpoint Couple-Day Engine (`src/lib/timeline.ts`, `src/lib/useLiveTodayDate.ts`):** Added DST-aware `getTimezoneOffsetMinutes()`, shortest-arc symmetric `computeCoupleMidpointOffsetMinutes()`, `getCoupleSharedDate()`, `getCoupleSharedDayUtcBounds()` (rolls cleanly at **3:00 AM midpoint** so late nights stay in today and 12h/Pacific pairs share one uninterrupted couple day), `formatTimezoneDelta()`, `formatClipTimestampForViewer()`, `inferCityFromTimezone()`, `useLiveDeviceTimezone()`, and `useLiveCoupleDate()`.
+- **Instant Travel Auto-Sync & Zero-GPS City Hint (`App.tsx`, `WeatherCityCard.tsx`):** Automatically updates `profiles.timezone` whenever the phone lands in a new timezone (without restarting the app), stops manual city searches from fighting live clock sync, and offers a 1-tap weather city suggestion when the live timezone jumps `> 2.5h` from the saved weather city.
+- **Cohesive Cross-Zone UI Everywhere (`PartnerPulseStrip`, `PulseSheetModal`, `MomentDeck`, `ClipViewerModal`, `TodayScreen`, `OotdScreen`, `PetsScreen`, `StatsSheetModal`, `MemoriesScreen`, `VisitScreen`, `PlushieCameo`, `petApi.ts`):**
+  - Partner Pulse & sheet show weekday prefix across midnight (`Tue 8:23 PM`) + live time-gap chip (`12h behind` / `Same time zone`).
+  - Hour badges & Story viewer show dual clocks with weekday prefixes when different calendar days, removing conflicting hour titles.
+  - Empty Polaroids check each partner's real waking window (`asleep · 3 AM EST` with sleeping plushie vs. `waiting / no clip` with awake plushie).
+  - OOTD, Daily Question, Streaks, Both-Posted Bonus, and Daily Treat Basket all key on the symmetric couple day so both partners always see the exact same prompts and fits side-by-side.
+  - Visit boarding pass collapses duplicate clocks into one centered `Local time` when you're finally in the same timezone!
+
 ### 2026-12-30 — Wave F: Living World Fixes, Warm Privacy-Safe Pushes, 12-Hour Coherence & Sensory Life
 - **Broken File Pickers & Shelf Polaroid Upload (`PetsScreen.tsx`, `MemoryMapPanel.tsx`, `TodayScreen.tsx`, `OotdScreen.tsx`, `app.css`):** Moved the Shelf Polaroid `<input type="file">` out of the conditional `Decor` sub-tab so `"Choose Different Photo"` works from any tab; switched hidden/display-none file inputs to `.sr-only-file-input`; reset `.value = ''` on pick/replace; revoked leaked blob URLs in `MemoryMapPanel`; and surfaced upload errors inside the Shelf Polaroid sheet.
 - **Warm Expressive, E2EE-Safe Pushes & Check-In Notes (`kristance-scheduler/index.ts`, `sw.js`, `promptSchedule.ts`, `pushApi.ts`, `pulseApi.ts`, `PulseSheetModal.tsx`):** Upgraded partner pushes to warm whitelisted preset wording (e.g. `"Tiff is missing you ♥"`, `"Tiff sent hugs back ♥"`) while keeping all user text, notes, captions, doodles, and media strictly `AES-GCM-256` encrypted. Separated reaction tags + added `renotify: true` + timestamped tags for check-ins/doodles/nudges; decoupled `prompts_paused` from partner activity alerts (quiet hours still respected); lowered check-in push cooldown to 5 min; and exposed an optional encrypted custom note input on Gentle Check-Ins.

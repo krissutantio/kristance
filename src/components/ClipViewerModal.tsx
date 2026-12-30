@@ -46,7 +46,8 @@ import {
   type PlushieStickerReaction,
 } from '../lib/reactions';
 import { formatError, type ClipReactionRow, type ClipRow, type Profile } from '../lib/supabase';
-import { formatHourSlot, formatSpelledOutDate } from '../lib/timeline';
+import { formatClipTimestampForViewer } from '../lib/timeline';
+import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { PlushieArt } from './PlushieArt';
 import { Portal } from './Portal';
 
@@ -909,8 +910,12 @@ export function ClipViewerModal({
 
   if (!currentClip) return null;
 
-  const spelledDate = formatSpelledOutDate(currentClip.recorded_at);
-  const recordedTime = formatShortTime(currentClip.recorded_at);
+  const liveMyTz = useLiveDeviceTimezone();
+  const clipTs = formatClipTimestampForViewer(
+    currentClip.recorded_at,
+    liveMyTz,
+    partnerProfile?.timezone,
+  );
   const monogram = (currentPosterName.trim().charAt(0) || '?').toUpperCase();
   const isMyClip = currentClip.user_id === myProfile.id;
   const replyPlaceholder = isMyClip
@@ -990,9 +995,10 @@ export function ClipViewerModal({
               <div className="story-author">
                 <span className="story-avatar" aria-hidden="true">{monogram}</span>
                 <div className="story-author-meta">
-                  <strong>{currentPosterName} · {formatHourSlot(currentClip.hour_slot)}</strong>
+                  <strong>{currentPosterName}</strong>
                   <span>
-                    {spelledDate} · {recordedTime}
+                    {clipTs.spelledDate} · {clipTs.myTime}
+                    {clipTs.partnerTime ? ` (${clipTs.partnerTime})` : ''}
                     {isPlaylist ? ` · ${safeIndex + 1}/${playlist.length}` : ''}
                   </span>
                 </div>

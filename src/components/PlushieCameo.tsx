@@ -21,6 +21,7 @@ interface PlushieCameoProps {
   visitDays?: number | null;
   size?: number;
   compact?: boolean;
+  sleepingOverride?: boolean;
 }
 
 function hashSeed(input: string): number {
@@ -81,6 +82,7 @@ export function PlushieCameo({
   visitDays,
   size = 46,
   compact = false,
+  sleepingOverride,
 }: PlushieCameoProps) {
   const baseIdx = useMemo(
     () => hashSeed(`${coupleId}:${getLocalDateString()}:${context}`) % PLUSHIE_ROSTER.length,
@@ -147,7 +149,7 @@ export function PlushieCameo({
           <PlushieArt
             id={kid.id}
             size={size}
-            sleeping={context === 'today_empty'}
+            sleeping={sleepingOverride ?? context === 'today_empty'}
             outfitId={outfitId}
           />
         </span>

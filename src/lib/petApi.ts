@@ -37,7 +37,9 @@ import {
   type ShelfPolaroidMeta,
 } from './petLogic';
 import { MEDIA_BUCKET, supabase, type KidFedEntry, type PetStateRow } from './supabase';
-import { getSharedCoupleDate, getSharedDayUtcBounds } from './timeline';
+import { getCoupleSharedDate, getCoupleSharedDayUtcBounds } from './timeline';
+
+export type CoupleTimezones = [string | null | undefined, string | null | undefined];
 
 export async function ensurePetState(coupleId: string): Promise<PetStateRow> {
   if (!supabase) throw new Error('Supabase is not configured.');
@@ -104,12 +106,17 @@ export async function awardClipPosted(
   partnerIds: string[],
   localDate: string,
   hourSlot: number,
+  coupleTzs?: CoupleTimezones,
 ): Promise<{ message: string; state: PetStateRow }> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
   const current = await ensurePetState(coupleId);
-  const sharedDate = getSharedCoupleDate();
-  const { startIso, endIso } = getSharedDayUtcBounds(sharedDate);
+  const sharedDate = getCoupleSharedDate(coupleTzs?.[0], coupleTzs?.[1]);
+  const { startIso, endIso } = getCoupleSharedDayUtcBounds(
+    sharedDate,
+    coupleTzs?.[0],
+    coupleTzs?.[1],
+  );
   const clipClaim = await tryInsertRewardClaim(
     coupleId,
     buildClipClaimKey(userId, localDate, hourSlot),
@@ -223,11 +230,12 @@ export async function awardOotdPosted(
   userId: string,
   partnerIds: string[],
   _localDate: string,
+  coupleTzs?: CoupleTimezones,
 ): Promise<{ message: string; state: PetStateRow }> {
   if (!supabase) throw new Error('Supabase is not configured.');
 
   const current = await ensurePetState(coupleId);
-  const sharedDate = getSharedCoupleDate();
+  const sharedDate = getCoupleSharedDate(coupleTzs?.[0], coupleTzs?.[1]);
   const claim = await tryInsertRewardClaim(coupleId, buildOotdClaimKey(userId, sharedDate));
 
   if (claim === 'duplicate') {
@@ -294,9 +302,10 @@ export async function feedPetCrew(
   pendingPets = 0,
   pendingHearts = 0,
   targetKidId?: PlushieId,
+  coupleTzs?: CoupleTimezones,
 ): Promise<{ state: PetStateRow; message: string | null; heartsEarned: number; fedCount: number }> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const sharedDate = getSharedCoupleDate();
+  const sharedDate = getCoupleSharedDate(coupleTzs?.[0], coupleTzs?.[1]);
 
   const plan = computeFeedPlan({
     foodCount: current.food_count,
@@ -411,9 +420,10 @@ export async function claimDailyTreatBasket(
   coupleId: string,
   _localDate: string,
   current: PetStateRow,
+  coupleTzs?: CoupleTimezones,
 ): Promise<{ claimed: boolean; state: PetStateRow; message: string }> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const sharedDate = getSharedCoupleDate();
+  const sharedDate = getCoupleSharedDate(coupleTzs?.[0], coupleTzs?.[1]);
 
   const claim = await tryInsertRewardClaim(coupleId, buildDailyTreatsClaimKey(sharedDate));
   if (claim === 'duplicate') {

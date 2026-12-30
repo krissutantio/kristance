@@ -5,16 +5,23 @@ import {
   buildDayHours,
   buildSyncedMomentSlots,
   buildVoiceStoragePath,
+  computeCoupleMidpointOffsetMinutes,
   daysUntilExpiry,
+  formatClipTimestampForViewer,
   formatDateHeader,
   formatHourSlot,
   formatSpelledOutDate,
   formatSyncedHourBadge,
+  formatTimezoneDelta,
+  getCoupleSharedDate,
+  getCoupleSharedDayUtcBounds,
   getDayUtcBounds,
   getLocalDateString,
   getSharedCoupleDate,
   getSharedDayUtcBounds,
+  getTimezoneOffsetMinutes,
   getUtcHourBucket,
+  inferCityFromTimezone,
   shiftLocalDate,
   sortClipsChronologically,
 } from '../src/lib/timeline.ts';
@@ -112,7 +119,7 @@ test('formatSyncedHourBadge handles PST/EST offset, midnight rollover, and same 
   const rolloverBucket = getUtcHourBucket('2026-12-25T06:00:00Z');
   const rolloverBadge = formatSyncedHourBadge(rolloverBucket, 'America/Los_Angeles', 'America/New_York');
   assert.ok(rolloverBadge.primary.startsWith('10 PM'));
-  assert.ok(rolloverBadge.secondary?.startsWith('1 AM'));
+  assert.ok(rolloverBadge.secondary?.startsWith('Fri 1 AM'));
 
   const sameTz = formatSyncedHourBadge(morningBucket, 'America/Los_Angeles', 'America/Los_Angeles');
   assert.equal(sameTz.primary, '7 AM');
@@ -122,7 +129,7 @@ test('formatSyncedHourBadge handles PST/EST offset, midnight rollover, and same 
   const vnBadge = formatSyncedHourBadge(vnBucket, 'Asia/Ho_Chi_Minh', 'America/New_York');
   assert.ok(vnBadge.primary.startsWith('12 AM'));
   assert.ok(vnBadge.primary.includes('GMT+7'));
-  assert.ok(vnBadge.secondary?.startsWith('12 PM'));
+  assert.ok(vnBadge.secondary?.startsWith('Tue 12 PM'));
   assert.ok(vnBadge.secondary?.includes('EST'));
 });
 
@@ -170,4 +177,116 @@ test('getSharedCoupleDate and getSharedDayUtcBounds return canonical UTC day bou
     startIso: '2026-12-29T00:00:00.000Z',
     endIso: '2026-12-30T00:00:00.000Z',
   });
+});
+
+test('getTimezoneOffsetMinutes and symmetric computeCoupleMidpointOffsetMinutes cover global pairs', () => {
+  const winter = new Date('2026-12-30T00:00:00Z');
+  assert.equal(getTimezoneOffsetMinutes('America/Los_Angeles', winter), -480);
+  assert.equal(getTimezoneOffsetMinutes('America/New_York', winter), -300);
+  assert.equal(getTimezoneOffsetMinutes('Asia/Ho_Chi_Minh', winter), 420);
+  assert.equal(getTimezoneOffsetMinutes('Asia/Tokyo', winter), 540);
+  assert.equal(getTimezoneOffsetMinutes('Asia/Kolkata', winter), 330);
+  assert.equal(getTimezoneOffsetMinutes('Europe/London', winter), 0);
+
+  // Symmetry across every pair
+  const pairs = [
+    ['America/Los_Angeles', 'America/Los_Angeles'],
+    ['America/Los_Angeles', 'America/New_York'],
+    ['Europe/London', 'America/New_York'],
+    ['Asia/Tokyo', 'America/Los_Angeles'],
+    ['Asia/Makassar', 'America/Los_Angeles'],
+    ['Asia/Ho_Chi_Minh', 'America/New_York'],
+    ['Asia/Kolkata', 'America/New_York'],
+  ];
+  for (const [a, b] of pairs) {
+    assert.equal(
+      computeCoupleMidpointOffsetMinutes(a, b, winter),
+      computeCoupleMidpointOffsetMinutes(b, a, winter),
+      `midpoint must be symmetric for ${a} <-> ${b}`,
+    );
+  }
+
+  // Tokyo (+9) <-> LA (-8): shortest arc across Pacific dateline is 7h, midpoint is -690 (-11:30)
+  assert.equal(computeCoupleMidpointOffsetMinutes('Asia/Tokyo', 'America/Los_Angeles', winter), -690);
+  // LA (-8) <-> NYC (-5): midpoint is -390 (-6:30)
+  assert.equal(computeCoupleMidpointOffsetMinutes('America/Los_Angeles', 'America/New_York', winter), -390);
+  // Vietnam (+7) <-> NYC (-5): 12h exact span, midpoint is +60 (+1:00)
+  assert.equal(computeCoupleMidpointOffsetMinutes('Asia/Ho_Chi_Minh', 'America/New_York', winter), 60);
+});
+
+test('getCoupleSharedDate rolls cleanly at 3 AM midpoint and stays identical for both phones', () => {
+  // LA (-8) & NYC (-5): midpoint -6:30 -> 3:00 AM midpoint = 09:30 UTC (1:30 AM LA / 4:30 AM NYC)
+  const beforeLaNyc = new Date('2026-12-30T09:29:00Z');
+  const afterLaNyc = new Date('2026-12-30T09:31:00Z');
+  assert.equal(getCoupleSharedDate('America/Los_Angeles', 'America/New_York', beforeLaNyc), '2026-12-29');
+  assert.equal(getCoupleSharedDate('America/New_York', 'America/Los_Angeles', beforeLaNyc), '2026-12-29');
+  assert.equal(getCoupleSharedDate('America/Los_Angeles', 'America/New_York', afterLaNyc), '2026-12-30');
+  assert.equal(getCoupleSharedDate('America/New_York', 'America/Los_Angeles', afterLaNyc), '2026-12-30');
+
+  // Vietnam (+7) & NYC (-5): midpoint +1:00 -> 3:00 AM midpoint = 02:00 UTC (9:00 AM VN / 9:00 PM NY)
+  const vnNyBefore = new Date('2026-12-30T01:59:00Z');
+  const vnNyAfter = new Date('2026-12-30T02:01:00Z');
+  assert.equal(getCoupleSharedDate('Asia/Ho_Chi_Minh', 'America/New_York', vnNyBefore), '2026-12-29');
+  assert.equal(getCoupleSharedDate('Asia/Ho_Chi_Minh', 'America/New_York', vnNyAfter), '2026-12-30');
+  assert.equal(getCoupleSharedDate('America/New_York', 'Asia/Ho_Chi_Minh', vnNyAfter), '2026-12-30');
+
+  // Bounds span exactly 24h and start right at 02:00 UTC
+  assert.deepEqual(
+    getCoupleSharedDayUtcBounds('2026-12-30', 'Asia/Ho_Chi_Minh', 'America/New_York', vnNyAfter),
+    { startIso: '2026-12-30T02:00:00.000Z', endIso: '2026-12-31T02:00:00.000Z' },
+  );
+
+  // Same city (Vietnam +7): rolls at 3:00 AM local (20:00 UTC prior day)
+  assert.equal(
+    getCoupleSharedDate('Asia/Ho_Chi_Minh', 'Asia/Ho_Chi_Minh', new Date('2026-12-29T19:59:00Z')),
+    '2026-12-29',
+  );
+  assert.equal(
+    getCoupleSharedDate('Asia/Ho_Chi_Minh', 'Asia/Ho_Chi_Minh', new Date('2026-12-29T20:01:00Z')),
+    '2026-12-30',
+  );
+});
+
+test('formatTimezoneDelta, formatClipTimestampForViewer, and inferCityFromTimezone work globally', () => {
+  const instant = new Date('2026-12-30T01:23:00Z'); // 8:23 AM Wed VN / 8:23 PM Tue NYC
+  const vnToNy = formatTimezoneDelta('Asia/Ho_Chi_Minh', 'America/New_York', instant);
+  assert.equal(vnToNy.label, '12h behind');
+  assert.equal(vnToNy.isSameZone, false);
+  assert.equal(vnToNy.partnerDifferentDay, true);
+  assert.equal(vnToNy.partnerWeekdayShort, 'Tue');
+
+  const nyToVn = formatTimezoneDelta('America/New_York', 'Asia/Ho_Chi_Minh', instant);
+  assert.equal(nyToVn.label, '12h ahead');
+  assert.equal(nyToVn.partnerDifferentDay, true);
+  assert.equal(nyToVn.partnerWeekdayShort, 'Wed');
+
+  const inToNy = formatTimezoneDelta('Asia/Kolkata', 'America/New_York', instant);
+  assert.equal(inToNy.label, '10.5h behind');
+
+  const same = formatTimezoneDelta('America/New_York', 'America/New_York', instant);
+  assert.equal(same.isSameZone, true);
+  assert.equal(same.label, 'Same time');
+
+  const viewerTs = formatClipTimestampForViewer(
+    '2026-12-30T01:23:00Z',
+    'Asia/Ho_Chi_Minh',
+    'America/New_York',
+  );
+  assert.equal(viewerTs.spelledDate, 'December 30, 2026');
+  assert.equal(viewerTs.isDifferentZone, true);
+  assert.ok(viewerTs.myTime.includes('8:23 AM'));
+  assert.ok(viewerTs.partnerTime?.startsWith('Tue 8:23 PM'));
+
+  const sameViewerTs = formatClipTimestampForViewer(
+    '2026-12-30T01:23:00Z',
+    'America/New_York',
+    'America/New_York',
+  );
+  assert.equal(sameViewerTs.isDifferentZone, false);
+  assert.equal(sameViewerTs.partnerTime, null);
+
+  assert.equal(inferCityFromTimezone('Asia/Ho_Chi_Minh'), 'Ho Chi Minh');
+  assert.equal(inferCityFromTimezone('America/New_York'), 'New York');
+  assert.equal(inferCityFromTimezone('UTC'), null);
+  assert.equal(inferCityFromTimezone('Etc/GMT+5'), null);
 });

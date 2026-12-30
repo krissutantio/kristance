@@ -26,7 +26,9 @@ import {
   type PlushieStickerReaction,
 } from '../lib/reactions';
 import type { ClipRow } from '../lib/supabase';
+import { isHourInWakingWindow } from '../lib/promptSchedule';
 import {
+  formatHourInTimezone,
   formatSyncedHourBadge,
   type SyncedMomentSlot,
 } from '../lib/timeline';
@@ -45,6 +47,10 @@ interface MomentDeckProps {
   partnerName: string;
   myTz: string;
   partnerTz?: string | null;
+  myWakeHour?: number;
+  mySleepHour?: number;
+  partnerWakeHour?: number;
+  partnerSleepHour?: number;
   dateLabel: string;
   isToday: boolean;
   onPrevDay: () => void;
@@ -94,6 +100,10 @@ export function MomentDeck({
   partnerName,
   myTz,
   partnerTz,
+  myWakeHour = 8,
+  mySleepHour = 22,
+  partnerWakeHour = 8,
+  partnerSleepHour = 22,
   dateLabel,
   isToday,
   onPrevDay,
@@ -412,6 +422,21 @@ export function MomentDeck({
         );
       }
 
+      const slotUtcMs = (activeSlot?.utcHourBucket ?? currentUtcBucket) * 3_600_000;
+      const ownerClock = formatHourInTimezone(slotUtcMs, ownerTz);
+      const ownerWake = isMine ? myWakeHour : partnerWakeHour;
+      const ownerSleep = isMine ? mySleepHour : partnerSleepHour;
+      const isOwnerQuiet = !isHourInWakingWindow(ownerClock.localHour, ownerWake, ownerSleep);
+      const ownerTimeShort = ownerClock.tzShort
+        ? `${ownerClock.hourLabel} ${ownerClock.tzShort}`
+        : ownerClock.hourLabel;
+      const isLiveHour = Boolean(isToday && activeSlot?.utcHourBucket === currentUtcBucket);
+      const emptyLabel = isOwnerQuiet
+        ? `asleep · ${ownerTimeShort}`
+        : isLiveHour
+          ? `waiting · ${ownerTimeShort}`
+          : `no clip · ${ownerTimeShort}`;
+
       return (
         <div className={`moment-polaroid is-empty ${isMine ? 'mine' : 'partner'} ${tiltClass}`}>
           <div className="moment-polaroid-empty-window">
@@ -421,9 +446,10 @@ export function MomentDeck({
                 context="today_empty"
                 partnerName={ownerName}
                 size={54}
+                sleepingOverride={isOwnerQuiet}
               />
             </div>
-            <span className="moment-empty-sub">busy or asleep</span>
+            <span className="moment-empty-sub">{emptyLabel}</span>
           </div>
           <div className="moment-polaroid-chin">
             <span className="moment-chin-owner">{ownerName}</span>

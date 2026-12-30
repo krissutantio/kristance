@@ -10,8 +10,7 @@ import {
   getPartnerDailyProgress,
 } from '../lib/petLogic';
 import { supabase, type Couple, type PetStateRow, type Profile } from '../lib/supabase';
-import { getSharedCoupleDate } from '../lib/timeline';
-import { useLiveTodayDate } from '../lib/useLiveTodayDate';
+import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
 import { WeeklyCompetitionCard } from './WeeklyCompetitionCard';
@@ -30,9 +29,8 @@ export function StatsSheetModal({
   onClose,
 }: StatsSheetModalProps) {
   const cacheKey = `pet_state:${couple.id}`;
-  const localTodayDate = useLiveTodayDate();
-  const sharedDate = getSharedCoupleDate();
-  void localTodayDate; // Keeps modal ticking across midnight
+  const liveMyTz = useLiveDeviceTimezone();
+  const sharedDate = useLiveCoupleDate(liveMyTz, partner?.timezone);
   const [petState, setPetState] = useState<PetStateRow | null>(() =>
     readOfflineCache<PetStateRow>(cacheKey),
   );

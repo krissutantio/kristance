@@ -36,15 +36,15 @@ import {
 import {
   buildSyncedMomentSlots,
   formatDateHeader,
+  getCoupleSharedDate,
   getDayUtcBounds,
   getLocalDateString,
-  getSharedCoupleDate,
   getUtcHourBucket,
   shiftLocalDate,
   sortClipsChronologically,
 } from '../lib/timeline';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
-import { useLiveTodayDate } from '../lib/useLiveTodayDate';
+import { useLiveCoupleDate, useLiveTodayDate } from '../lib/useLiveTodayDate';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
@@ -824,7 +824,7 @@ export function TodayScreen({
   }, [momentSlots, loading, selectedDate]);
 
   const chronologicalClips = useMemo(() => sortClipsChronologically(clips), [clips]);
-  const sharedDate = getSharedCoupleDate();
+  const sharedDate = useLiveCoupleDate(myTz, partner?.timezone);
   const todayPrompt = useMemo(() => pickDailyQuestion(sharedDate, couple.id), [sharedDate, couple.id]);
   const todayDailyQState = useMemo(() => {
     const mine = dailyQAnswers.some((r) => r.question_date === sharedDate && r.user_id === profile.id);
@@ -833,22 +833,28 @@ export function TodayScreen({
   }, [dailyQAnswers, sharedDate, profile.id]);
 
   const myTodayOotd = useMemo(
-    () => ootdPosts.find((p) => p.local_date === todayDate && p.user_id === profile.id),
-    [ootdPosts, todayDate, profile.id],
+    () =>
+      ootdPosts.find((p) => {
+        if (p.user_id !== profile.id) return false;
+        const postCoupleDate = p.created_at
+          ? getCoupleSharedDate(myTz, partner?.timezone, new Date(p.created_at))
+          : p.local_date;
+        return postCoupleDate === sharedDate || p.local_date === todayDate;
+      }),
+    [ootdPosts, todayDate, sharedDate, myTz, partner?.timezone, profile.id],
   );
-  // Across a 12h timezone offset, partner's fresh fit may carry tomorrow's or yesterday's local_date
+  // Symmetric couple-day match: fits from anywhere in the world always pair on Today
   const partnerTodayOotd = useMemo(() => {
-    const nowMs = Date.now();
-    const recentWindowMs = 18 * 60 * 60 * 1000;
     const candidates = ootdPosts.filter((p) => {
       if (p.user_id === profile.id) return false;
-      if (p.local_date === todayDate || p.local_date === sharedDate) return true;
-      const createdMs = Date.parse(p.created_at);
-      return Number.isFinite(createdMs) && nowMs - createdMs <= recentWindowMs;
+      const postCoupleDate = p.created_at
+        ? getCoupleSharedDate(myTz, partner?.timezone, new Date(p.created_at))
+        : p.local_date;
+      return postCoupleDate === sharedDate || p.local_date === sharedDate;
     });
     if (candidates.length === 0) return undefined;
     return candidates.sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
-  }, [ootdPosts, todayDate, sharedDate, profile.id]);
+  }, [ootdPosts, sharedDate, myTz, partner?.timezone, profile.id]);
 
   const promptsPaused = isCurrentlyPaused({
     prompts_paused: profile.prompts_paused ?? false,
@@ -1083,6 +1089,10 @@ export function TodayScreen({
         partnerName={partnerName}
         myTz={myTz}
         partnerTz={partner?.timezone}
+        myWakeHour={profile.wake_hour ?? 8}
+        mySleepHour={profile.sleep_hour ?? 22}
+        partnerWakeHour={partner?.wake_hour ?? 8}
+        partnerSleepHour={partner?.sleep_hour ?? 22}
         dateLabel={formatDateHeader(selectedDate, todayDate)}
         isToday={isToday}
         onPrevDay={() => setSelectedDate((d) => shiftLocalDate(d, -1))}
@@ -1216,6 +1226,7 @@ export function TodayScreen({
                 partnerIds,
                 newClip.local_date,
                 newClip.hour_slot,
+                [myTz, partner?.timezone],
               )
                 .then(({ message }) => {
                   setRewardToast(message);
@@ -1239,7 +1250,7 @@ export function TodayScreen({
             coupleId={couple.id}
             userId={profile.id}
             aesKey={aesKey}
-            localDate={todayDate}
+            localDate={sharedDate}
             onPosted={(post) => {
               setPendingOotdFile(null);
               setOotdPosts((prev) => {
@@ -1253,7 +1264,10 @@ export function TodayScreen({
                 });
                 return next;
               });
-              void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
+              void awardOotdPosted(couple.id, profile.id, partnerIds, sharedDate, [
+                myTz,
+                partner?.timezone,
+              ])
                 .then(({ message }) => {
                   setRewardToast(message);
                   playCozySparkle();

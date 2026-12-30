@@ -9,8 +9,12 @@ import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardOotdPosted } from '../lib/petApi';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type OotdPostRow, type OotdReactionRow, type Profile } from '../lib/supabase';
-import { formatDateHeader, getLocalDateString, shiftLocalDate } from '../lib/timeline';
-import { useLiveTodayDate } from '../lib/useLiveTodayDate';
+import {
+  formatDateHeader,
+  getCoupleSharedDate,
+  shiftLocalDate,
+} from '../lib/timeline';
+import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { DatePickerModal } from './DatePickerModal';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
@@ -91,8 +95,19 @@ function DecryptedThumb({ post, aesKey }: { post: OotdPostRow; aesKey: CryptoKey
 }
 
 export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps) {
-  const todayDate = useLiveTodayDate();
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
+  const liveMyTz = useLiveDeviceTimezone();
+  const todayDate = useLiveCoupleDate(liveMyTz, partner?.timezone);
+  const [selectedDate, setSelectedDate] = useState(() =>
+    getCoupleSharedDate(liveMyTz, partner?.timezone),
+  );
+  const prevCoupleDateRef = useRef(todayDate);
+
+  useEffect(() => {
+    if (prevCoupleDateRef.current !== todayDate) {
+      setSelectedDate((curr) => (curr === prevCoupleDateRef.current ? todayDate : curr));
+      prevCoupleDateRef.current = todayDate;
+    }
+  }, [todayDate]);
   const prevTodayRef = useRef(todayDate);
   useEffect(() => {
     if (todayDate !== prevTodayRef.current) {
@@ -303,36 +318,52 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
     writeOfflineCache(cacheKey, { posts, reactions: rawRows });
   }, [cacheKey, posts, reactions]);
 
+  const getPostCoupleDate = useCallback(
+    (p: OotdPostRow): string =>
+      p.created_at
+        ? getCoupleSharedDate(liveMyTz, partner?.timezone, new Date(p.created_at))
+        : p.local_date,
+    [liveMyTz, partner?.timezone],
+  );
+
   const postsByDate = useMemo(() => {
     const map = new Map<string, OotdPostRow[]>();
     for (const p of posts) {
-      const list = map.get(p.local_date) ?? [];
+      const key = getPostCoupleDate(p);
+      const list = map.get(key) ?? [];
       list.push(p);
-      map.set(p.local_date, list);
+      map.set(key, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     }
     return map;
-  }, [posts]);
+  }, [posts, getPostCoupleDate]);
 
   const selectedPosts = postsByDate.get(selectedDate) ?? [];
   const mySelectedPost = selectedPosts.find((p) => p.user_id === profile.id);
   const partnerSelectedPost = selectedPosts.find((p) => p.user_id !== profile.id);
   const myTodayPost = (postsByDate.get(todayDate) ?? []).find((p) => p.user_id === profile.id);
   const favorites = useMemo(() => posts.filter((p) => p.is_favorite), [posts]);
-  const ootdActiveDays = useMemo(() => new Set(posts.map((p) => p.local_date)), [posts]);
+  const ootdActiveDays = useMemo(
+    () => new Set(posts.map((p) => getPostCoupleDate(p))),
+    [posts, getPostCoupleDate],
+  );
   const ootdFavoriteDays = useMemo(
-    () => new Set(posts.filter((p) => p.is_favorite).map((p) => p.local_date)),
-    [posts],
+    () => new Set(posts.filter((p) => p.is_favorite).map((p) => getPostCoupleDate(p))),
+    [posts, getPostCoupleDate],
   );
   const isToday = selectedDate === todayDate;
   const maxSelectableDate = useMemo(() => {
     let max = todayDate;
     for (const p of posts) {
-      if (p.local_date > max) max = p.local_date;
+      const d = getPostCoupleDate(p);
+      if (d > max) max = d;
     }
     return max;
-  }, [posts, todayDate]);
+  }, [posts, todayDate, getPostCoupleDate]);
   const isAtMaxDate = selectedDate >= maxSelectableDate;
-  const myTz = profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const myTz = liveMyTz;
 
   const openPicker = () => {
     if (fileInputRef.current) {
@@ -613,7 +644,10 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
               void decryptCaption(newPost).then((text) => {
                 if (text) setCaptions((prev) => ({ ...prev, [newPost.id]: text }));
               });
-              void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate)
+              void awardOotdPosted(couple.id, profile.id, partnerIds, todayDate, [
+                liveMyTz,
+                partner?.timezone,
+              ])
                 .then(({ message }) => {
                   setRewardToast(message);
                   playCozySparkle();

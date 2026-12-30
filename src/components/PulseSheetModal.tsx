@@ -13,6 +13,8 @@ import {
 } from '../lib/pulse';
 import { sendPartnerCheckin, updateMyCozyStatus } from '../lib/pulseApi';
 import { formatError, type PartnerCheckinRow, type Profile } from '../lib/supabase';
+import { formatTimezoneDelta } from '../lib/timeline';
+import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import { fetchCurrentWeather, type CachedWeather } from '../lib/weather';
 import { IosSheet } from './IosSheet';
 import { ModalHeader } from './ModalHeader';
@@ -72,6 +74,7 @@ export function PulseSheetModal({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [weather, setWeather] = useState<CachedWeather | null>(null);
+  const liveMyTz = useLiveDeviceTimezone();
 
   useEffect(() => {
     setStatusDraft(myStatus ?? '');
@@ -100,6 +103,7 @@ export function PulseSheetModal({
     partner.wake_hour ?? 8,
     partner.sleep_hour ?? 22,
   );
+  const tzDelta = formatTimezoneDelta(liveMyTz, partner.timezone);
   const unit = myProfile.temp_unit === 'C' ? 'C' : 'F';
   const coolingDown = isCheckinPushCoolingDown(partner.last_checkin_push_at);
   const incomingPreset = freshPartnerCheckin ? getCheckinPreset(freshPartnerCheckin.kind) : null;
@@ -157,7 +161,12 @@ export function PulseSheetModal({
     }
   };
 
-  const subParts = [partnerClock.timeText];
+  const subParts = [
+    tzDelta.partnerDifferentDay
+      ? `${tzDelta.partnerWeekdayShort} ${partnerClock.timeText}`
+      : partnerClock.timeText,
+    tzDelta.isSameZone ? 'Same time zone' : tzDelta.label,
+  ];
   if (partner.weather_city) subParts.push(partner.weather_city.split(',')[0]);
   if (weather) subParts.push(formatTemperature(weather.tempC, unit));
 

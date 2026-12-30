@@ -19,7 +19,8 @@ import { haversineMiles } from '../lib/memoryMap';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import { formatError, supabase, type Couple, type Profile, type VisitTodoRow } from '../lib/supabase';
-import { getLocalDateString } from '../lib/timeline';
+import { formatTimezoneDelta, getLocalDateString } from '../lib/timeline';
+import { useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import {
   addVisitTodo,
   deleteVisitTodo,
@@ -59,6 +60,7 @@ export function VisitScreen({
   onCoupleUpdated,
 }: VisitScreenProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const liveMyTz = useLiveDeviceTimezone();
   const [visitTitle, setVisitTitle] = useState<string>('');
   const [visitFlight, setVisitFlight] = useState<VisitFlightDetails | null>(null);
 
@@ -809,23 +811,44 @@ export function VisitScreen({
 
             <div className="countdown-ticket-divider" aria-hidden="true" />
 
-            <div className="stats-grid">
-              <div className="stat-item">
-                <div className="stat-label">{profile.display_name}&apos;s time</div>
-                <div className="stat-value">
-                  {formatVisitInTimezone(couple.next_visit_at, profile.timezone)}
+            {(() => {
+              const visitTzDelta = formatTimezoneDelta(
+                liveMyTz,
+                partner?.timezone,
+                new Date(couple.next_visit_at),
+              );
+              if (visitTzDelta.isSameZone) {
+                return (
+                  <div className="stats-grid" style={{ gridTemplateColumns: '1fr' }}>
+                    <div className="stat-item" style={{ textAlign: 'center' }}>
+                      <div className="stat-label">Local time</div>
+                      <div className="stat-value">
+                        {formatVisitInTimezone(couple.next_visit_at, liveMyTz)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div className="stats-grid">
+                  <div className="stat-item">
+                    <div className="stat-label">{profile.display_name}&apos;s time</div>
+                    <div className="stat-value">
+                      {formatVisitInTimezone(couple.next_visit_at, liveMyTz)}
+                    </div>
+                  </div>
+                  <div className="stat-item">
+                    <div className="stat-label">{partner?.display_name ?? 'Partner'}&apos;s time</div>
+                    <div className="stat-value">
+                      {formatVisitInTimezone(
+                        couple.next_visit_at,
+                        partner?.timezone || liveMyTz,
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="stat-item">
-                <div className="stat-label">{partner?.display_name ?? 'Partner'}&apos;s time</div>
-                <div className="stat-value">
-                  {formatVisitInTimezone(
-                    couple.next_visit_at,
-                    partner?.timezone || profile.timezone,
-                  )}
-                </div>
-              </div>
-            </div>
+              );
+            })()}
           </>
         )}
 

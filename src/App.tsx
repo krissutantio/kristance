@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Trophy } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -29,6 +29,7 @@ import {
   type OotdReactionRow,
   type Profile,
 } from './lib/supabase';
+import { useLiveDeviceTimezone } from './lib/useLiveTodayDate';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
 
 function readIncomingPairHash(): string | null {
@@ -61,6 +62,25 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+  const liveDeviceTz = useLiveDeviceTimezone();
+  const lastSyncedTzRef = useRef<string | null>(null);
+
+  // Immediately keep profile.timezone synced to the phone's live IANA timezone anywhere on Earth
+  useEffect(() => {
+    if (!supabase || !profile?.id || !liveDeviceTz) return;
+    if (profile.timezone === liveDeviceTz) {
+      lastSyncedTzRef.current = liveDeviceTz;
+      return;
+    }
+    if (lastSyncedTzRef.current === `${profile.id}:${liveDeviceTz}`) return;
+    lastSyncedTzRef.current = `${profile.id}:${liveDeviceTz}`;
+    setProfile((curr) => (curr && curr.id === profile.id ? { ...curr, timezone: liveDeviceTz } : curr));
+    void supabase
+      .from('profiles')
+      .update({ timezone: liveDeviceTz })
+      .eq('id', profile.id)
+      .then(() => {});
+  }, [profile?.id, profile?.timezone, liveDeviceTz]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
