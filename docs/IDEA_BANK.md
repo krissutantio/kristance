@@ -40,9 +40,9 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 ---
 
-## Wave E — Remaining Roadmap Features
+## Wave E — Remaining Roadmap Features *(Done ✅)*
 - **Keepsake Visit Video:** Turn clips and moments from a visit together into a saveable highlight reel.
-- **Open-When Capsules:** Encrypted letters, photos, or voice memos sealed until a chosen date or moment (*"Open when you miss me"*, *"Open on our anniversary"*).
+- **Open-When Capsules:** Encrypted letters and photos sealed until a chosen date or moment (*"Open when you miss me"*, *"Open on our anniversary"*).
 
 ---
 
@@ -68,7 +68,7 @@ Synthesized from the 6 core liveliness & engagement audits (autonomous plushie l
 - **Personalities & Smart Objects:** Distinct kid personalities, decor-driven behaviors across all 14 props (gathering by stove/fireplace, napping on beanbag, dancing by record player, watching live Open-Meteo weather out the window, greeting neighbors), and off-screen *"While You Were Away"* micro-stories.
 - **Deeper Tactile Care & True Cross-App Cameos:** Continuous rub/stroke cuddle gesture in Close-Up, distinct hungry vs. zoomies animations, physical Weekly Cozy Cup trophy in the room, real heart-granting `PlushieCameo`, and equipped outfits on all 10 clip reaction stickers.
 
-### Wave I — Living Atmosphere, Decluttered Chrome & Wave E Keepsakes
-- **Atmospheric Shell & Resume Resilience:** Subtle time-of-day shell atmosphere across the app + `visibilitychange` resume re-fetch across every tab.
-- **Flattened Chrome:** Reduce nested `<GlidingTabs>` stacking in `Memories` & `Together`.
-- **Wave E Keepsakes:** Ship **Open-When Capsules** and **Keepsake Visit Video**.
+### Wave I — Living Atmosphere, Decluttered Chrome & Wave E Keepsakes *(Done ✅)*
+- **Atmospheric Shell & Resume Resilience:** Subtle time-of-day shell atmosphere across the app + `visibilitychange` / `online` resume re-fetch across every tab.
+- **Flattened Chrome:** Reduced nested `<GlidingTabs>` stacking in `Memories` & `Together`.
+- **Wave E Keepsakes:** Shipped **Open-When Capsules** (zero SQL migrations via `public.encrypted_pings`) and **Keepsake Visit Video** (100% client-side E2EE highlight reel builder, live preview & canvas export).

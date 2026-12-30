@@ -46,6 +46,7 @@ import {
 } from '../lib/memoryMapApi';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { formatError, supabase, type Couple, type MemoryPinRow, type Profile } from '../lib/supabase';
+import { useResumeRefresh } from '../lib/useResumeRefresh';
 import { searchCities, type CityOption } from '../lib/weather';
 import { IosSheet } from './IosSheet';
 import { GlidingTabs } from './GlidingTabs';
@@ -323,6 +324,10 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
       setLoading(false);
     }
   }, [couple.id, cacheKey, rows.length]);
+
+  useResumeRefresh(() => {
+    void refreshPins();
+  });
 
   useEffect(() => {
     void refreshPins();
@@ -869,29 +874,34 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                 : ''}
             </p>
           </div>
-          <button
-            type="button"
-            className="record-pill-btn inline-icon"
-            style={{ gap: 4, minHeight: 36, padding: '0 13px', fontSize: 13 }}
-            onClick={openNewPin}
-          >
-            <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-            <span>Pin</span>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <div className="memories-filter-pills" role="group" aria-label="Map view mode">
+              <button
+                type="button"
+                className={`memories-chip ${mapViewMode === 'globe' ? 'active' : ''}`}
+                onClick={() => setMapViewMode('globe')}
+              >
+                3D
+              </button>
+              <button
+                type="button"
+                className={`memories-chip ${mapViewMode === 'atlas' ? 'active' : ''}`}
+                onClick={() => setMapViewMode('atlas')}
+              >
+                2D
+              </button>
+            </div>
+            <button
+              type="button"
+              className="record-pill-btn inline-icon"
+              style={{ gap: 4, minHeight: 36, padding: '0 13px', fontSize: 13 }}
+              onClick={openNewPin}
+            >
+              <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+              <span>Pin</span>
+            </button>
+          </div>
         </div>
-
-        <GlidingTabs
-          layoutId="map-view-toggle"
-          ariaLabel="Map view mode"
-          value={mapViewMode}
-          onChange={setMapViewMode}
-          columns={2}
-          compact
-          options={[
-            { value: 'globe', label: '3D Globe' },
-            { value: 'atlas', label: '2D Map' },
-          ]}
-        />
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -1101,17 +1111,29 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
       {/* Card 2: Organized Places Directory */}
       <section className="card" style={{ gap: 12 }}>
-        <GlidingTabs
-          layoutId="map-filter-tabs"
-          ariaLabel="Filter saved places"
-          value={filterKind}
-          onChange={setFilterKind}
-          options={[
-            { value: 'all', label: `All (${rows.length})` },
-            { value: 'visited', label: `Visited (${visitedCount})` },
-            { value: 'dream', label: `Dream (${dreamCount})` },
-          ]}
-        />
+        <div className="memories-filter-pills" role="group" aria-label="Filter saved places">
+          <button
+            type="button"
+            className={`memories-chip ${filterKind === 'all' ? 'active' : ''}`}
+            onClick={() => setFilterKind('all')}
+          >
+            All ({rows.length})
+          </button>
+          <button
+            type="button"
+            className={`memories-chip ${filterKind === 'visited' ? 'active' : ''}`}
+            onClick={() => setFilterKind('visited')}
+          >
+            Visited ({visitedCount})
+          </button>
+          <button
+            type="button"
+            className={`memories-chip ${filterKind === 'dream' ? 'active' : ''}`}
+            onClick={() => setFilterKind('dream')}
+          >
+            Dream ({dreamCount})
+          </button>
+        </div>
 
         <div className="map-sort-bar">
           <div className="map-sort-pills" role="group" aria-label="Sort saved places">

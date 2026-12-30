@@ -32,9 +32,16 @@
 
 ## Post-v1 wishlist (do not build until requested)
 
-- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue ✅** → **Per-Partner Interaction Counter & Weekly Competition ✅** → **Keepsake Visit Video (next)** → **Open-When Capsules**.
+- Roadmap order (user-requested): **Idea #4 Memory Map ✅** → **Multi-level tummy meter ✅** → **Idea #3 Shared Watch/Listen Queue ✅** → **Per-Partner Interaction Counter & Weekly Competition ✅** → **Keepsake Visit Video ✅** → **Open-When Capsules ✅**.
 
 ## Changelog
+
+### 2026-12-31 — Wave I: Living Atmosphere, Resume Resilience, Flattened Chrome, Open-When Capsules & Keepsake Visit Video *(18/18 test suites)*
+- **Living Time-of-Day Shell Atmosphere (`src/lib/theme.ts`, `src/App.tsx`, `src/styles/app.css`):** Added `getTimeOfDayAtmosphere()` (`morning` / `day` / `golden` / `night`) attached via `data-tod` on `.ios-app`, subtly tinting a radial wash inside `.ios-app::before` strictly below `.ios-topbar` (preserves solid `#ios-statusbar-probe` on iOS 26, respects all 8 palettes and `prefers-reduced-motion`).
+- **Resume Resilience (`src/lib/useResumeRefresh.ts`):** Created debounced `visibilitychange` + `online` re-fetch hook wired across `OotdScreen`, `PetsScreen`, `WatchQueuePanel`, and `MemoryMapPanel`, plus `online` recovery listeners on `VisitScreen` and `MemoriesScreen`.
+- **Flattened Chrome (`OotdScreen.tsx`, `MemoryMapPanel.tsx`, `WatchQueuePanel.tsx`):** Replaced nested stacked `<GlidingTabs>` bars with compact `.memories-filter-pills` toggles inline with headers and section bars so keepsakes sit higher and feel cleaner.
+- **Open-When Capsules (`src/lib/capsules.ts`, `src/lib/capsulesApi.ts`, `src/components/CapsulesPanel.tsx`, `scripts/test-capsules.mjs`):** Zero-SQL-migration E2EE wax-sealed letters & optional keepsake photos stored inside existing, never-pruned `public.encrypted_pings`, synced opened badges in `pet_state.plushie_outfits._opened_capsules`, optional time-lock countdowns, `'capsule'` whitelisted push event (`promptSchedule.ts`, `kristance-scheduler/index.ts`), and mounted as the 3rd sub-tab on **Together → Capsules**.
+- **Keepsake Visit Video (`src/lib/keepsakeReel.ts`, `src/components/KeepsakeReelModal.tsx`, `src/lib/clipsApi.ts`, `scripts/test-keepsake-reel.mjs`):** 100% client-side E2EE highlight reel builder launched from **Together → Next Visit** and **Memories → Journal**. Supports date-range presets (`7d` / `14d` / `30d` / `Custom`), toggleable clip selection (up to 30 clips), live **Preview Reel** playback with Polaroid title card, and **Save Video** canvas + `MediaRecorder` stitching exported via `saveBlobToDevice()`.
 
 ### 2026-12-31 — Wave H: Living Plushie Ecosystem, Smart Objects, Room Footprints & Dressed Stickers
 - **Smart Objects, 10 Personalities & Off-Screen Continuity (`src/lib/plushieRoom.ts`, `PlushieRoomScene.tsx`, `PetsScreen.tsx`):** Gave all 10 kids distinct personalities, roam speeds, and favorite active decor props; added smart drop zones for `beanbag`, `floor_pillows`, and `mini_fireplace`; added neighbor greetings when walking near another kid; added live Open-Meteo rain/snow outside the window; added contextual dialogue (visit countdown, hungry prompt, outfit compliment, weather); and added dismissible *"While you were away"* micro-stories.

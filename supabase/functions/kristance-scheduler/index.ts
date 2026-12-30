@@ -481,6 +481,7 @@ Deno.serve(async (req: Request) => {
       'pet_care',
       'visit_update',
       'quick_nudge',
+      'capsule',
     ]);
     if (!validEvents.has(eventName)) {
       return jsonResponse({ error: `Invalid partner notification event: ${eventName}` }, 400);
@@ -593,7 +594,9 @@ Deno.serve(async (req: Request) => {
                             ? { title: 'Kristance', body: `${senderName} updated your next visit`, tag: 'kristance-partner-visit' }
                             : eventName === 'quick_nudge'
                               ? { title: 'Kristance', body: `${senderName} poked you in Kristance ♥`, tag: `kristance-partner-nudge-${stamp}` }
-                              : {
+                              : eventName === 'capsule'
+                                ? { title: 'Kristance', body: `${senderName} sealed an Open-When capsule for you 💌`, tag: `kristance-partner-capsule-${stamp}` }
+                                : {
                                   title: 'Kristance',
                                   body: checkinBodies[eventDetail] ?? `${senderName} sent you a gentle check-in ♥`,
                                   tag: `kristance-partner-checkin-${stamp}`,

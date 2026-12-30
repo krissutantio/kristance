@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Layers, Lock, PenTool, Plus, Star, X } from 'lucide-react';
+import { Film, Layers, Lock, PenTool, Plus, Star, X } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozySparkle } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
@@ -22,6 +22,7 @@ import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
 import { DoodleCanvas } from './DoodleCanvas';
 import { DoodleSheetModal } from './DoodleSheetModal';
 import { GlidingTabs } from './GlidingTabs';
+import { KeepsakeReelModal } from './KeepsakeReelModal';
 import { MemoryMapPanel } from './MemoryMapPanel';
 import { OotdScreen } from './OotdScreen';
 import { Portal } from './Portal';
@@ -82,6 +83,7 @@ export function MemoriesScreen({
   const [decryptedAnswers, setDecryptedAnswers] = useState<Record<string, string>>({});
   const [dailyQOpen, setDailyQOpen] = useState(false);
   const [dailyQInitialDate, setDailyQInitialDate] = useState<string | undefined>(undefined);
+  const [reelOpen, setReelOpen] = useState(false);
   const [rewardToast, setRewardToast] = useState<string | null>(null);
 
   const refreshDoodles = useCallback(async () => {
@@ -122,7 +124,12 @@ export function MemoriesScreen({
       if (tab === 'doodles') void refreshDoodles();
       if (tab === 'journal') void refreshAnswers();
     };
+    const onOnline = () => {
+      if (tab === 'doodles') void refreshDoodles();
+      if (tab === 'journal') void refreshAnswers();
+    };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
 
     const channel = supabase
       .channel(`memories-live-${couple.id}`)
@@ -196,6 +203,7 @@ export function MemoriesScreen({
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
       void supabase?.removeChannel(channel);
     };
   }, [couple.id, tab, refreshDoodles, refreshAnswers]);
@@ -469,16 +477,26 @@ export function MemoriesScreen({
                 <span className="memories-section-count">
                   {journalDates.length} {journalDates.length === 1 ? 'entry' : 'entries'}
                 </span>
-                <button
-                  type="button"
-                  className="memories-action-btn"
-                  onClick={() => {
-                    setDailyQInitialDate(undefined);
-                    setDailyQOpen(true);
-                  }}
-                >
-                  <span>Today&apos;s Q</span>
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="memories-chip"
+                    onClick={() => setReelOpen(true)}
+                  >
+                    <Film size={13} strokeWidth={2.2} aria-hidden="true" />
+                    <span>Visit Reel</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="memories-action-btn"
+                    onClick={() => {
+                      setDailyQInitialDate(undefined);
+                      setDailyQOpen(true);
+                    }}
+                  >
+                    <span>Today&apos;s Q</span>
+                  </button>
+                </div>
               </div>
 
               {journalDates.length === 0 ? (
@@ -666,6 +684,18 @@ export function MemoriesScreen({
               setDailyQInitialDate(undefined);
               setDailyQOpen(false);
             }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {reelOpen && (
+          <KeepsakeReelModal
+            couple={couple}
+            profile={profile}
+            partner={partner}
+            aesKey={aesKey}
+            onClose={() => setReelOpen(false)}
           />
         )}
       </AnimatePresence>

@@ -98,6 +98,13 @@ Kristance is designed to feel like an iPhone app rather than a scrolling webpage
 - `src/lib/petApi.ts`: Adds batched `recordPlushieCare`, atomic `buyCareUpgrade` (folding any pending optimistic tap deltas before deducting), `collectAwayHearts`, and snack feeding Heart rewards.
 - `src/components/PlushieRoomScene.tsx`: Autonomous roaming engine (personal-space checks, facing flip isolated from bubbles/popups, z-index depth sorting by `y`), floating `❤️` / `🍪` request bubbles (max 3 active), rising `+N ❤️` heart popups, and matched `360×272` backdrop SVG preventing edge cropping on narrow iPhones.
 
+## Wave I architecture: Living Atmosphere, Resume Resilience, Open-When Capsules & Keepsake Visit Video
+
+- **Time-of-Day Shell Atmosphere (`src/lib/theme.ts`, `src/App.tsx`, `src/styles/app.css`):** `getTimeOfDayAtmosphere()` maps local hour into `morning | day | golden | night` on `.ios-app[data-tod]`. The radial `color-mix()` wash lives in `.ios-app::before` strictly below `.ios-topbar` (`top: calc(env(safe-area-inset-top) + 48px)`) so `#ios-statusbar-probe`, `html`, `body`, and `.ios-topbar` remain solid `var(--bg)` for iOS 26 status-bar sampling.
+- **Resume Resilience (`src/lib/useResumeRefresh.ts`):** Debounced `visibilitychange` + `online` hook re-fetches stale tab data automatically when returning from background or airplane mode across `OotdScreen`, `PetsScreen`, `WatchQueuePanel`, `MemoryMapPanel`, `VisitScreen`, and `MemoriesScreen`.
+- **Open-When Capsules (`src/lib/capsules.ts`, `src/lib/capsulesApi.ts`, `src/components/CapsulesPanel.tsx`):** Zero-SQL-migration E2EE letters with optional time-locks and keepsake photos stored in the existing, never-pruned `public.encrypted_pings` table (`{coupleId}/capsules/{uuid}.enc` in `couple-media`), paired-couple RLS safe. Opened state merges `localStorage` with `pet_state.plushie_outfits._opened_capsules`. Added whitelisted `'capsule'` partner push event in `promptSchedule.ts` and `supabase/functions/kristance-scheduler/index.ts`.
+- **Keepsake Visit Video (`src/lib/keepsakeReel.ts`, `src/components/KeepsakeReelModal.tsx`, `src/lib/clipsApi.ts`):** Pure client-side highlight reel pipeline (`fetchClipsInDateRange` → decrypt → toggleable selection up to 30 clips → live **Preview Reel** or offscreen `480×640` `<canvas>` + `captureStream(24)` + optional Web Audio mix → `MediaRecorder` → `saveBlobToDevice()`). Zero server video processing or cost.
+
 ## V2 Step 3 architecture: Immersive Plushie Room
 
 - `supabase/migrations/011_v2_plushie_room.sql`: Adds `room_theme`, `unlocked_themes`, `room_decor`, `unlocked_decor`, and `total_pets` on `public.pet_state` with explicit least-privilege grants for `authenticated` and `service_role`.

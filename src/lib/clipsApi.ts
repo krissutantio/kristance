@@ -384,3 +384,24 @@ export async function deleteReaction(reaction: ClipReactionRow): Promise<void> {
   const { error } = await supabase.from('clip_reactions').delete().eq('id', reaction.id);
   if (error) throw error;
 }
+
+export async function fetchClipsInDateRange(
+  coupleId: string,
+  startDate: string,
+  endDate: string,
+): Promise<ClipRow[]> {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+  const lo = startDate <= endDate ? startDate : endDate;
+  const hi = startDate <= endDate ? endDate : startDate;
+  const { data, error } = await supabase
+    .from('clips')
+    .select('*')
+    .eq('couple_id', coupleId)
+    .gte('local_date', lo)
+    .lte('local_date', hi)
+    .order('recorded_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as ClipRow[];
+}

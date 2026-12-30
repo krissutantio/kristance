@@ -191,7 +191,8 @@ export type PartnerNotifyEvent =
   | 'memory_map'
   | 'pet_care'
   | 'visit_update'
-  | 'quick_nudge';
+  | 'quick_nudge'
+  | 'capsule';
 
 export type PartnerNotifyDetail =
   | 'miss_you'
@@ -316,6 +317,12 @@ export function buildPartnerActivityPayload(
         title: 'Kristance',
         body: `${cleanName} poked you in Kristance ♥`,
         tag: 'kristance-partner-nudge',
+      };
+    case 'capsule':
+      return {
+        title: 'Kristance',
+        body: `${cleanName} sealed an Open-When capsule for you 💌`,
+        tag: 'kristance-partner-capsule',
       };
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Anchor,
   Armchair,
@@ -47,6 +47,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { loadDecryptedMediaBlob } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
+import { useResumeRefresh } from '../lib/useResumeRefresh';
 import {
   buyCareUpgrade,
   buyPetOutfit,
@@ -384,6 +385,18 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       void trackWeeklyStat(couple.id, { cuddles: petDelta });
     }
   };
+
+  const refreshPetState = useCallback(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    void ensurePetState(couple.id)
+      .then((row) => {
+        setPetState(row);
+        writeOfflineCache(cacheKey, row);
+      })
+      .catch(() => {});
+  }, [couple.id, cacheKey]);
+
+  useResumeRefresh(refreshPetState);
 
   useEffect(() => {
     let active = true;

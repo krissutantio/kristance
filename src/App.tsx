@@ -31,6 +31,7 @@ import {
   type Profile,
 } from './lib/supabase';
 import { NUDGE_META } from './lib/presence';
+import { getTimeOfDayAtmosphere, type TimeOfDayAtmosphere } from './lib/theme';
 import { useCouplePresence } from './lib/useCouplePresence';
 import { useLiveDeviceTimezone } from './lib/useLiveTodayDate';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
@@ -65,7 +66,23 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+  const [todAtmosphere, setTodAtmosphere] = useState<TimeOfDayAtmosphere>(() =>
+    getTimeOfDayAtmosphere(new Date().getHours()),
+  );
   const liveDeviceTz = useLiveDeviceTimezone();
+
+  useEffect(() => {
+    const syncTod = () => setTodAtmosphere(getTimeOfDayAtmosphere(new Date().getHours()));
+    const interval = window.setInterval(syncTod, 300_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') syncTod();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
   const lastSyncedTzRef = useRef<string | null>(null);
   const [nudgeSentFlash, setNudgeSentFlash] = useState(false);
 
@@ -561,7 +578,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="ios-app">
+      <div className="ios-app" data-tod={todAtmosphere}>
         <header className="ios-topbar slim">
           <div className="topbar-title-group">
             <h1 className="ios-topbar-title">{topBarMeta[activeTab]}</h1>

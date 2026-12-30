@@ -1407,3 +1407,43 @@ export function formatRoomLogAge(iso: string, nowMs: number = Date.now()): strin
   if (diffDays === 1) return 'yesterday';
   return `${diffDays}d ago`;
 }
+
+export const OPENED_CAPSULES_KEY = '_opened_capsules';
+const MAX_OPENED_CAPSULES = 100;
+
+export function parseOpenedCapsuleIds(
+  plushieOutfits: Record<string, string> | null | undefined,
+): string[] {
+  const raw = plushieOutfits?.[OPENED_CAPSULES_KEY];
+  if (!raw || typeof raw !== 'string') return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of parsed) {
+      if (typeof item === 'string' && item.trim() && !seen.has(item)) {
+        seen.add(item);
+        out.push(item);
+      }
+    }
+    return out.slice(-MAX_OPENED_CAPSULES);
+  } catch {
+    return [];
+  }
+}
+
+export function withOpenedCapsuleId(
+  plushieOutfits: Record<string, string> | null | undefined,
+  capsuleId: string,
+): Record<string, string> {
+  const base: Record<string, string> = { ...(plushieOutfits ?? {}) };
+  const cleanId = capsuleId.trim();
+  if (!cleanId) return base;
+  const existing = parseOpenedCapsuleIds(base);
+  const next = existing.includes(cleanId)
+    ? existing
+    : [...existing, cleanId].slice(-MAX_OPENED_CAPSULES);
+  base[OPENED_CAPSULES_KEY] = JSON.stringify(next);
+  return base;
+}

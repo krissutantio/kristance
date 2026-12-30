@@ -4,6 +4,15 @@
  */
 
 export type AppThemeId = 'navy' | 'forest' | 'linen' | 'blush';
+export type TimeOfDayAtmosphere = 'morning' | 'day' | 'golden' | 'night';
+
+export function getTimeOfDayAtmosphere(hour: number): TimeOfDayAtmosphere {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 5 && h <= 10) return 'morning';
+  if (h >= 11 && h <= 16) return 'day';
+  if (h >= 17 && h <= 20) return 'golden';
+  return 'night';
+}
 
 export interface GlobeRgbPalette {
   dark: 0 | 1;

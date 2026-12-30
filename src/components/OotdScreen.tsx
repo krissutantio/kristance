@@ -15,13 +15,13 @@ import {
   shiftLocalDate,
 } from '../lib/timeline';
 import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
+import { useResumeRefresh } from '../lib/useResumeRefresh';
 import { DatePickerModal } from './DatePickerModal';
 import { OotdComposerModal } from './OotdComposerModal';
 import { OotdViewerModal, type DecryptedOotdReaction } from './OotdViewerModal';
 import { Portal } from './Portal';
 import { PlushieCameo } from './PlushieCameo';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
-import { GlidingTabs } from './GlidingTabs';
 
 interface OotdScreenProps {
   profile: Profile;
@@ -131,6 +131,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
   const [rewardToast, setRewardToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const hasHydratedRef = useRef(false);
+  const refreshRef = useRef<(() => void) | null>(null);
   const cacheKey = `ootd:${couple.id}`;
   const partnerIds = useMemo(
     () => [couple.partner_a_id, couple.partner_b_id].filter((id): id is string => Boolean(id)),
@@ -243,6 +244,9 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
       }
     };
 
+    refreshRef.current = () => {
+      void loadAll();
+    };
     void loadAll();
 
     const channel = supabase
@@ -307,9 +311,14 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
     return () => {
       active = false;
+      refreshRef.current = null;
       void supabase?.removeChannel(channel);
     };
   }, [couple.id, cacheKey, decryptCaption, decryptReaction]);
+
+  useResumeRefresh(() => {
+    refreshRef.current?.();
+  });
 
   // Keep offline metadata cache synced on every local mutation & Realtime update
   useEffect(() => {
@@ -439,30 +448,38 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
         }}
       />
 
-      <GlidingTabs
-        layoutId="ootd-tabs"
-        ariaLabel="OOTD view"
-        value={mode}
-        onChange={setMode}
-        columns={2}
-        options={[
-          { value: 'today', label: 'Daily' },
-          {
-            value: 'favorites',
-            label: (
-              <span className="inline-icon" style={{ justifyContent: 'center', gap: 4 }}>
-                <Star
-                  size={13}
-                  fill={mode === 'favorites' ? 'currentColor' : 'none'}
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-                <span>Favorites ({favorites.length})</span>
-              </span>
-            ),
-          },
-        ]}
-      />
+      <div className="memories-section-bar">
+        <div className="memories-filter-pills" role="group" aria-label="OOTD view">
+          <button
+            type="button"
+            className={`memories-chip ${mode === 'today' ? 'active' : ''}`}
+            onClick={() => setMode('today')}
+          >
+            Daily
+          </button>
+          <button
+            type="button"
+            className={`memories-chip ${mode === 'favorites' ? 'active' : ''}`}
+            onClick={() => setMode('favorites')}
+          >
+            <Star
+              size={12}
+              fill={mode === 'favorites' ? 'currentColor' : 'none'}
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
+            <span>Favorites ({favorites.length})</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="memories-action-btn"
+          onClick={() => (myTodayPost ? setViewingPost(myTodayPost) : openPicker())}
+        >
+          <span>{myTodayPost ? 'View mine' : '+ Outfit'}</span>
+        </button>
+      </div>
 
       {error && <div className="notice notice-danger">{error}</div>}
       {rewardToast && (
@@ -523,13 +540,6 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                     <ChevronRight size={19} strokeWidth={2.2} aria-hidden="true" />
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="record-pill-btn compact-pill"
-                  onClick={() => (myTodayPost ? setViewingPost(myTodayPost) : openPicker())}
-                >
-                  {myTodayPost ? 'View mine' : '+ Outfit'}
-                </button>
               </div>
 
               <div className="timeline-header">

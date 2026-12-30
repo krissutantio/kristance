@@ -24,6 +24,7 @@ import { ensurePetState, saveWatchPickMeta } from '../lib/petApi';
 import { parseWatchPickMeta, type WatchPickMeta } from '../lib/petLogic';
 import { formatError, supabase, type Couple, type PetStateRow, type Profile, type WatchQueueRow } from '../lib/supabase';
 import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
+import { useResumeRefresh } from '../lib/useResumeRefresh';
 import {
   WATCH_MEDIA_OPTIONS,
   WATCH_PLATFORM_PRESETS,
@@ -47,8 +48,8 @@ import {
   updateWatchQueueItem,
 } from '../lib/watchQueueApi';
 import { IosSheet } from './IosSheet';
-import { ModalHeader } from './ModalHeader';
 import { GlidingTabs } from './GlidingTabs';
+import { ModalHeader } from './ModalHeader';
 import { playCozyChime, playCozyTick } from '../lib/cozyAudio';
 
 interface WatchQueuePanelProps {
@@ -275,6 +276,19 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
       setLoading(false);
     }
   }, [couple.id, cacheKey, rows.length]);
+
+  useResumeRefresh(() => {
+    void refreshItems();
+    if (supabase) {
+      void ensurePetState(couple.id)
+        .then((row) => {
+          writeOfflineCache(`pet_state:${couple.id}`, row);
+          const meta = parseWatchPickMeta(row.plushie_outfits);
+          setPickedMeta(meta && meta.date === coupleDate ? meta : null);
+        })
+        .catch(() => {});
+    }
+  });
 
   useEffect(() => {
     void refreshItems();
@@ -873,26 +887,33 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           </button>
         </div>
 
-        <GlidingTabs
-          layoutId="queue-status-tabs"
-          ariaLabel="Queue status filter"
-          value={tab}
-          onChange={(next) => {
-            setTab(next);
-            if (next === 'done') {
-              stopSpin();
-              pendingChosenRef.current = null;
-              setIsSpinning(false);
-              setReelStrip([]);
-              setPickedId(null);
-            }
-          }}
-          options={[
-            { value: 'queue', label: `Queue (${queueTotalCount})` },
-            { value: 'done', label: `Done (${doneCount})` },
-            { value: 'all', label: `All (${rows.length})` },
-          ]}
-        />
+        <div className="memories-filter-pills" role="group" aria-label="Queue status filter">
+          {(
+            [
+              { value: 'queue', label: `Queue (${queueTotalCount})` },
+              { value: 'done', label: `Done (${doneCount})` },
+              { value: 'all', label: `All (${rows.length})` },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`memories-chip ${tab === opt.value ? 'active' : ''}`}
+              onClick={() => {
+                setTab(opt.value);
+                if (opt.value === 'done') {
+                  stopSpin();
+                  pendingChosenRef.current = null;
+                  setIsSpinning(false);
+                  setReelStrip([]);
+                  setPickedId(null);
+                }
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
 
         <div className="queue-media-strip" role="group" aria-label="Media type filter">
           <button

@@ -37,6 +37,7 @@ import {
   parseShelfPolaroidMeta,
   parseSyncedRoomSpots,
   toggleActiveDecor,
+  withOpenedCapsuleId,
   type CareUpgradeId,
   type CareUpgradeItem,
   type PetOutfit,
@@ -942,6 +943,20 @@ export async function savePlushieRoomSpot(params: {
     [ROOM_LOG_KEY]: JSON.stringify(nextLog),
   };
   return updatePetLook(params.coupleId, { plushie_outfits: nextOutfits });
+}
+
+/**
+ * Syncs opened Open-When capsule IDs inside pet_state.plushie_outfits._opened_capsules
+ * (zero SQL migrations, paired-couple RLS safe).
+ */
+export async function markCapsuleOpenedSynced(
+  coupleId: string,
+  capsuleId: string,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const current = await ensurePetState(coupleId);
+  const nextOutfits = withOpenedCapsuleId(current.plushie_outfits, capsuleId);
+  return updatePetLook(coupleId, { plushie_outfits: nextOutfits });
 }
 
 export async function appendRoomLogEntry(params: {
