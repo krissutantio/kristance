@@ -2,9 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cookie, Heart, Lock, Pencil, Send } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
-import { playCozyChime } from '../lib/cozyAudio';
+import { playCozyChime, playCozyHeartbeat } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
-import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
+import {
+  DAILY_ANSWER_REACTIONS,
+  computeDailyQuestionState,
+  decodeDailyAnswer,
+  pickDailyQuestion,
+} from '../lib/dailyQuestion';
 import { saveDailyQuestionAnswer } from '../lib/dailyQuestionApi';
 import { awardDailyQuestionBothAnswered } from '../lib/petApi';
 import { formatError, type DailyQuestionAnswerRow, type Profile } from '../lib/supabase';
@@ -179,11 +184,41 @@ export function DailyQuestionSheetModal({
     return () => window.clearInterval(id);
   }, [tab, state, onRefresh]);
 
-  const myText = activePair.mine ? decryptedByKey[cacheKeyFor(activePair.mine)] : undefined;
-  const partnerText =
+  const myRaw = activePair.mine ? decryptedByKey[cacheKeyFor(activePair.mine)] : undefined;
+  const myDecoded = myRaw !== undefined ? decodeDailyAnswer(myRaw) : undefined;
+  const myText = myDecoded?.text;
+  const myReactionToPartner = myDecoded?.reaction;
+  const partnerRaw =
     canRevealPartner && activePair.partner
       ? decryptedByKey[cacheKeyFor(activePair.partner)]
       : undefined;
+  const partnerDecoded = partnerRaw !== undefined ? decodeDailyAnswer(partnerRaw) : undefined;
+  const partnerText = partnerDecoded?.text;
+  const partnerReactionToMe = partnerDecoded?.reaction;
+  const [reactBusy, setReactBusy] = useState(false);
+
+  const handleReactToPartner = async (emoji: string) => {
+    if (!activePair.mine || !myText || reactBusy) return;
+    const nextReaction = myReactionToPartner === emoji ? null : emoji;
+    setReactBusy(true);
+    try {
+      const saved = await saveDailyQuestionAnswer({
+        coupleId,
+        userId: myProfile.id,
+        questionDate: activeDate,
+        answerText: myText,
+        partnerReaction: nextReaction,
+        silent: true,
+        aesKey,
+      });
+      if (nextReaction) playCozyHeartbeat();
+      onAnswerSaved(saved);
+    } catch (err) {
+      setError(formatError(err, 'Could not save reaction.'));
+    } finally {
+      setReactBusy(false);
+    }
+  };
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -199,9 +234,15 @@ export function DailyQuestionSheetModal({
         userId: myProfile.id,
         questionDate: activeDate,
         answerText: draft,
+        partnerReaction: myReactionToPartner ?? null,
         aesKey,
       });
-      setDecryptedByKey((prev) => ({ ...prev, [cacheKeyFor(saved)]: draft.trim() }));
+      setDecryptedByKey((prev) => ({
+        ...prev,
+        [cacheKeyFor(saved)]: myReactionToPartner
+          ? JSON.stringify({ v: 1, text: draft.trim(), reaction: myReactionToPartner })
+          : draft.trim(),
+      }));
       onAnswerSaved(saved);
       setEditing(false);
 
@@ -436,6 +477,12 @@ export function DailyQuestionSheetModal({
                         </button>
                       </div>
                       <p className="dq-answer-text">{myText ?? 'Opening note...'}</p>
+                      {canRevealPartner && partnerReactionToMe && (
+                        <span className="reaction-received-pill" aria-label={`${partnerName} reacted ${partnerReactionToMe}`}>
+                          <span>{partnerReactionToMe}</span>
+                          <span>from {partnerName}</span>
+                        </span>
+                      )}
                     </div>
 
                     {canRevealPartner ? (
@@ -449,6 +496,21 @@ export function DailyQuestionSheetModal({
                           <strong>{partnerName}</strong>
                         </div>
                         <p className="dq-answer-text">{partnerText ?? 'Opening note...'}</p>
+                        {activePair.mine && myText && (
+                          <div className="reaction-pill-bar" role="group" aria-label={`React to ${partnerName}'s note`}>
+                            {DAILY_ANSWER_REACTIONS.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                disabled={reactBusy}
+                                className={`reaction-pill-btn ${myReactionToPartner === emoji ? 'active' : ''}`}
+                                onClick={() => void handleReactToPartner(emoji)}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </motion.div>
                     ) : (
                       <div className="dq-envelope waiting">
@@ -487,9 +549,15 @@ export function DailyQuestionSheetModal({
                 myAnswer: Boolean(pair.mine),
                 partnerAnswer: Boolean(pair.partner),
               });
-              const mineVal = pair.mine ? decryptedByKey[cacheKeyFor(pair.mine)] : undefined;
-              const partVal =
-                dReveal && pair.partner ? decryptedByKey[cacheKeyFor(pair.partner)] : undefined;
+              const mineDecoded = pair.mine && decryptedByKey[cacheKeyFor(pair.mine)]
+                ? decodeDailyAnswer(decryptedByKey[cacheKeyFor(pair.mine)])
+                : undefined;
+              const mineVal = mineDecoded?.text;
+              const partDecoded =
+                dReveal && pair.partner && decryptedByKey[cacheKeyFor(pair.partner)]
+                  ? decodeDailyAnswer(decryptedByKey[cacheKeyFor(pair.partner)])
+                  : undefined;
+              const partVal = partDecoded?.text;
 
               return (
                 <article key={dateStr} className="memories-journal-entry">

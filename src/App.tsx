@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Trophy } from 'lucide-react';
+import { Trophy, Heart } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
@@ -8,6 +8,7 @@ import { HardwareCheckScreen } from './components/HardwareCheckScreen';
 import { MemoriesScreen, type MemoriesSubTab } from './components/MemoriesScreen';
 import { PairingScreen } from './components/PairingScreen';
 import { PetsScreen } from './components/PetsScreen';
+import { Portal } from './components/Portal';
 import { RecoveryRestoreScreen } from './components/RecoveryRestoreScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SetupMissingCard } from './components/SetupMissingCard';
@@ -29,6 +30,8 @@ import {
   type OotdReactionRow,
   type Profile,
 } from './lib/supabase';
+import { NUDGE_META } from './lib/presence';
+import { useCouplePresence } from './lib/useCouplePresence';
 import { useLiveDeviceTimezone } from './lib/useLiveTodayDate';
 import { clearAllVaultKeys, loadCoupleKey, type StoredCoupleKey } from './lib/vault';
 
@@ -64,6 +67,30 @@ export function App() {
   );
   const liveDeviceTz = useLiveDeviceTimezone();
   const lastSyncedTzRef = useRef<string | null>(null);
+  const [nudgeSentFlash, setNudgeSentFlash] = useState(false);
+
+  const {
+    partnerOnline,
+    partnerTab,
+    incomingNudge,
+    sendLiveNudge,
+    dismissIncomingNudge,
+  } = useCouplePresence({
+    coupleId: couple?.id ?? null,
+    myUserId: profile?.id ?? null,
+    partnerId: partner?.id ?? null,
+    activeTab,
+    enabled: Boolean(session && couple?.status === 'paired' && profile && partner),
+  });
+
+  const handleQuickNudge = useCallback(
+    (kind: Parameters<typeof sendLiveNudge>[0] = 'heart_wave') => {
+      sendLiveNudge(kind);
+      setNudgeSentFlash(true);
+      window.setTimeout(() => setNudgeSentFlash(false), 1600);
+    },
+    [sendLiveNudge],
+  );
 
   // Immediately keep profile.timezone synced to the phone's live IANA timezone anywhere on Earth
   useEffect(() => {
@@ -536,7 +563,21 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <div className="ios-app">
         <header className="ios-topbar slim">
-          <h1 className="ios-topbar-title">{topBarMeta[activeTab]}</h1>
+          <div className="topbar-title-group">
+            <h1 className="ios-topbar-title">{topBarMeta[activeTab]}</h1>
+            {partnerOnline && partner && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                className="topbar-presence-pill"
+                aria-label={`${partner.display_name} is here now — tap to send a heart wave`}
+                onClick={() => handleQuickNudge('heart_wave')}
+              >
+                <span className="live-breathe-dot" aria-hidden="true" />
+                <span>{nudgeSentFlash ? 'Sent ♥' : `${partner.display_name} here`}</span>
+              </motion.button>
+            )}
+          </div>
           <div className="topbar-actions">
             <button
               type="button"
@@ -586,6 +627,10 @@ export function App() {
               storedKey={storedKey}
               aesKey={aesKey}
               isActiveTab={activeTab === 'today' && !settingsOpen && !statsOpen}
+              partnerOnline={partnerOnline}
+              partnerTab={partnerTab}
+              onQuickNudge={handleQuickNudge}
+              onOpenTogether={() => setActiveTab('together')}
               onRecoverySaved={() => void loadAccountState(session)}
               onProfileUpdated={() => void loadAccountState(session)}
               onOpenMemories={(sub) => {
@@ -631,7 +676,39 @@ export function App() {
           )}
         </main>
 
-        <BottomTabBar activeTab={activeTab} onChange={setActiveTab} />
+        <BottomTabBar
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          activityDots={
+            partnerOnline && partnerTab && partnerTab !== activeTab
+              ? { [partnerTab]: 'live' }
+              : undefined
+          }
+        />
+
+        <Portal>
+          <AnimatePresence>
+            {incomingNudge && partner && (
+              <div className="live-nudge-toast-wrap" role="status" aria-live="polite">
+                <motion.button
+                  key={incomingNudge.id}
+                  type="button"
+                  className="live-nudge-banner"
+                  initial={{ opacity: 0, y: -22, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -16, scale: 0.92 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  onClick={dismissIncomingNudge}
+                >
+                  <Heart size={15} fill="currentColor" strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    {partner.display_name} {NUDGE_META[incomingNudge.kind].phrase}
+                  </span>
+                </motion.button>
+              </div>
+            )}
+          </AnimatePresence>
+        </Portal>
 
         <AnimatePresence>
           {statsOpen && (

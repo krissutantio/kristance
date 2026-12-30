@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PenTool, Shirt, X } from 'lucide-react';
+import { PenTool, Plane, Shirt, X } from 'lucide-react';
 import { sendEmojiReaction, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyHeartbeat, playCozySparkle } from '../lib/cozyAudio';
@@ -12,6 +12,7 @@ import { fetchDoodles } from '../lib/doodleApi';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
 import { awardClipPosted, awardOotdPosted } from '../lib/petApi';
 import { isCurrentlyPaused } from '../lib/promptSchedule';
+import type { NudgeKind } from '../lib/presence';
 import { notifyPartnerActivity } from '../lib/pushApi';
 import {
   decodeCheckinPayload,
@@ -45,7 +46,9 @@ import {
 } from '../lib/timeline';
 import { markRecoverySaved, type StoredCoupleKey } from '../lib/vault';
 import { useLiveCoupleDate, useLiveTodayDate } from '../lib/useLiveTodayDate';
+import { computeCountdownParts } from '../lib/visitOotd';
 import { trackWeeklyStat } from '../lib/weeklyStatsApi';
+import type { AppTab } from './BottomTabBar';
 import { ClipRecorderModal } from './ClipRecorderModal';
 import { ClipViewerModal, type DecryptedReaction } from './ClipViewerModal';
 import { DailyQuestionSheetModal } from './DailyQuestionSheetModal';
@@ -67,6 +70,10 @@ interface TodayScreenProps {
   storedKey: StoredCoupleKey;
   aesKey: CryptoKey;
   isActiveTab?: boolean;
+  partnerOnline?: boolean;
+  partnerTab?: AppTab | null;
+  onQuickNudge?: (kind: NudgeKind) => void;
+  onOpenTogether?: () => void;
   onRecoverySaved: () => void;
   onProfileUpdated: () => void;
   onOpenMemories?: (tab: MemoriesSubTab) => void;
@@ -79,6 +86,10 @@ export function TodayScreen({
   storedKey,
   aesKey,
   isActiveTab = true,
+  partnerOnline = false,
+  partnerTab = null,
+  onQuickNudge,
+  onOpenTogether,
   onRecoverySaved,
   onProfileUpdated,
   onOpenMemories,
@@ -1060,9 +1071,34 @@ export function TodayScreen({
           partnerStatus={partnerStatus}
           myStatus={myStatus}
           freshPartnerCheckin={freshPartnerCheckin}
+          partnerOnline={partnerOnline}
+          partnerTab={partnerTab}
+          onQuickNudge={onQuickNudge}
           onOpen={() => setPulseOpen(true)}
         />
       )}
+
+      {/* Dynamic countdown spotlight when reunion is <= 3 days away */}
+      {(() => {
+        if (!couple.next_visit_at || !onOpenTogether) return null;
+        const cd = computeCountdownParts(couple.next_visit_at);
+        if (cd.isPast || cd.days > 3) return null;
+        const label = cd.isToday
+          ? `Visit day with ${partnerName} is here!`
+          : `Only ${cd.days} ${cd.days === 1 ? 'day' : 'days'} until ${partnerName}`;
+        return (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.985 }}
+            className="today-visit-soon-banner"
+            onClick={onOpenTogether}
+          >
+            <Plane size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>{label}</span>
+            <span className="today-visit-soon-cta">Boarding Pass →</span>
+          </motion.button>
+        );
+      })()}
 
       {error && (
         <div className="notice notice-danger" role="alert">

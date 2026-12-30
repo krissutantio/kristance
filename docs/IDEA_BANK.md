@@ -50,14 +50,14 @@ A saved backlog of brainstormed UI/UX polish, emotional moments, and feature enh
 
 Synthesized from the 6 core liveliness & engagement audits (autonomous plushie life, live presence & stigmergy, 12-hour timezone coherence, 2-second play vs. archival weight, tactile sensory life, and cross-tab flow).
 
-### Wave F — Broken Controls, Warm Expressive Pushes, Sensory Life & 12-Hour Timezone Coherence *(Building Now)*
+### Wave F — Broken Controls, Warm Expressive Pushes, Sensory Life & 12-Hour Timezone Coherence *(Done ✅)*
 - **Broken File Pickers & Shelf Polaroid Upload:** Move the Shelf Polaroid `<input type="file">` out of the conditional `Decor` sub-tab so `"Choose Different Photo"` works everywhere, swap `display: none` / `hidden` file inputs for `.sr-only-file-input`, reset `.value = ''` on pick, revoke leaked blob URLs, and render errors inside the Shelf Polaroid sheet.
 - **Warm, Expressive, Privacy-Safe Push Notifications:** Send warm whitelisted preset wording (`"Tiff is missing you ♥"`, `"Tiff sent hugs back ♥"`, etc.) while keeping all user text, notes, captions, and media strictly `AES-GCM-256` encrypted. Add unique tags + `renotify: true`, decouple `prompts_paused` from partner activity alerts, shorten check-in push cooldown to 5 min, and expose an optional encrypted custom note on Gentle Check-Ins.
 - **12-Hour Timezone Coherence & Zero-Guilt Streaks:** Shared canonical couple date (`getSharedCoupleDate`) for Daily Question, Daily Tasks/Streak, and Daily Treat Basket; rolling 24h UTC window for Both-Posted bonus; 14h Check-In freshness window; 1-day soft grace cushion on streaks; cross-midnight OOTD visibility + live `ootd_posts` Realtime on `TodayScreen`.
 - **Tactile Sensory Life & Motion Fixes:** Expand `cozyAudio.ts` (`playCozyHeartbeat`, `playCozyShutter`, `playCozyPaperFlip`, `playCozySparkle` + first-touch iOS PWA silent unlock) across silent couple rituals; theme-aware `confetti.ts`; add missing `@keyframes shimmerSlide`; smooth primary tab lift transitions in `App.tsx`.
 - **Hidden Bugs:** Isolate single-kid feed munch animation (`PetsScreen` / `PlushieRoomScene`), flush pending weekly cuddles on tab leave/purchase, use local departure date for flight refresh (`VisitScreen`), sync `visit_todos` offline cache, decrypt `filteredDoodles` + add Realtime in `MemoriesScreen`, open Journal's `"Answer to unseal"` on that exact `dateStr`, and persist `"Pause all prompts"` immediately (`PromptSettingsCard` + `computeTomorrowWakeIso`).
 
-### Wave G — Live Presence, Partner Footprints (Stigmergy) & 1-Tap Play *(Next)*
+### Wave G — Live Presence, Partner Footprints (Stigmergy) & 1-Tap Play *(Done ✅)*
 - **Live Presence & Broadcast (`Supabase Free Plan`):** `"Tiff is here right now"` breathing pill via Realtime Presence + ephemeral 1-tap Heart Wave / Poke floating across both screens via Broadcast.
 - **Dynamic `Today` & 1-Tap Warmth:** Surface 1-tap partner warmth directly on `Today`; dynamically elevate fresh check-ins, unsealed Daily Qs, or `< 3d` visit countdowns.
 - **Shared Authorship & Synced Picks:** Sync Watch Queue `"Tonight's Pick"` across both phones + push notification; show `Added by / Checked by` badges on Visit Checklist & Memory Map; subtle partner-activity cues on `BottomTabBar`.

@@ -1244,3 +1244,47 @@ export function computeFeedPlan(params: {
     allAlreadyFed: false,
   };
 }
+
+export const WATCH_PICK_KEY = '_watch_pick';
+
+export interface WatchPickMeta {
+  id: string;
+  date: string;
+  by: string;
+}
+
+export function encodeWatchPickMeta(meta: WatchPickMeta): string {
+  return JSON.stringify({
+    id: meta.id.trim().slice(0, 64),
+    date: meta.date.trim().slice(0, 10),
+    by: meta.by.trim().slice(0, 64),
+  });
+}
+
+export function parseWatchPickMeta(
+  plushieOutfits: Record<string, string> | null | undefined,
+): WatchPickMeta | null {
+  const raw = plushieOutfits?.[WATCH_PICK_KEY];
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<WatchPickMeta>;
+    if (
+      parsed &&
+      typeof parsed.id === 'string' &&
+      parsed.id.trim() &&
+      typeof parsed.date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(parsed.date.trim()) &&
+      typeof parsed.by === 'string' &&
+      parsed.by.trim()
+    ) {
+      return {
+        id: parsed.id.trim(),
+        date: parsed.date.trim(),
+        by: parsed.by.trim(),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

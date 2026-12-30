@@ -4,6 +4,8 @@ import {
   DAILY_PROMPTS,
   buildDailyQuestionClaimKey,
   computeDailyQuestionState,
+  decodeDailyAnswer,
+  encodeDailyAnswer,
   pickDailyQuestion,
 } from '../src/lib/dailyQuestion.ts';
 
@@ -54,4 +56,11 @@ test('computeDailyQuestionState enforces strict blind reveal until both reply', 
 
 test('buildDailyQuestionClaimKey formats deterministically for anti-cheat', () => {
   assert.equal(buildDailyQuestionClaimKey('2026-12-24'), 'daily_q:2026-12-24');
+});
+
+test('encodeDailyAnswer and decodeDailyAnswer preserve legacy text and reactions', () => {
+  assert.deepEqual(decodeDailyAnswer('Legacy plain reply'), { text: 'Legacy plain reply' });
+  assert.equal(encodeDailyAnswer('  Cozy morning  '), 'Cozy morning');
+  const wrapped = encodeDailyAnswer('Cozy morning', '❤️');
+  assert.deepEqual(decodeDailyAnswer(wrapped), { text: 'Cozy morning', reaction: '❤️' });
 });

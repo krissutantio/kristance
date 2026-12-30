@@ -4,7 +4,7 @@ import { Layers, Lock, PenTool, Plus, Star, X } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozySparkle } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
-import { computeDailyQuestionState, pickDailyQuestion } from '../lib/dailyQuestion';
+import { computeDailyQuestionState, decodeDailyAnswer, pickDailyQuestion } from '../lib/dailyQuestion';
 import { fetchDailyQuestionAnswers } from '../lib/dailyQuestionApi';
 import { decodeDoodlePayload, getPaperHex, getPaperInfo, type DoodlePayload } from '../lib/doodle';
 import { fetchDoodles } from '../lib/doodleApi';
@@ -507,13 +507,18 @@ export function MemoriesScreen({
                       myAnswer: Boolean(pair.mine),
                       partnerAnswer: Boolean(pair.partner),
                     });
-                    const mineVal = pair.mine
-                      ? decryptedAnswers[`${pair.mine.id}:${pair.mine.answer_iv}`]
-                      : undefined;
-                    const partVal =
-                      dReveal && pair.partner
-                        ? decryptedAnswers[`${pair.partner.id}:${pair.partner.answer_iv}`]
+                    const mineDecoded =
+                      pair.mine && decryptedAnswers[`${pair.mine.id}:${pair.mine.answer_iv}`]
+                        ? decodeDailyAnswer(decryptedAnswers[`${pair.mine.id}:${pair.mine.answer_iv}`])
                         : undefined;
+                    const mineVal = mineDecoded?.text;
+                    const partDecoded =
+                      dReveal &&
+                      pair.partner &&
+                      decryptedAnswers[`${pair.partner.id}:${pair.partner.answer_iv}`]
+                        ? decodeDailyAnswer(decryptedAnswers[`${pair.partner.id}:${pair.partner.answer_iv}`])
+                        : undefined;
+                    const partVal = partDecoded?.text;
 
                     return (
                       <article key={dateStr} className="memories-journal-entry">
@@ -542,12 +547,24 @@ export function MemoriesScreen({
                               <div className="dq-answer-card mine">
                                 <span className="dq-answer-who">{profile.display_name}</span>
                                 <p className="dq-answer-text">{mineVal ?? 'Opening note...'}</p>
+                                {dReveal && partDecoded?.reaction && (
+                                  <span className="reaction-received-pill">
+                                    <span>{partDecoded.reaction}</span>
+                                    <span>from {partnerName}</span>
+                                  </span>
+                                )}
                               </div>
                             )}
                             {dReveal && pair.partner ? (
                               <div className="dq-answer-card partner">
                                 <span className="dq-answer-who">{partnerName}</span>
                                 <p className="dq-answer-text">{partVal ?? 'Opening note...'}</p>
+                                {mineDecoded?.reaction && (
+                                  <span className="reaction-received-pill">
+                                    <span>{mineDecoded.reaction}</span>
+                                    <span>your reaction</span>
+                                  </span>
+                                )}
                               </div>
                             ) : (
                               <div className="dq-answer-card sealed">

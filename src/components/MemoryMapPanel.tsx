@@ -19,9 +19,11 @@ import {
 } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
+import { playCozyHeartbeat } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import { saveBlobToDevice } from '../lib/media';
 import {
+  MEMORY_PIN_REACTIONS,
   buildDateIso,
   decodeMemoryPinPayload,
   formatPinDate,
@@ -704,6 +706,44 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
     }
   };
 
+  const handleTogglePinReaction = async (item: DecryptedPinItem, emoji: string) => {
+    const prevMap = item.payload.reactions ?? {};
+    const nextMap: Record<string, string> = { ...prevMap };
+    if (nextMap[profile.id] === emoji) {
+      delete nextMap[profile.id];
+    } else {
+      nextMap[profile.id] = emoji;
+    }
+    const nextPayload: MemoryPinPayload = {
+      ...item.payload,
+      reactions: Object.keys(nextMap).length > 0 ? nextMap : undefined,
+    };
+    setError(null);
+    setBusyId(item.row.id);
+    try {
+      const updated = await updateMemoryPin({
+        pinId: item.row.id,
+        kind: item.row.kind,
+        payload: nextPayload,
+        aesKey,
+      });
+      if (nextMap[profile.id]) playCozyHeartbeat();
+      setDecryptedMap((prev) => ({
+        ...prev,
+        [`${updated.id}:${updated.payload_iv}`]: nextPayload,
+      }));
+      setRows((prev) => {
+        const next = prev.map((r) => (r.id === updated.id ? updated : r));
+        writeOfflineCache(cacheKey, next);
+        return next;
+      });
+    } catch (err) {
+      setError(formatError(err, 'Could not save reaction.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleMarkVisited = async (item: DecryptedPinItem) => {
     setError(null);
     setBusyId(item.row.id);
@@ -931,6 +971,9 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                     <span className="map-date-pill">
                       {dateLabel || (isVisited ? 'Undated memory' : 'Someday')}
                     </span>
+                    <span className="map-author-pill">
+                      Pinned by {selectedItem.row.created_by === profile.id ? 'you' : partner?.display_name ?? 'Partner'}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -968,6 +1011,31 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
                   }
                   onSave={(blob) => void handleSavePhoto(blob, selectedItem.payload.placeName)}
                 />
+
+                <div className="reaction-pill-bar" role="group" aria-label="React to this memory pin">
+                  {MEMORY_PIN_REACTIONS.map((emoji) => {
+                    const myRx = selectedItem.payload.reactions?.[profile.id];
+                    const partnerRx = partner
+                      ? selectedItem.payload.reactions?.[partner.id]
+                      : undefined;
+                    const active = myRx === emoji;
+                    const partnerPicked = partnerRx === emoji;
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        disabled={busyId === selectedItem.row.id}
+                        className={`reaction-pill-btn ${active ? 'active' : ''} ${partnerPicked ? 'partner-picked' : ''}`}
+                        onClick={() => void handleTogglePinReaction(selectedItem, emoji)}
+                      >
+                        <span>{emoji}</span>
+                        {partnerPicked && (
+                          <span className="reaction-partner-dot" aria-label={`${partner?.display_name ?? 'Partner'} reacted`} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
 
                 <div className="map-spotlight-actions">
                   <div className="map-spotlight-primary-actions">

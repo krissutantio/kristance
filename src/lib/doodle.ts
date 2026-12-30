@@ -65,12 +65,31 @@ export interface DoodleStroke {
   isEraser?: boolean;
 }
 
+export const DOODLE_QUICK_REACTIONS = ['❤️', '🥹', '😂', '✨'] as const;
+
 export interface DoodlePayload {
   v: 1;
   paper: DoodlePaperId;
   note?: string;
   strokes: DoodleStroke[];
   stamps?: DoodleStamp[];
+  reactions?: Record<string, string>;
+}
+
+function sanitizeReactionsMap(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= 4) break;
+    const cleanKey = key.trim().slice(0, 64);
+    const cleanVal = typeof val === 'string' ? val.trim().slice(0, 8) : '';
+    if (cleanKey && cleanVal) {
+      out[cleanKey] = cleanVal;
+      count += 1;
+    }
+  }
+  return count > 0 ? out : undefined;
 }
 
 function clampCoord(val: number): number {
@@ -163,6 +182,7 @@ export function encodeDoodlePayload(payload: DoodlePayload): string {
   }
 
   const cleanStamps = sanitizeStamps(payload.stamps);
+  const cleanReactions = sanitizeReactionsMap(payload.reactions);
   const trimmedNote = typeof payload.note === 'string' ? payload.note.trim().slice(0, 100) : '';
   const clean: DoodlePayload = {
     v: 1,
@@ -170,6 +190,7 @@ export function encodeDoodlePayload(payload: DoodlePayload): string {
     strokes: cleanStrokes,
     ...(cleanStamps.length > 0 ? { stamps: cleanStamps } : {}),
     ...(trimmedNote ? { note: trimmedNote } : {}),
+    ...(cleanReactions ? { reactions: cleanReactions } : {}),
   };
   return JSON.stringify(clean);
 }
@@ -207,6 +228,7 @@ export function decodeDoodlePayload(raw: string): DoodlePayload {
       }
     }
     const cleanStamps = sanitizeStamps(parsed.stamps);
+    const cleanReactions = sanitizeReactionsMap(parsed.reactions);
     const note = typeof parsed.note === 'string' ? parsed.note.trim().slice(0, 100) : '';
     return {
       v: 1,
@@ -214,6 +236,7 @@ export function decodeDoodlePayload(raw: string): DoodlePayload {
       strokes: cleanStrokes,
       ...(cleanStamps.length > 0 ? { stamps: cleanStamps } : {}),
       ...(note ? { note } : {}),
+      ...(cleanReactions ? { reactions: cleanReactions } : {}),
     };
   } catch {
     return { v: 1, paper: 'linen', strokes: [] };

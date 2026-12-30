@@ -42,6 +42,28 @@ export async function saveEncryptedDoodle(params: {
   return data as DoodleRow;
 }
 
+export async function updateDoodlePayload(params: {
+  doodleId: string;
+  payload: DoodlePayload;
+  aesKey: CryptoKey;
+}): Promise<DoodleRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const raw = encodeDoodlePayload(params.payload);
+  const encrypted = await encryptText(params.aesKey, raw);
+
+  const { data, error } = await supabase
+    .from('doodles')
+    .update({
+      payload_ciphertext: encrypted.ciphertext,
+      payload_iv: encrypted.iv,
+    })
+    .eq('id', params.doodleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as DoodleRow;
+}
+
 export async function toggleDoodleFavorite(
   doodleId: string,
   isFavorite: boolean,

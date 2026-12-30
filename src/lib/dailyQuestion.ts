@@ -129,3 +129,38 @@ export function computeDailyQuestionState(params: {
 export function buildDailyQuestionClaimKey(questionDate: string): string {
   return `daily_q:${questionDate}`;
 }
+
+export const DAILY_ANSWER_REACTIONS = ['❤️', '🥹', '😂', '✨'] as const;
+
+/**
+ * Encodes a Daily Question answer plus an optional reaction to the partner's unsealed reply.
+ * Stored inside the caller's own encrypted row so it stays 100% RLS-safe (daily_q_update_own).
+ */
+export function encodeDailyAnswer(text: string, partnerReaction?: string | null): string {
+  const trimmed = text.trim().slice(0, 400);
+  const rx = typeof partnerReaction === 'string' ? partnerReaction.trim().slice(0, 8) : '';
+  if (!rx) return trimmed;
+  return JSON.stringify({ v: 1, text: trimmed, reaction: rx });
+}
+
+/**
+ * Decodes both legacy plain-text answers and JSON-wrapped answer + reaction payloads.
+ */
+export function decodeDailyAnswer(raw: string): { text: string; reaction?: string } {
+  const s = typeof raw === 'string' ? raw : '';
+  if (s.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(s) as { v?: unknown; text?: unknown; reaction?: unknown };
+      if (parsed && parsed.v === 1 && typeof parsed.text === 'string') {
+        const reaction =
+          typeof parsed.reaction === 'string' && parsed.reaction.trim()
+            ? parsed.reaction.trim().slice(0, 8)
+            : undefined;
+        return reaction ? { text: parsed.text, reaction } : { text: parsed.text };
+      }
+    } catch {
+      // Fallback to raw plain text
+    }
+  }
+  return { text: s };
+}

@@ -10110,3 +10110,294 @@ details.sub-panel summary {
     transition: none;
   }
 }
+
+
+/* Wave G: Live Presence, 1-Tap Heart Wave, Authorship Footprints & Reactions */
+.topbar-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-presence-pill {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--sage) 45%, var(--border));
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  padding: 5px 10px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.live-breathe-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--sage);
+  flex-shrink: 0;
+  animation: livePresenceBreathe 2.1s ease-in-out infinite;
+}
+
+@keyframes livePresenceBreathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+
+.tab-activity-dot {
+  position: absolute;
+  top: 2px;
+  right: 9px;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 999px;
+  border: 1.5px solid var(--surface);
+  z-index: 2;
+}
+
+.tab-activity-dot.is-live {
+  background: var(--sage);
+  animation: livePresenceBreathe 2.1s ease-in-out infinite;
+}
+
+.tab-activity-dot.is-new {
+  background: var(--rose);
+}
+
+.live-nudge-toast-wrap {
+  position: fixed;
+  top: calc(var(--safe-top) + 12px);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+  z-index: 1200;
+}
+
+.live-nudge-banner {
+  pointer-events: auto;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--rose) 55%, var(--border));
+  background: var(--surface);
+  color: var(--rose);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 10px 26px rgba(10, 14, 24, 0.24);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.pulse-strip.pulse-strip-row {
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+}
+
+.pulse-strip-main-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 13px 10px 13px 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+}
+
+.pulse-quick-nudge-btn {
+  appearance: none;
+  border: none;
+  border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  background: transparent;
+  color: var(--text-muted);
+  width: 50px;
+  min-width: 48px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.pulse-quick-nudge-btn.is-warm {
+  color: var(--rose);
+}
+
+.pulse-meta-pill.live {
+  background: var(--sage-soft);
+  color: var(--sage);
+  border-color: color-mix(in srgb, var(--sage) 40%, transparent);
+}
+
+.today-visit-soon-banner {
+  appearance: none;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--amber) 48%, var(--border));
+  background: var(--amber-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 14px;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.today-visit-soon-cta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--amber);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.todo-text-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.todo-author-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.map-author-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+}
+
+.reaction-pill-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.reaction-pill-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  min-width: 40px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.reaction-pill-btn.active {
+  border-color: var(--rose);
+  background: var(--rose-soft);
+}
+
+.reaction-pill-btn.partner-picked {
+  border-color: color-mix(in srgb, var(--sage) 65%, var(--border));
+}
+
+.reaction-partner-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sage);
+}
+
+.reaction-received-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--rose-soft);
+  color: var(--text);
+}
+
+.doodle-engage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.doodle-engage-bar .reaction-pill-bar {
+  margin-top: 0;
+}
+
+.doodle-back-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: var(--surface);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-breathe-dot,
+  .tab-activity-dot.is-live {
+    animation: none;
+  }
+}

@@ -20,8 +20,10 @@ import {
 import { fireCozyConfetti } from '../lib/confetti';
 import { decryptText } from '../lib/crypto';
 import { readOfflineCache, writeOfflineCache } from '../lib/offlineCache';
-import { formatError, supabase, type Couple, type Profile, type WatchQueueRow } from '../lib/supabase';
-import { getLocalDateString } from '../lib/timeline';
+import { ensurePetState, saveWatchPickMeta } from '../lib/petApi';
+import { parseWatchPickMeta, type WatchPickMeta } from '../lib/petLogic';
+import { formatError, supabase, type Couple, type PetStateRow, type Profile, type WatchQueueRow } from '../lib/supabase';
+import { useLiveCoupleDate, useLiveDeviceTimezone } from '../lib/useLiveTodayDate';
 import {
   WATCH_MEDIA_OPTIONS,
   WATCH_PLATFORM_PRESETS,
@@ -92,19 +94,67 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
   const [mediaFilter, setMediaFilter] = useState<'all' | WatchMediaType>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [pickedId, setPickedId] = useState<string | null>(() => {
+  const liveMyTz = useLiveDeviceTimezone();
+  const coupleDate = useLiveCoupleDate(liveMyTz, partner?.timezone);
+  const [pickedMeta, setPickedMeta] = useState<WatchPickMeta | null>(() => {
     try {
+      const petCached = readOfflineCache<PetStateRow>(`pet_state:${couple.id}`);
+      const fromPet = parseWatchPickMeta(petCached?.plushie_outfits);
+      if (fromPet && fromPet.date === coupleDate) return fromPet;
       const raw = window.localStorage.getItem(`kristance_tonight_pick:${couple.id}`);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as { date?: string; id?: string };
-      if (parsed?.date === getLocalDateString() && typeof parsed.id === 'string') {
-        return parsed.id;
+      const parsed = JSON.parse(raw) as { date?: string; id?: string; by?: string };
+      if (parsed?.date === coupleDate && typeof parsed.id === 'string') {
+        return { id: parsed.id, date: parsed.date, by: parsed.by || profile.id };
       }
     } catch {
       // Ignore storage errors
     }
     return null;
   });
+  const pickedId = pickedMeta && pickedMeta.date === coupleDate ? pickedMeta.id : null;
+  const setPickedId = useCallback(
+    (nextId: string | null) => {
+      const nextMeta = nextId ? { id: nextId, date: coupleDate, by: profile.id } : null;
+      setPickedMeta(nextMeta);
+      void saveWatchPickMeta(couple.id, nextMeta).catch(() => {});
+    },
+    [couple.id, coupleDate, profile.id],
+  );
+
+  // Sync Tonight's Pick across both phones via pet_state Realtime (zero SQL migrations)
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void ensurePetState(couple.id)
+      .then((row) => {
+        if (!active) return;
+        writeOfflineCache(`pet_state:${couple.id}`, row);
+        const meta = parseWatchPickMeta(row.plushie_outfits);
+        setPickedMeta(meta && meta.date === coupleDate ? meta : null);
+      })
+      .catch(() => {});
+
+    const channel = supabase
+      .channel(`watch-pick-${couple.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pet_state', filter: `couple_id=eq.${couple.id}` },
+        (payload) => {
+          if (!payload.new) return;
+          const row = payload.new as PetStateRow;
+          writeOfflineCache(`pet_state:${couple.id}`, row);
+          const meta = parseWatchPickMeta(row.plushie_outfits);
+          setPickedMeta(meta && meta.date === coupleDate ? meta : null);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase?.removeChannel(channel);
+    };
+  }, [couple.id, coupleDate]);
   const [isSpinning, setIsSpinning] = useState(false);
   const [reelStrip, setReelStrip] = useState<DecryptedQueueItem[]>([]);
   const reelY = useMotionValue(0);
@@ -176,18 +226,15 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
   useEffect(() => {
     const key = `kristance_tonight_pick:${couple.id}`;
     try {
-      if (pickedId) {
-        window.localStorage.setItem(
-          key,
-          JSON.stringify({ date: getLocalDateString(), id: pickedId }),
-        );
+      if (pickedMeta && pickedMeta.date === coupleDate) {
+        window.localStorage.setItem(key, JSON.stringify(pickedMeta));
       } else {
         window.localStorage.removeItem(key);
       }
     } catch {
       // Ignore storage errors
     }
-  }, [couple.id, pickedId]);
+  }, [couple.id, pickedMeta, coupleDate]);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -271,7 +318,13 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
             return next;
           });
           setExpandedId((curr) => (curr === id ? null : curr));
-          setPickedId((curr) => (curr === id ? null : curr));
+          setPickedMeta((curr) => {
+            if (curr?.id === id) {
+              void saveWatchPickMeta(couple.id, null).catch(() => {});
+              return null;
+            }
+            return curr;
+          });
         },
       )
       .subscribe();
@@ -911,7 +964,9 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
           )}
           {!isSpinning && pickedItem && tab !== 'done' && (() => {
             const mediaMeta = getMediaOption(pickedItem.row.media_type);
+            const spunByLabel = pickedMeta?.by ? `Spun by ${authorName(pickedMeta.by)}` : '';
             const metaParts = [
+              spunByLabel,
               pickedItem.payload.platform || mediaMeta.label,
               pickedItem.payload.progress || '',
               `Added by ${authorName(pickedItem.row.created_by)}`,

@@ -1118,7 +1118,14 @@ export function VisitScreen({
                         )}
                       </AnimatePresence>
                     </button>
-                    <span className="todo-text">{item.text}</span>
+                    <div className="todo-text-wrap">
+                      <span className="todo-text">{item.text}</span>
+                      <span className="todo-author-meta">
+                        {item.row.is_done && item.row.completed_by
+                          ? `Checked off by ${item.row.completed_by === profile.id ? 'you' : partner?.display_name ?? 'Partner'}`
+                          : `Added by ${item.row.created_by === profile.id ? 'you' : partner?.display_name ?? 'Partner'}`}
+                      </span>
+                    </div>
                     {confirming ? (
                       <div className="todo-del-confirm">
                         <button

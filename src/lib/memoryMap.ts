@@ -6,6 +6,8 @@
 export type MemoryPinKind = 'visited' | 'dream';
 export type MemorySortMode = 'timeline' | 'recent' | 'az';
 
+export const MEMORY_PIN_REACTIONS = ['❤️', '🥹', '✈️', '✨'] as const;
+
 export interface MemoryPinPayload {
   v: 1;
   placeName: string;
@@ -19,6 +21,23 @@ export interface MemoryPinPayload {
   photoPath?: string;
   photoIv?: string;
   photoMime?: string;
+  reactions?: Record<string, string>;
+}
+
+function sanitizePinReactions(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= 4) break;
+    const cleanKey = key.trim().slice(0, 64);
+    const cleanVal = typeof val === 'string' ? val.trim().slice(0, 8) : '';
+    if (cleanKey && cleanVal) {
+      out[cleanKey] = cleanVal;
+      count += 1;
+    }
+  }
+  return count > 0 ? out : undefined;
 }
 
 export const MAP_VIEW_WIDTH = 1000;
@@ -408,6 +427,7 @@ export function encodeMemoryPinPayload(payload: MemoryPinPayload): string {
   const photoIv = sanitizeOptionalString(payload.photoIv, 64);
   const photoMime = sanitizeOptionalString(payload.photoMime, 64);
   const hasPhoto = Boolean(photoPath && photoIv);
+  const reactions = sanitizePinReactions(payload.reactions);
 
   const clean: MemoryPinPayload = {
     v: 1,
@@ -420,6 +440,7 @@ export function encodeMemoryPinPayload(payload: MemoryPinPayload): string {
     ...(date ? { date } : {}),
     ...(note ? { note } : {}),
     ...(hasPhoto ? { photoPath, photoIv, ...(photoMime ? { photoMime } : {}) } : {}),
+    ...(reactions ? { reactions } : {}),
   };
   return JSON.stringify(clean);
 }
@@ -440,6 +461,7 @@ export function decodeMemoryPinPayload(raw: string): MemoryPinPayload {
     const photoIv = sanitizeOptionalString(parsed.photoIv, 64);
     const photoMime = sanitizeOptionalString(parsed.photoMime, 64);
     const hasPhoto = Boolean(photoPath && photoIv);
+    const reactions = sanitizePinReactions(parsed.reactions);
 
     return {
       v: 1,
@@ -452,6 +474,7 @@ export function decodeMemoryPinPayload(raw: string): MemoryPinPayload {
       ...(date ? { date } : {}),
       ...(note ? { note } : {}),
       ...(hasPhoto ? { photoPath, photoIv, ...(photoMime ? { photoMime } : {}) } : {}),
+      ...(reactions ? { reactions } : {}),
     };
   } catch {
     return { v: 1, placeName: 'Saved spot', lat: 0, lon: 0 };

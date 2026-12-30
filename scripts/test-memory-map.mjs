@@ -186,3 +186,14 @@ test('buildHomeArcPath returns a valid curved SVG quadratic path', () => {
   const path = buildHomeArcPath({ x: 170, y: 140 }, { x: 294, y: 144 });
   assert.match(path, /^M \d+(\.\d+)? \d+(\.\d+)? Q \d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/);
 });
+
+test('MemoryPinPayload reactions encode and decode cleanly', () => {
+  const encoded = encodeMemoryPinPayload({
+    v: 1,
+    placeName: 'Kyoto',
+    lat: 35.01,
+    lon: 135.76,
+    reactions: { kris: '✈️', tiff: '❤️' },
+  });
+  assert.deepEqual(decodeMemoryPinPayload(encoded).reactions, { kris: '✈️', tiff: '❤️' });
+});

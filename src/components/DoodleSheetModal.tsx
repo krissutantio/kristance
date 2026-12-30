@@ -20,12 +20,13 @@ import {
   Undo2,
 } from 'lucide-react';
 import { fireCozyConfetti } from '../lib/confetti';
-import { playCozyPop } from '../lib/cozyAudio';
+import { playCozyHeartbeat, playCozyPop } from '../lib/cozyAudio';
 import { decryptText } from '../lib/crypto';
 import {
   DOODLE_BRUSH_SIZES,
   DOODLE_INKS,
   DOODLE_PAPERS,
+  DOODLE_QUICK_REACTIONS,
   DOODLE_STAMP_KINDS,
   decodeDoodlePayload,
   findTopHitObject,
@@ -42,6 +43,7 @@ import {
   deleteDoodle,
   saveEncryptedDoodle,
   toggleDoodleFavorite,
+  updateDoodlePayload,
 } from '../lib/doodleApi';
 import { saveBlobToDevice } from '../lib/media';
 import { formatError, type DoodleRow, type Profile } from '../lib/supabase';
@@ -419,6 +421,60 @@ export function DoodleSheetModal({
     } finally {
       setBusyAction(false);
     }
+  };
+
+  const handleToggleReaction = async (emoji: string) => {
+    if (!activeDoodle || !activePayload || busyAction) return;
+    const prevMap = activePayload.reactions ?? {};
+    const nextMap: Record<string, string> = { ...prevMap };
+    if (nextMap[myProfile.id] === emoji) {
+      delete nextMap[myProfile.id];
+    } else {
+      nextMap[myProfile.id] = emoji;
+    }
+    const nextPayload: DoodlePayload = {
+      ...activePayload,
+      reactions: Object.keys(nextMap).length > 0 ? nextMap : undefined,
+    };
+    setError(null);
+    setBusyAction(true);
+    try {
+      const updated = await updateDoodlePayload({
+        doodleId: activeDoodle.id,
+        payload: nextPayload,
+        aesKey,
+      });
+      if (nextMap[myProfile.id]) playCozyHeartbeat();
+      setDecryptedMap((prev) => ({
+        ...prev,
+        [`${updated.id}:${updated.payload_iv}`]: nextPayload,
+      }));
+      onDoodleUpdated(updated);
+    } catch (err) {
+      setError(formatError(err, 'Could not save reaction.'));
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleDoodleBack = () => {
+    if (!activePayload) return;
+    const maxOrder = Math.max(
+      0,
+      ...activePayload.strokes.map((s) => s.order ?? 0),
+      ...(activePayload.stamps ?? []).map((st) => st.order ?? 0),
+    );
+    nextOrderRef.current = maxOrder + 1;
+    setPaper(activePayload.paper);
+    setStrokes(activePayload.strokes.map((s) => ({ ...s, points: [...s.points] })));
+    setStamps((activePayload.stamps ?? []).map((st) => ({ ...st })));
+    setUndoStack([]);
+    setToolMode('draw');
+    setActiveStamp(null);
+    setNote('');
+    setTab('draw');
+    playCozyPop();
+    showStatus('Loaded note — sketch right back!');
   };
 
   const handleDelete = async () => {
@@ -867,6 +923,45 @@ export function DoodleSheetModal({
               {filteredDoodles.length > 1 && (
                 <div className="doodle-swipe-hint">Swipe note to peek next</div>
               )}
+
+              <div className="doodle-engage-bar">
+                <div className="reaction-pill-bar" role="group" aria-label="React to this doodle">
+                  {DOODLE_QUICK_REACTIONS.map((emoji) => {
+                    const myRx = activePayload.reactions?.[myProfile.id];
+                    const partnerRx = partnerProfile
+                      ? activePayload.reactions?.[partnerProfile.id]
+                      : undefined;
+                    const active = myRx === emoji;
+                    const partnerPicked = partnerRx === emoji;
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        disabled={busyAction}
+                        className={`reaction-pill-btn ${active ? 'active' : ''} ${partnerPicked ? 'partner-picked' : ''}`}
+                        onClick={() => void handleToggleReaction(emoji)}
+                      >
+                        <span>{emoji}</span>
+                        {partnerPicked && (
+                          <span
+                            className="reaction-partner-dot"
+                            aria-label={`${partnerProfile?.display_name ?? 'Partner'} reacted`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="doodle-back-btn"
+                  disabled={busyAction}
+                  onClick={handleDoodleBack}
+                >
+                  <PenTool size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Doodle Back</span>
+                </button>
+              </div>
 
               <div className="doodle-stack-dock">
                 <button

@@ -1,4 +1,5 @@
 import { encryptText } from './crypto';
+import { encodeDailyAnswer } from './dailyQuestion';
 import { notifyPartnerActivity } from './pushApi';
 import { supabase, type DailyQuestionAnswerRow } from './supabase';
 
@@ -21,13 +22,16 @@ export async function saveDailyQuestionAnswer(params: {
   userId: string;
   questionDate: string;
   answerText: string;
+  partnerReaction?: string | null;
+  silent?: boolean;
   aesKey: CryptoKey;
 }): Promise<DailyQuestionAnswerRow> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const trimmed = params.answerText.trim().slice(0, 400);
   if (!trimmed) throw new Error('Write an answer before saving.');
 
-  const encrypted = await encryptText(params.aesKey, trimmed);
+  const encoded = encodeDailyAnswer(trimmed, params.partnerReaction);
+  const encrypted = await encryptText(params.aesKey, encoded);
   const { data, error } = await supabase
     .from('daily_question_answers')
     .upsert(
@@ -45,6 +49,8 @@ export async function saveDailyQuestionAnswer(params: {
     .single();
 
   if (error) throw error;
-  void notifyPartnerActivity('daily_question');
+  if (!params.silent) {
+    void notifyPartnerActivity('daily_question');
+  }
   return data as DailyQuestionAnswerRow;
 }

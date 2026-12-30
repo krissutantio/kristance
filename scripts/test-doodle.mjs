@@ -126,4 +126,13 @@ test('doodle order/isEraser round-trip and object-erase hit testing respect z-or
     kind: 'stroke',
     index: 0,
   });
+
+  // Reactions round-trip cleanly inside DoodlePayload
+  const withRx = encodeDoodlePayload({
+    v: 1,
+    paper: 'blush',
+    strokes: [],
+    reactions: { kris: '❤️', tiff: '🥹' },
+  });
+  assert.deepEqual(decodeDoodlePayload(withRx).reactions, { kris: '❤️', tiff: '🥹' });
 });

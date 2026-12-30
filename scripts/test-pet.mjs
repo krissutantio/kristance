@@ -7,6 +7,7 @@ import {
   ROOM_DECOR_ITEMS,
   ROOM_THEMES,
   SHELF_POLAROID_KEY,
+  WATCH_PICK_KEY,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
@@ -26,6 +27,7 @@ import {
   computeThemePurchase,
   countWellFedPlushies,
   encodeShelfPolaroidMeta,
+  encodeWatchPickMeta,
   formatHeartCount,
   getActiveStreakDays,
   getCareUpgradeCost,
@@ -37,6 +39,7 @@ import {
   getRoomThemeInfo,
   getTimeOfDayBucket,
   parseShelfPolaroidMeta,
+  parseWatchPickMeta,
   getTotalTummyBars,
   getWellFedHoursLeft,
   isKidWellFed,
@@ -620,4 +623,15 @@ test('dual-currency Heart unlocks deduct Hearts without spending Snacks', () => 
   assert.equal(boughtDecor.nextFoodCount, 1);
   assert.equal(boughtDecor.nextHeartsCount, 800);
   assert.ok(boughtDecor.nextUnlockedDecor.includes('mini_fireplace'));
+});
+
+test('Watch Queue Tonight Pick metadata encodes and parses inside plushie_outfits safely', () => {
+  const encoded = encodeWatchPickMeta({ id: 'item-42', date: '2026-12-30', by: 'kris' });
+  assert.deepEqual(parseWatchPickMeta({ rogers: 'crown', [WATCH_PICK_KEY]: encoded }), {
+    id: 'item-42',
+    date: '2026-12-30',
+    by: 'kris',
+  });
+  assert.equal(parseWatchPickMeta({ [WATCH_PICK_KEY]: '{bad-json' }), null);
+  assert.equal(parseWatchPickMeta({}), null);
 });

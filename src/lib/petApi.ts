@@ -3,10 +3,12 @@ import { encryptBytes } from './crypto';
 import { buildDailyQuestionClaimKey } from './dailyQuestion';
 import { compressImageToJpeg } from './imageCompress';
 import { deleteCachedMedia, putCachedMedia } from './mediaCache';
+import { notifyPartnerActivity } from './pushApi';
 import {
   DAILY_TREAT_BASKET_AMOUNT,
   MAX_TUMMY_LEVEL,
   SHELF_POLAROID_KEY,
+  WATCH_PICK_KEY,
   applyDailyTaskEvent,
   buildBothBonusClaimKey,
   buildClipClaimKey,
@@ -23,6 +25,7 @@ import {
   computeShopPurchase,
   computeThemePurchase,
   encodeShelfPolaroidMeta,
+  encodeWatchPickMeta,
   getKidTummyInfo,
   getOutfitInfo,
   parseShelfPolaroidMeta,
@@ -35,6 +38,7 @@ import {
   type RoomTheme,
   type RoomThemeId,
   type ShelfPolaroidMeta,
+  type WatchPickMeta,
 } from './petLogic';
 import { MEDIA_BUCKET, supabase, type KidFedEntry, type PetStateRow } from './supabase';
 import { getCoupleSharedDate, getCoupleSharedDayUtcBounds } from './timeline';
@@ -874,4 +878,27 @@ export async function removeShelfPolaroidPhoto(params: {
   }
 
   return state;
+}
+
+/**
+ * Syncs Watch Queue "Tonight's Pick" inside pet_state.plushie_outfits._watch_pick
+ * (zero SQL migrations) so both partners see the exact same spun pick live.
+ */
+export async function saveWatchPickMeta(
+  coupleId: string,
+  meta: WatchPickMeta | null,
+): Promise<PetStateRow> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const current = await ensurePetState(coupleId);
+  const nextOutfits: Record<string, string> = { ...(current.plushie_outfits ?? {}) };
+  if (meta) {
+    nextOutfits[WATCH_PICK_KEY] = encodeWatchPickMeta(meta);
+  } else {
+    delete nextOutfits[WATCH_PICK_KEY];
+  }
+  const updated = await updatePetLook(coupleId, { plushie_outfits: nextOutfits });
+  if (meta) {
+    void notifyPartnerActivity('watch_pick');
+  }
+  return updated;
 }
