@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, Film, Heart, Plane, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Check, ExternalLink, Heart, Plane, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozyPop } from '../lib/cozyAudio';
@@ -35,8 +35,6 @@ import {
   formatVisitInTimezone,
   toDatetimeLocalValue,
 } from '../lib/visitOotd';
-import { CapsulesPanel } from './CapsulesPanel';
-import { KeepsakeReelModal } from './KeepsakeReelModal';
 import { PlushieCameo } from './PlushieCameo';
 import { WatchQueuePanel } from './WatchQueuePanel';
 import { GlidingTabs } from './GlidingTabs';
@@ -91,8 +89,7 @@ export function VisitScreen({
   const [savingVisit, setSavingVisit] = useState(false);
 
   const [todos, setTodos] = useState<DecryptedTodo[]>([]);
-  const [visitTab, setVisitTab] = useState<'countdown' | 'queue' | 'capsules'>('countdown');
-  const [reelOpen, setReelOpen] = useState(false);
+  const [visitTab, setVisitTab] = useState<'countdown' | 'queue'>('countdown');
   const [todoDraft, setTodoDraft] = useState('');
   const [addingTodo, setAddingTodo] = useState(false);
   const [confirmDeleteTodoId, setConfirmDeleteTodoId] = useState<string | null>(null);
@@ -624,7 +621,6 @@ export function VisitScreen({
         options={[
           { value: 'countdown', label: 'Next Visit' },
           { value: 'queue', label: 'Watch & Listen' },
-          { value: 'capsules', label: 'Capsules' },
         ]}
       />
 
@@ -639,13 +635,6 @@ export function VisitScreen({
         >
       {visitTab === 'queue' ? (
         <WatchQueuePanel
-          couple={couple}
-          profile={profile}
-          partner={partner}
-          aesKey={aesKey}
-        />
-      ) : visitTab === 'capsules' ? (
-        <CapsulesPanel
           couple={couple}
           profile={profile}
           partner={partner}
@@ -1176,44 +1165,9 @@ export function VisitScreen({
           </div>
         )}
       </section>
-
-      <section className="card reel-cta-card">
-        <div className="reel-cta-body">
-          <span className="reel-cta-icon" aria-hidden="true">
-            <Film size={18} strokeWidth={2.1} />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <h3 className="card-title">Keepsake Visit Reel</h3>
-            <p className="card-desc">
-              Stitch your encrypted clips from any date range into a saveable highlight video.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-full"
-          onClick={() => setReelOpen(true)}
-        >
-          <Film size={15} strokeWidth={2.2} aria-hidden="true" />
-          <span>Make Keepsake Reel</span>
-        </button>
-      </section>
         </>
       )}
         </motion.div>
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {reelOpen && (
-          <KeepsakeReelModal
-            couple={couple}
-            profile={profile}
-            partner={partner}
-            aesKey={aesKey}
-            defaultTitle={visitTitle || 'Our Moments Together'}
-            onClose={() => setReelOpen(false)}
-          />
-        )}
       </AnimatePresence>
     </>
   );

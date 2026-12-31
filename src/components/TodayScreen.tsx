@@ -56,6 +56,7 @@ import { DailyQuestionStrip } from './DailyQuestionStrip';
 import { DailyVlogPlayerModal } from './DailyVlogPlayerModal';
 import { DatePickerModal } from './DatePickerModal';
 import { DoodleSheetModal } from './DoodleSheetModal';
+import { KeepsakeReelModal } from './KeepsakeReelModal';
 import type { MemoriesSubTab } from './MemoriesScreen';
 import { MomentDeck } from './MomentDeck';
 import { OotdComposerModal } from './OotdComposerModal';
@@ -145,6 +146,7 @@ export function TodayScreen({
   const [dailyQOpen, setDailyQOpen] = useState(false);
   const [dailyQAnswers, setDailyQAnswers] = useState<DailyQuestionAnswerRow[]>([]);
   const [doodleOpen, setDoodleOpen] = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
   const [doodleInitialTab, setDoodleInitialTab] = useState<'draw' | 'board'>('draw');
   const [doodles, setDoodles] = useState<DoodleRow[]>([]);
   const [ootdPosts, setOotdPosts] = useState<OotdPostRow[]>(() => {
@@ -1006,6 +1008,7 @@ export function TodayScreen({
       pulseOpen ||
       dailyQOpen ||
       doodleOpen ||
+      reelOpen ||
       calendarOpen ||
       pendingOotdFile,
   );
@@ -1146,6 +1149,7 @@ export function TodayScreen({
         onQuickReact={handleQuickReact}
         onRecordCurrentHour={handleRecordNow}
         onPlayDayVlog={() => setPlayingDay(true)}
+        onOpenKeepsakeReel={() => setReelOpen(true)}
       />
 
       {/* 3. Daily Keepsakes Shelf (Inline Wax-Seal Envelope + Fit & Doodle Pair) */}
@@ -1484,6 +1488,18 @@ export function TodayScreen({
               });
             }}
             onClose={() => setDoodleOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {reelOpen && (
+          <KeepsakeReelModal
+            couple={couple}
+            profile={profile}
+            partner={partner}
+            aesKey={aesKey}
+            onClose={() => setReelOpen(false)}
           />
         )}
       </AnimatePresence>

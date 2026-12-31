@@ -142,6 +142,7 @@ export function PlushieRoomScene({
   const [showFeedBurst, setShowFeedBurst] = useState(false);
   const [draggingId, setDraggingId] = useState<PlushieId | null>(null);
   const [dragZoneLabel, setDragZoneLabel] = useState<string | null>(null);
+  const [rubbingId, setRubbingId] = useState<PlushieId | null>(null);
   const [munchIds, setMunchIds] = useState<Partial<Record<PlushieId, number>>>({});
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -170,12 +171,14 @@ export function PlushieRoomScene({
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const rubStateRef = useRef<{
     active: boolean;
+    pointerId: number | null;
     lastX: number;
     lastY: number;
     accumDist: number;
     didRub: boolean;
     lastSoundAt: number;
-  }>({ active: false, lastX: 0, lastY: 0, accumDist: 0, didRub: false, lastSoundAt: 0 });
+  }>({ active: false, pointerId: null, lastX: 0, lastY: 0, accumDist: 0, didRub: false, lastSoundAt: 0 });
+  const appliedSpotsRef = useRef<Record<string, string>>({});
   const activeQuipRef = useRef(activeQuip);
   activeQuipRef.current = activeQuip;
   const tummyLevelsRef = useRef(tummyLevels);
@@ -201,7 +204,7 @@ export function PlushieRoomScene({
   const showWindowRain = (isRainyCabin || windowWeather === 'rain') && !sleeping;
   const showWindowSnow = windowWeather === 'snow' && !sleeping;
 
-  // Hydrate synced partner placements whenever pet_state updates live
+  // Hydrate synced partner placements only once per unique spot timestamp (prevents re-teleport glitches)
   useEffect(() => {
     if (!syncedSpots) return;
     setActors((prev) => {
@@ -209,6 +212,8 @@ export function PlushieRoomScene({
       const next: Record<PlushieId, RoamActor> = { ...prev };
       for (const [key, spot] of Object.entries(syncedSpots) as [PlushieId, SyncedRoomSpot][]) {
         if (!spot || key === draggingIdRef.current) continue;
+        if (appliedSpotsRef.current[key] === spot.at) continue;
+        appliedSpotsRef.current[key] = spot.at;
         const curr = next[key];
         if (!curr) continue;
         if (Math.hypot(curr.x - spot.x, curr.y - spot.y) > 1.2) {
@@ -519,8 +524,16 @@ export function PlushieRoomScene({
 
   const handleKidPointerDown = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
     if (viewMode === 'closeup') {
+      e.stopPropagation();
+      swipeStartRef.current = null;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic pointers
+      }
       rubStateRef.current = {
         active: true,
+        pointerId: e.pointerId,
         lastX: e.clientX,
         lastY: e.clientY,
         accumDist: 0,
@@ -545,14 +558,17 @@ export function PlushieRoomScene({
   const handleKidPointerMove = (id: PlushieId, e: React.PointerEvent<HTMLButtonElement>) => {
     if (viewMode === 'closeup') {
       const rub = rubStateRef.current;
-      if (!rub.active) return;
+      if (!rub.active || (rub.pointerId !== null && rub.pointerId !== e.pointerId)) return;
       const step = Math.hypot(e.clientX - rub.lastX, e.clientY - rub.lastY);
       rub.lastX = e.clientX;
       rub.lastY = e.clientY;
       rub.accumDist += step;
-      if (rub.accumDist >= 46) {
+      if (rub.accumDist >= 28) {
         rub.accumDist = 0;
-        rub.didRub = true;
+        if (!rub.didRub) {
+          rub.didRub = true;
+          setRubbingId(id);
+        }
         swipeStartRef.current = null;
         tapSeqRef.current += 1;
         const seq = tapSeqRef.current;
@@ -565,7 +581,7 @@ export function PlushieRoomScene({
         }, 900);
         popupTimersRef.current.push(popTimer);
         const now = Date.now();
-        if (now - rub.lastSoundAt > 240) {
+        if (now - rub.lastSoundAt > 200) {
           rub.lastSoundAt = now;
           playCozyPop();
         }
@@ -626,6 +642,15 @@ export function PlushieRoomScene({
     if (viewMode === 'closeup') {
       const rub = rubStateRef.current;
       rub.active = false;
+      rub.pointerId = null;
+      setRubbingId(null);
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore capture release errors
+      }
       if (rub.didRub) {
         rub.didRub = false;
         suppressClickIdRef.current = id;
@@ -678,6 +703,10 @@ export function PlushieRoomScene({
 
   const handleStageTouchStart = (e: React.TouchEvent) => {
     if (viewMode !== 'closeup') return;
+    if ((e.target as HTMLElement | null)?.closest('.room-plushie-btn')) {
+      swipeStartRef.current = null;
+      return;
+    }
     const t = e.touches[0];
     if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
   };
@@ -718,7 +747,7 @@ export function PlushieRoomScene({
       <motion.button
         key={id}
         type="button"
-        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'} ${isDragging ? 'is-dragging' : ''} ${!sleeping && tummyLv === 0 ? 'is-hungry' : ''} ${!sleeping && tummyLv === 3 ? 'is-zoomies' : ''}`}
+        className={`room-plushie-btn ${isSelected ? 'is-selected' : ''} ${sleeping ? 'asleep' : 'alive'} ${isDragging ? 'is-dragging' : ''} ${rubbingId === id ? 'is-rubbing' : ''} ${!sleeping && tummyLv === 0 ? 'is-hungry' : ''} ${!sleeping && tummyLv === 3 ? 'is-zoomies' : ''}`}
         aria-label={
           activeNeed === 'cuddle'
             ? `Cuddle ${info.name} for bonus hearts`

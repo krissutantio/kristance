@@ -2483,6 +2483,33 @@ details.sub-panel summary {
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 52px;
+  touch-action: none;
+}
+
+.room-closeup-layer .room-plushie-btn {
+  touch-action: none;
+  -webkit-user-drag: none;
+}
+
+.room-plushie-btn.is-rubbing .room-plushie-bounce {
+  animation: plushieRubWiggle 0.34s ease-in-out infinite;
+}
+
+@keyframes plushieRubWiggle {
+  0%, 100% { transform: scale(1.04, 0.96) rotate(-2deg); }
+  50% { transform: scale(0.97, 1.04) rotate(2deg); }
+}
+
+.moment-reel-btn {
+  background: var(--surface-soft);
+  color: var(--text);
+  border-color: var(--hairline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-plushie-btn.is-rubbing .room-plushie-bounce {
+    animation: none;
+  }
 }
 
 .room-plushie-btn {

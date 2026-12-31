@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Film,
   Heart,
   Lock,
   MessageCircle,
@@ -70,6 +71,7 @@ interface MomentDeckProps {
   onQuickReact: (clip: ClipRow, payload: string) => Promise<void> | void;
   onRecordCurrentHour: () => void;
   onPlayDayVlog: () => void;
+  onOpenKeepsakeReel?: () => void;
 }
 
 interface BurstHeart {
@@ -123,6 +125,7 @@ export function MomentDeck({
   onQuickReact,
   onRecordCurrentHour,
   onPlayDayVlog,
+  onOpenKeepsakeReel,
 }: MomentDeckProps) {
   const safeIndex = Math.max(0, Math.min(activeIndex, Math.max(0, slots.length - 1)));
   const activeSlot = slots[safeIndex] ?? null;
@@ -378,6 +381,18 @@ export function MomentDeck({
           >
             <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
             <span>Record</span>
+          </button>
+        )}
+
+        {onOpenKeepsakeReel && (
+          <button
+            type="button"
+            className="moment-play-all moment-reel-btn"
+            aria-label="Make keepsake reel"
+            onClick={onOpenKeepsakeReel}
+          >
+            <Film size={13} strokeWidth={2.2} aria-hidden="true" />
+            {!showHeaderRecordPill && <span>Reel</span>}
           </button>
         )}
 
