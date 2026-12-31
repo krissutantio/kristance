@@ -3768,6 +3768,23 @@ details.sub-panel summary {
   cursor: default;
 }
 
+.pet-well-fed-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sage-text);
+}
+
+.pet-well-fed-line svg {
+  color: var(--sage);
+  flex-shrink: 0;
+}
+
 /* Hungry Indicators & Enlarged Close-Up Studio */
 
 .room-hungry-dot {

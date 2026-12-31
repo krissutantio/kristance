@@ -1239,19 +1239,22 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           </motion.button>
         )}
 
-        <button
-          type="button"
-          className={`btn btn-full ${feedIsWellFedState ? 'btn-well-fed' : 'btn-primary'}`}
-          disabled={feedDisabled}
-          onClick={() => void handleFeed(isCloseup ? featured.id : undefined)}
-        >
-          {feedIsWellFedState ? (
-            <Check size={17} strokeWidth={2.4} aria-hidden="true" />
-          ) : (
+        {feedIsWellFedState ? (
+          <div className="pet-well-fed-line" role="status">
+            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+            {feedBtnContent}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-full btn-primary"
+            disabled={feedDisabled}
+            onClick={() => void handleFeed(isCloseup ? featured.id : undefined)}
+          >
             <Cookie size={17} strokeWidth={2.1} aria-hidden="true" />
-          )}
-          {feedBtnContent}
-        </button>
+            {feedBtnContent}
+          </button>
+        )}
 
         <div className="pet-stats-row">
           <span>Tummies: <strong>{totalTummy.current}/{totalTummy.max}</strong></span>
