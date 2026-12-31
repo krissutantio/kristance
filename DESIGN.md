@@ -1,228 +1,203 @@
 ---
 name: Kristance
-description: A warm, private, cozy iPhone Home Screen app for two people in a long-distance relationship.
+description: A warm, private, luminous iPhone Home Screen app for two people in a long-distance relationship.
+version: "3.0"
+themes:
+  default: navy
+  available: [navy, forest, linen, blush]
+  modes: [light, dark]
 colors:
-  linen-cream: "#fdf8f3"
-  pure-paper: "#ffffff"
-  oat-surface: "#f8f0e8"
-  sand-border: "#ede3d9"
-  terracotta-rose: "#d66e63"
-  terracotta-deep: "#be5b51"
-  blush-tint: "#f7e3da"
-  sage-leaf: "#5f8d6e"
-  sage-mist: "#e6f0e9"
-  honey-amber: "#c98e32"
-  honey-cream: "#fbf1df"
-  berry-danger: "#b94a48"
-  berry-mist: "#f9e6e5"
-  espresso-ink: "#2d2420"
-  walnut-muted: "#756760"
-  cinema-charcoal: "#171210"
+  navy-light:
+    bg: "#f6f8fc"
+    surface: "#ffffff"
+    surface-soft: "#ecf1f8"
+    primary: "#2563eb"
+    primary-deep: "#1d4ed8"
+    sage: "#0f766e"
+    amber: "#d97706"
+    danger: "#c81e1e"
+    text: "#0f172a"
+    text-muted: "#475569"
+  navy-dark:
+    bg: "#0a0f1c"
+    surface: "#121a2e"
+    surface-soft: "#1b2640"
+    primary: "#60a5fa"
+    primary-deep: "#3b82f6"
+    sage: "#34d399"
+    amber: "#fbbf24"
+    danger: "#f87171"
+    text: "#f1f5f9"
+    text-muted: "#94a3b8"
 typography:
-  title-screen:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
-    fontSize: "20px"
+  display: "\"Fraunces\", Georgia, \"Times New Roman\", serif"
+  sans: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
+  hand: "\"Caveat\", \"Snell Roundhand\", \"Bradley Hand\", cursive"
+  mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, monospace"
+  countdown-hero:
+    fontFamily: "{typography.display}"
+    fontSize: "48px"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.03em"
+  eyebrow-meta:
+    fontFamily: "{typography.sans}"
+    fontSize: "11px"
     fontWeight: 700
     lineHeight: 1.2
-    letterSpacing: "-0.02em"
+    letterSpacing: "0.08em"
+    textTransform: "uppercase"
+  title-screen:
+    fontFamily: "{typography.display}"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.18
+    letterSpacing: "-0.025em"
   title-card:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
-    fontSize: "18px"
-    fontWeight: 700
+    fontFamily: "{typography.display}"
+    fontSize: "19px"
+    fontWeight: 600
     lineHeight: 1.25
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.018em"
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
+    fontFamily: "{typography.sans}"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.4
-    letterSpacing: "0em"
   input:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
+    fontFamily: "{typography.sans}"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.4
-    letterSpacing: "0em"
-  label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
-    fontSize: "12.5px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "0.01em"
-  countdown-num:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"SF Pro Rounded\", \"SF Pro Text\", system-ui, sans-serif"
-    fontSize: "30px"
-    fontWeight: 800
-    lineHeight: 1.05
-    letterSpacing: "-0.02em"
 rounded:
-  card: "18px"
+  card: "20px"
   media: "14px"
   control: "12px"
   pill: "999px"
-spacing:
-  xs: "6px"
-  sm: "10px"
-  md: "14px"
-  lg: "16px"
-  xl: "18px"
-components:
-  button-primary:
-    backgroundColor: "{colors.terracotta-rose}"
-    textColor: "{colors.pure-paper}"
-    rounded: "{rounded.pill}"
-    padding: "12px 18px"
-    height: "46px"
-  button-primary-active:
-    backgroundColor: "{colors.terracotta-deep}"
-  button-secondary:
-    backgroundColor: "{colors.oat-surface}"
-    textColor: "{colors.espresso-ink}"
-    rounded: "{rounded.pill}"
-    padding: "12px 18px"
-    height: "46px"
-  card-default:
-    backgroundColor: "{colors.pure-paper}"
-    textColor: "{colors.espresso-ink}"
-    rounded: "{rounded.card}"
-    padding: "18px 16px"
-  input-field:
-    backgroundColor: "{colors.pure-paper}"
-    textColor: "{colors.espresso-ink}"
-    rounded: "{rounded.control}"
-    padding: "11px 14px"
-    height: "46px"
-  tabbar:
-    backgroundColor: "rgba(255, 255, 255, 0.94)"
-    textColor: "{colors.walnut-muted}"
-    padding: "6px 6px 10px"
+depth:
+  glass-blur: "blur(20px) saturate(180%)"
+  specular-top: "inset 0 1px 0 rgba(255, 255, 255, 0.72)"
+  shadow-cta: "0 8px 20px -6px color-mix(in srgb, var(--primary) 45%, transparent), var(--specular-top)"
+motion:
+  tactile: "stiffness: 520, damping: 30 (press scale(0.96))"
+  paper: "stiffness: 260, damping: 24"
+  ambient: "6–12s drift"
+shell:
+  tabs: [Today, Plushies, Together, Memories]
 ---
 
 # Design System: Kristance
 
-## Overview
+## Creative North Star (V3): "Luminous Scrapbook & Living Terrarium"
 
-**Creative North Star: "The Linen Scrapbook"**
+Kristance blends the warm editorial restraint of *Literal* and *Amie* with the atmospheric, living feel of *Endel* and *Gentler Streak*.
 
-Kristance feels like a private, hand-kept Polaroid scrapbook tucked beside the bed rather than a social feed or productivity tracker. Surfaces are warm cream and crisp paper framed by hairlines of sand; accents come from terracotta rose, soft sage, and honey amber. Nothing shouts, flashes red, or competes for attention.
-
-The product is strictly an **Operate** surface built for iPhone (iOS 26+ standalone Home Screen PWA). Speed, thumb comfort, privacy clarity, and calm warmth outrank flashy visual tricks. Empty hours say *"busy or asleep"*, quiet pets take peaceful naps instead of getting sick, and notifications never leak message contents.
-
-Confirmed visual rejections:
-- No generic dark-neon or purple-gradient "AI app" palettes.
-- No surveillance cues, guilt-tripping badges, unread dot spam, or red warning streaks.
-- No webpage feel (rubber-band body bounce, selectable chrome text, or auto-zooming inputs).
-
-**Key Characteristics:**
-- Warm linen-and-paper palette grounded in espresso ink (`#2d2420`) rather than harsh pure black.
-- Locked `100dvh` native iPhone shell: frosted top bar, inner-only scrolling, fixed 5-tab bottom bar.
-- Soft pill controls and `18px` rounded cards paired with calm, low-opacity shadows.
-- Two-column symmetry across **Today**, **OOTD**, and **Pets** daily tasks to mirror the couple itself.
+- **Split Energy:** Scrapbook views (`Today`, `Together`, `Memories`) stay crisp, airy, and typography-led so photos, sky washes, and doodles carry the color. Playful vibrancy and motion concentrate inside the full-bleed `Plushies` terrarium.
+- **60-30-10 Vibrancy:** 60% clean high-contrast canvas, 30% quiet structural typography/hairlines, 10% high-chroma semantic accents. Never stack dusty mid-tone tints on top of each other.
+- **One Hero Per Screen:** Every tab features exactly one dynamic focal element (Live Sky Pulse + Polaroid Spread on `Today`; Full-Bleed Room on `Plushies`; Oversized Editorial Countdown on `Together`; Edge-to-Edge Map/Gallery on `Memories`). Secondary lists use borderless hairline-grouped iOS rows, not stacked cards.
+- **Optical Light Over Heavy Shadows:** Create depth via `backdrop-filter: blur(20px) saturate(180%)` glass chrome, `1px` inner top specular highlights (`inset 0 1px 0`), and soft color-matched shadows strictly on primary CTAs.
+- **3-Spring Motion Grammar:** Use `tactile` (`stiffness: 520, damping: 30`, press `scale(0.96)`) for buttons/check-ins, `paper` (`stiffness: 260, damping: 24`) for sheets/wax-seal reveals, and `ambient` (slow `6–12s` drift) strictly for live sky washes and roaming plushies.
+- **Purged V1 Rules:** Ignore all legacy 5-tab, SF-only, or Linen-only rules; strictly follow the 4-tab shell (`Today · Plushies · Together · Memories`), 3-voice typography (`Fraunces` + `SF Pro Rounded` + `Caveat`), and 4-theme Light/Dark semantic token architecture.
 
 ## Colors
 
-Warm daylight neutrals paired with muted botanical and clay accents. Every interactive color pairs with a soft tint surface for chips, tiles, and notices.
+Kristance ships **4 curated themes × Light/Dark (8 WCAG AA palettes)** defined in `src/styles/tokens.css`, selected via `<html data-theme="navy|forest|linen|blush">` (default `navy`, with `midnight` aliased for compatibility) and automatic `@media (prefers-color-scheme: dark)` adaptation.
 
-### Primary
-- **Terracotta Rose** (`#d66e63`): Primary buttons, active tab icon/label, your clip play badge, today's calendar ring, and active plushie tile border.
-- **Terracotta Deep** (`#be5b51`): Pressed state on primary buttons and high-contrast foreground text on blush surfaces (`#f7e3da`).
-- **Blush Tint** (`#f7e3da`): Record CTAs, countdown boxes, active plushie tiles, and subtle warm banners.
+| Theme | Selector | Light Primary | Dark Primary | Character |
+| --- | --- | --- | --- | --- |
+| **Midnight Navy** (default) | `data-theme="navy"` | `#2563eb` | `#60a5fa` | Luminous cobalt, deep teal & crisp slate |
+| **Forest Pine** | `data-theme="forest"` | `#1b7a4e` | `#4ade80` | Botanical emerald, lake teal & soft pine |
+| **Linen & Rose** | `data-theme="linen"` | `#c93e32` | `#ff7a6b` | Upgraded coral-terracotta & warm paper |
+| **Blush & Velvet** | `data-theme="blush"` | `#c8286b` | `#fb6f92` | Vivid raspberry-rose & velvet plum |
 
-### Secondary
-- **Sage Leaf** (`#5f8d6e`): Partner's clip play badge, completed 5/5 streak tasks, checked visit items, E2EE Key ID pill, and success notices.
-- **Sage Mist** (`#e6f0e9`): Partner tile tints, Play Day Vlog bar, completed task boxes, and confirmation notices.
-
-### Tertiary
-- **Honey Amber** (`#c98e32`): Favorited OOTD stars, streak milestone pills (`1d · 3d · 5d · 10d · 15d`), Snack Shop purchase buttons, pause/offline notices, and suitcase packing badge.
-- **Honey Cream** (`#fbf1df`): Backgrounds for starred favorites, offline bar, pause banner, and snack-purchasable wardrobe items.
-
-### Neutral
-- **Linen Cream** (`#fdf8f3`): Global app canvas and frosted top bar base.
-- **Pure Paper** (`#ffffff`): Elevated cards, inputs, modal surfaces, and frosted bottom tab bar base.
-- **Oat Surface** (`#f8f0e8`): Secondary buttons, unselected segmented controls, subtle chips, and inactive tiles.
-- **Sand Border** (`#ede3d9`): All `1px` hairlines dividing cards, chrome bars, and timeline pills.
-- **Espresso Ink** (`#2d2420`): Primary text and headings (never `#000000`).
-- **Walnut Muted** (`#756760`): Secondary captions, metadata, inactive tabs, and helper copy.
-- **Cinema Charcoal** (`#171210`): Full-screen Daily Vlog Player stage background only.
-
-### Semantic Error
-- **Berry Danger** (`#b94a48`) on **Berry Mist** (`#f9e6e5`): Destructive confirmations (delete, unpair, delete account) and actionable error banners only.
+### Semantic Token Roles
+- **Canvas & Surfaces:** `--bg` (60% airy canvas), `--surface` / `--surface-elevated` (crisp cards & thumbs), `--surface-soft` (subtle quiet wells), `--border` / `--hairline` (structural hairlines).
+- **Typography:** `--text` (high-contrast primary ink), `--text-muted` (secondary metadata & labels).
+- **Primary Accent (10%):** `--primary` with `--on-primary` text, `--primary-deep` for pressed CTA states, `--primary-pressed` for WCAG-safe tinted text, `--primary-soft` / `--primary-border` for gentle active chips, and `--mine-bg`.
+- **Partner / Botanical Secondary:** `--sage` with `--sage-soft`, `--sage-text`, `--sage-border`, and `--partner-bg`.
+- **Rewards & Milestones:** `--amber` with `--amber-soft`, `--amber-text`, `--amber-border`.
+- **Calm Empty & Media:** `--empty-bg` / `--empty-text` and `--cinema-bg` / `--media-bg` / `--story-glass`.
+- **Destructive & Error Only:** `--danger` with `--on-danger`, `--danger-soft`, `--danger-border`.
+- **Live Sky Washes:** `--sky-morning`, `--sky-day`, `--sky-dusk`, `--sky-night` (mapped to `--sky-sunrise` and `--sky-golden` plus `--sky-rain` and `--sky-snow` for weather FX).
+- **Glass Chrome & Focus:** `--topbar-bg`, `--tabbar-bg`, `--segment-track`, `--focus-ring`, `--specular-top`.
 
 ### Named Rules
-**The Two-Tone Couple Rule.** Whenever both partners appear side by side, your side gently leans warm (Terracotta/Blush) and your partner's side leans calm (Sage/Mist) — creating instant recognition without loud avatars or badges.
+**The Two-Tone Couple Rule.** Whenever both partners appear side by side, your side gently leans primary (`--mine-bg` / `--primary`) and your partner's side leans secondary (`--partner-bg` / `--sage`) — instant recognition without loud avatars or badges.
 
-**The Calm Absence Rule.** Missing clips, paused prompts, offline states, and quiet pets use soft Oat, Slate, or Honey Cream — never Berry Danger red.
+**The Calm Absence Rule.** Missing clips, paused prompts, offline states, and quiet pets use soft `--empty-bg`, `--surface-soft`, or `--amber-soft` — never `--danger` red.
 
 ## Typography
 
-**Display / Body / UI Font:** `-apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif` — leans directly on Apple's native rounded system typography so the PWA blends seamlessly with iOS 26. Monospace (`ui-monospace, SFMono-Regular, Menlo, monospace`) is reserved strictly for copyable recovery codes, key fingerprints, and pairing payloads.
+Kristance speaks in **3 distinct typographic voices**, with monospace reserved strictly for copyable recovery codes, key fingerprints, and pairing payloads:
+
+- **`Fraunces` (`--font-display`):** Editorial screen titles, card headings, date headers, Daily Question prompts, Polaroid empty headings, and the oversized hero countdown.
+- **`SF Pro Rounded` (`--font-sans`):** Crisp UI controls, labels, eyebrow metadata, clocks, counters (`tabular-nums`), and `16px`-minimum editable inputs.
+- **`Caveat` (`--font-hand`):** Handwritten scrapbook captions on Polaroid chins, partner status whispers, `"busy or asleep"` stationery cards, and sticky notes.
 
 ### Hierarchy
-- **Countdown Hero** (`800`, `30px`, `1.05` line-height, `-0.02em` tracking): Visit days/hours/minutes boxes only (target: add `font-variant-numeric: tabular-nums`).
-- **Screen Title** (`700`, `20px`, `1.2` line-height, `-0.02em` tracking): Top navigation bar titles.
-- **Card Title** (`700`, `18px`, `1.25` line-height, `-0.01em` tracking): Section headings inside cards.
-- **Body & Buttons** (`400–600`, `15px`, `1.4` line-height): Captions, messages, checklists, primary buttons.
-- **Input Floor** (`400`, `16px`, `1.4` line-height): Mandatory minimum on every `<input>`, `<textarea>`, and `<select>` so iOS Safari never auto-zooms on focus.
-- **Meta & Helper** (`600`, `12.5px`, `1.3` line-height): Subtitles, timestamps, card descriptions, badges.
-- **Tab Label** (`600–700`, `10.5px`, `0.01em` tracking): Bottom 5-tab bar labels only.
+- **Countdown Hero (`.countdown-hero-num` / `.countdown-num`):** `700`, `48px` `Fraunces`, `line-height: 1`, `-0.03em` tracking, `tabular-nums`.
+- **Screen Title (`.ios-topbar-title`):** `600`, `22px` `Fraunces`, `1.18` line-height, `-0.025em` tracking.
+- **Card Title (`.card-title`):** `600`, `19px` `Fraunces`, `-0.018em` tracking.
+- **Body & Buttons:** `400–600`, `15px` `SF Pro Rounded`, `1.4` line-height.
+- **Input Floor:** `400`, `16px` minimum on every `<input>`, `<textarea>`, and `<select>` so iOS Safari never auto-zooms on focus.
+- **Editorial Eyebrow (`.eyebrow-meta`):** `700`, `11px` `SF Pro Rounded`, uppercase, `0.08em` tracking, `--text-muted`.
+- **Tab Label:** `600–700`, `11px` `SF Pro Rounded`, `0.01em` tracking.
 
 **The No-Zoom Input Rule.** Never lower `<input>`, `<textarea>`, or `<select>` font size below `16px` on mobile.
 
 ## Layout
 
 - **Phone-first container:** Centered column up to `max-width: 480px`, `height: 100dvh` (`overflow: hidden`) inside `body { position: fixed; inset: 0; }`.
-- **Safe-area chrome:** Frosted top bar pads `calc(env(safe-area-inset-top) + 10px)`; bottom tab bar pads `max(env(safe-area-inset-bottom), 10px)`.
-- **Scroll ownership:** Only `.ios-content` scrolls vertically (`padding: 14px 16px 20px; gap: 14px`). Full-screen modals portal directly to `document.body` so they escape `.ios-content`'s iOS WebKit stacking context and size to `height: 100%; max-height: 100%`.
-- **Symmetrical grids:** Side-by-side `repeat(2, minmax(0, 1fr))` with `10px` gap for Today, OOTD, Streak tasks, and Wardrobe; `repeat(5, minmax(0, 1fr))` for the 10-kid plushie grid and streak milestone strip; `repeat(7, minmax(0, 1fr))` for the OOTD calendar.
+- **4-Tab Ritual Shell:** Bottom frosted dock holds 4 equal-width tabs (`Today · Plushies · Together · Memories`). Account/settings live behind the top-right **Profile Avatar**; Couple Stats/Streak live behind the quiet top-right icon pill.
+- **Safe-area chrome:** Frosted `.ios-topbar` pads `calc(env(safe-area-inset-top) + 8px)` (`.slim` pads `+ 6px`) beneath `#ios-statusbar-probe`; bottom `.ios-tabbar` pads `max(env(safe-area-inset-bottom), 10px)`.
+- **Scroll ownership:** Only `.ios-content` scrolls vertically (`padding: 12px 16px 24px; gap: 14px`). Full-screen modals portal directly to `document.body`.
+- **One Hero Per Screen:** Pair a single dynamic hero focal element per tab with borderless hairline-grouped iOS rows for secondary content instead of nested card stacks.
 
 ## Elevation & Depth
 
-Kristance stays **flat-to-softly-lifted** — warm paper layers separated primarily by `1px solid #ede3d9` sand hairlines and gentle surface tint shifts, backed by barely-there warm shadows rather than heavy drop shadows.
+Depth comes from **optical light**, not heavy grey drop shadows:
+- **Glass Chrome (`--glass-blur`):** `blur(20px) saturate(180%)` on `.ios-topbar`, `.ios-tabbar`, and `.hud-glass-pill`, allowing vibrant photography and sky washes to bleed through softly.
+- **Inner Specular Highlight (`--specular-top`):** `inset 0 1px 0 rgba(255, 255, 255, 0.72)` (light) / `rgba(255, 255, 255, 0.11)` (dark) along the top edge of glass chrome and dark-mode cards.
+- **Resting Surfaces:** `--shadow-card` (whisper-soft ambient lift), `--shadow-polaroid` (tactile photo print lift), and `--shadow-seg` (inset-lit active segmented thumb).
+- **Luminous Primary CTA (`--shadow-cta`):** Color-matched `color-mix(in srgb, var(--primary) 45%, transparent)` glow reserved strictly for `.btn-primary`.
 
-### Shadow Vocabulary
-- **Card Lift:** `0 2px 10px rgba(45, 36, 32, 0.04)` — subtle resting elevation on white `.card` containers and media tiles.
-- **Segment Pill:** `0 1px 4px rgba(45, 36, 32, 0.08)` — active thumb inside segmented controls.
-- **Floating Toast:** `0 8px 24px rgba(0, 0, 0, 0.22)` — temporary reward banners floating above the top bar.
-- **Dialog Card:** `0 12px 32px rgba(0, 0, 0, 0.28)` — centered QR scanner modal only.
-- **Chrome Frosted Glass:** `backdrop-filter: blur(14–16px)` on `.ios-topbar` (`var(--topbar-bg)`) and `.ios-tabbar` (`var(--tabbar-bg)`).
-
-### Dark Mode (Cozy Espresso)
-Implemented via `@media (prefers-color-scheme: dark)` in `src/styles/tokens.css` plus dual `<meta name="theme-color">` tags in `index.html`:
-- Canvas `#181311` · Cards `#231c19` · Soft `#2e2521` · Borders `#3d312c`
-- Text `#f7efe9` · Muted `#b5a69d`
-- Accents warmed for dark contrast: Terracotta `#e68176` · Sage `#7ab58d` · Amber `#e3aa4b` · Danger `#e27d7a`
-- Plushie Room switches cleanly to cozy dusk walls & floors.
+### 3-Spring Motion Grammar
+- **`tactile`:** `stiffness: 520, damping: 30` (CSS fallback `--spring-tactile`), press `scale(0.96)` for buttons, check-ins, and quick reactions.
+- **`paper`:** `stiffness: 260, damping: 24` (CSS fallback `--spring-paper`) for bottom sheets, modals, and wax-seal envelope reveals.
+- **`ambient`:** Slow `6–12s` drift reserved strictly for live sky washes and roaming plushies. Respect `prefers-reduced-motion: reduce`.
 
 ## Shapes
 
-- **Cards:** `18px` radius (`--radius-card`).
-- **Media frames & clip tiles:** `14–16px` radius (`--radius-media`), `aspect-ratio: 3 / 4` for vertical phone video and OOTD portraits.
-- **Inputs, selects, wardrobe chips, task rows:** `12px` radius.
-- **Buttons, tab pills, badges, segmented controls, date nav:** Full pill (`999px`).
+- **Cards:** `20px` radius (`--radius-card`).
+- **Media frames & clip tiles:** `14px` radius (`--radius-media`).
+- **Inputs, selects, segmented tracks, task rows:** `12px` radius (`--radius-control`).
+- **Buttons, tab pills, badges, date nav:** Full pill (`999px`, `--radius-pill`).
 
 ## Components
 
-- **Buttons:** Pill-shaped, `min-height: 46px`, bold `15px` label, subtle `transform: scale(0.985)` tap feedback. Primary uses Terracotta Rose; Secondary uses Oat Surface with Sand border; Destructive uses Berry Danger.
-- **Cards:** Pure Paper (`#ffffff`), `1px` Sand border, `18px` radius, `18px 16px` padding, `14px` internal vertical gap.
-- **Bottom Tab Bar:** 5 equally spaced tabs (`Today · OOTD · Pets · Visit · You`) with `22×22` stroke icons (`1.9` stroke width) and `10.5px` labels, `min-height: 46px` per target. Active tab uses Terracotta Rose.
-- **Segmented Controls:** Sleek native iOS translucent track (`--segment-track`, `12px` radius, `3px` inner padding, no outer border) with lifted `--surface-elevated` thumb (`9px` radius, `--shadow-seg`), used uniformly across 2-, 3-, and 4-tab switchers (`OOTD`, `Pets`, `Visit`, `Memory Map`, `Prompts`).
-- **Full-Screen Modals / Sheets:** Portaled to `document.body` (`z-index: 200–220`), `height: 100%`, header with exit control, inner-scrolling body with safe-area bottom padding.
-- **Plushie Room (Signature):** Layered warm gradient wall + floor stage (`184px` min height) switching to calm dusk slate when napping, gently bobbing spotlight plushie (`PlushieArt`), optional `SuitcaseArt` countdown prop, floating `z z` or `❤️` pop.
-- **Floating Toast:** Deep sage (`#2f5740`) pill banner portaled above the top bar (`z-index: 250`) with dismiss button.
+- **Primary Buttons (`.btn-primary`):** Pill-shaped, `min-height: 46px`, `--primary` fill, `--on-primary` label, `--shadow-cta` glow, pressing to `--primary-deep` with `scale(0.96)` via `--spring-tactile`.
+- **Secondary & Destructive Buttons:** Secondary uses `--surface-soft` + `--border`; destructive uses `--danger` + `--on-danger`.
+- **Glass Chrome Bars:** `.ios-topbar` (`--topbar-bg`) and `.ios-tabbar` (`--tabbar-bg`) both use `--glass-blur` and `--specular-top`.
+- **Live Sky Partner Pulse (`.pulse-strip.postcard` / `.partner-pulse-hero`):** Full-width atmospheric hero card driven by `data-sky="morning|day|dusk|night"` (and weather `.sky-*` classes) with `Fraunces` name, `tabular-nums` clock, and `Caveat` status whisper.
+- **Hero Countdown (`.countdown-hero-num` / `.countdown-num`):** Oversized `48px` `Fraunces` figures paired with `11px` `.eyebrow-meta` / `.countdown-unit` labels inside the boarding-pass ticket card.
+- **Segmented Controls:** Translucent `--segment-track` (`12px` radius, `3px` inner padding) with lifted `--surface-elevated` thumb (`--shadow-seg`).
+- **Full-Screen Modals / Sheets:** Portaled to `document.body` (`z-index: 200–220`), animated via `<AnimatePresence>` with separated backdrop scrim fade.
+- **Plushie Room (Full-Bleed Terrarium):** Concentrates playful vibrancy, roaming plushies, wardrobe, and ambient drift using dedicated `--room-*` and `--shop-*` tokens.
+- **Floating Toast:** Semantic `--toast-bg` / `--toast-text` pill portaled above the top bar (`z-index: 250`).
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** portal every full-screen modal, sheet, and floating toast directly to `document.body` so iOS WebKit never traps them behind blurred navigation bars.
-- **Do** maintain at least `44×44px` interactive hit areas on all iPhone controls (expand smaller visual icons with padding).
-- **Do** use `font-size: 16px` minimum on every editable field and `tabular-nums` on timers/countdowns.
-- **Do** keep global `-webkit-user-select: none` on UI chrome and tiles while keeping inputs and `.mono-box` copyable.
-- **Do** express absence, pauses, and offline states warmly in Oat, Slate, or Honey Cream.
+- **Do** use semantic custom properties from `src/styles/tokens.css` across all 4 themes × Light/Dark (8 palettes).
+- **Do** follow the 3-voice typography system (`Fraunces` + `SF Pro Rounded` + `Caveat`) and keep inputs at `>= 16px`.
+- **Do** create depth with `--glass-blur`, `--specular-top`, and `--shadow-cta` strictly on primary CTAs.
+- **Do** keep one focal hero per tab and use borderless hairline-grouped iOS rows for secondary lists.
+- **Do** portal every full-screen modal, sheet, and toast directly to `document.body` and keep `>= 44×44px` hit areas.
 
 ### Don't:
-- **Don't** introduce raw developer jargon (`VITE_*`, `Step 0`, `Step 1 notes`, SQL filenames) in everyday user-facing screens.
-- **Don't** scatter raw hard-coded hex colors inside `src/styles/app.css` or inline JSX styles when a `tokens.css` custom property fits.
-- **Don't** mix raw emoji glyphs (`⏮`, `⏸`, `🔊`, `🍪`, `🔥`) in primary navigation or media controls when clean uniform icons belong.
+- **Don't** follow purged V1 rules (5-tab bar, SF-only typography, or Linen-only hex colors).
+- **Don't** stack dusty mid-tone tints on top of each other or scatter raw hex colors in shared components.
+- **Don't** introduce raw developer jargon (`VITE_*`, `Step 0`, SQL filenames) in everyday user-facing screens.
 - **Don't** add guilt-based streak punishment, unread red-dot urgency, or hidden destructive actions.
 - **Don't** exceed the `480px` single-column shell or re-enable body bounce scrolling on iOS.
 

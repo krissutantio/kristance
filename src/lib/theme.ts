@@ -48,9 +48,9 @@ export const APP_THEMES: AppThemeMeta[] = [
     id: 'navy',
     name: 'Midnight Navy',
     tagline: 'Starlight navy, forest sage & champagne',
-    swatches: ['#1b365d', '#2e5c45', '#dfc088'],
-    lightThemeColor: '#f3f6fb',
-    darkThemeColor: '#0b1324',
+    swatches: ['#2563eb', '#0f766e', '#d97706'],
+    lightThemeColor: '#f6f8fc',
+    darkThemeColor: '#0a0f1c',
     globe: {
       light: {
         dark: 0,
@@ -80,9 +80,9 @@ export const APP_THEMES: AppThemeMeta[] = [
     id: 'forest',
     name: 'Forest Pine',
     tagline: 'Botanical evergreen, navy & honey gold',
-    swatches: ['#1f4e37', '#1f3b63', '#c58f38'],
-    lightThemeColor: '#f2f7f4',
-    darkThemeColor: '#0d1813',
+    swatches: ['#1b7a4e', '#0e7490', '#d98218'],
+    lightThemeColor: '#f5faf7',
+    darkThemeColor: '#0b140f',
     globe: {
       light: {
         dark: 0,
@@ -112,9 +112,9 @@ export const APP_THEMES: AppThemeMeta[] = [
     id: 'linen',
     name: 'Linen & Rose',
     tagline: 'Warm scrapbook cream, rose & espresso',
-    swatches: ['#d66e63', '#5f8d6e', '#c98e32'],
-    lightThemeColor: '#fbf6f0',
-    darkThemeColor: '#14100e',
+    swatches: ['#c93e32', '#217a53', '#d98218'],
+    lightThemeColor: '#fdf9f5',
+    darkThemeColor: '#15100e',
     globe: {
       light: {
         dark: 0,
@@ -144,9 +144,9 @@ export const APP_THEMES: AppThemeMeta[] = [
     id: 'blush',
     name: 'Blush & Velvet',
     tagline: 'Dusty rose silk & deep plum velvet',
-    swatches: ['#b8566b', '#5d7c70', '#d4a062'],
-    lightThemeColor: '#fcf5f6',
-    darkThemeColor: '#1a1015',
+    swatches: ['#c8286b', '#217a67', '#d98218'],
+    lightThemeColor: '#fdf7fa',
+    darkThemeColor: '#170e14',
     globe: {
       light: {
         dark: 0,
