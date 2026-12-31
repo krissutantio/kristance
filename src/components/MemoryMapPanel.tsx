@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowDownAZ,
-  Calendar,
   Check,
-  Clock,
+  ChevronDown,
   Download,
   Heart,
   ImagePlus,
@@ -217,6 +215,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
   const cacheKey = `memory_pins:${couple.id}`;
   const mapCardRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sortMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [rows, setRows] = useState<MemoryPinRow[]>(() =>
     readOfflineCache<MemoryPinRow[]>(cacheKey) ?? [],
@@ -225,6 +224,7 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
   const [loading, setLoading] = useState(() => !readOfflineCache<MemoryPinRow[]>(cacheKey));
   const [filterKind, setFilterKind] = useState<'all' | MemoryPinKind>('all');
   const [sortMode, setSortMode] = useState<MemorySortMode>('timeline');
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [mapViewMode, setMapViewMode] = useState<'globe' | 'atlas'>('globe');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -286,6 +286,25 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  // Close sort dropdown on outside click or Escape
+  useEffect(() => {
+    if (!sortMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+        setSortMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sortMenuOpen]);
 
   // Reset 2-tap delete confirmation whenever the user picks a different pin
   useEffect(() => {
@@ -843,15 +862,6 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
     );
   };
 
-  const sortHint =
-    sortMode === 'az'
-      ? 'Country, then City'
-      : sortMode === 'timeline'
-        ? filterKind === 'dream'
-          ? 'Soonest first'
-          : 'Newest date first'
-        : 'Most recently added';
-
   const activePreviewUrl =
     draftPhotoPreviewUrl || (!removeExistingPhoto ? existingPhotoPreview.url : null);
   const hasExistingPhoto = Boolean(
@@ -867,84 +877,85 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
         <div className="card-header" style={{ alignItems: 'center' }}>
           <div style={{ minWidth: 0 }}>
             <h2 className="card-title">Memory Map</h2>
-            <p className="card-desc">
+            <p className="card-desc map-header-sub">
               {visitedCount} visited · {dreamCount} dream
               {milesApart !== null && milesApart > 0
                 ? ` · ${milesApart.toLocaleString()} mi apart`
                 : ''}
             </p>
           </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <div className="memories-filter-pills" role="group" aria-label="Map view mode">
-              <button
-                type="button"
-                className={`memories-chip ${mapViewMode === 'globe' ? 'active' : ''}`}
-                onClick={() => setMapViewMode('globe')}
-              >
-                3D
-              </button>
-              <button
-                type="button"
-                className={`memories-chip ${mapViewMode === 'atlas' ? 'active' : ''}`}
-                onClick={() => setMapViewMode('atlas')}
-              >
-                2D
-              </button>
-            </div>
-            <button
-              type="button"
-              className="record-pill-btn inline-icon"
-              style={{ gap: 4, minHeight: 36, padding: '0 13px', fontSize: 13 }}
-              onClick={openNewPin}
-            >
-              <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-              <span>Pin</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="record-pill-btn inline-icon"
+            style={{ gap: 4, minHeight: 36, padding: '0 13px', fontSize: 13, flexShrink: 0 }}
+            onClick={openNewPin}
+          >
+            <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+            <span>Pin</span>
+          </button>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={mapViewMode}
-            initial={{ opacity: 0, scale: 0.985 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.985 }}
-            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {mapViewMode === 'globe' ? (
-              <MemoryMapGlobe
-                pins={filteredItems}
-                selectedPinId={selectedPinId}
-                onSelectPin={(id) => {
-                  setSelectedPinId(id);
-                  const found = pinItems.find((p) => p.row.id === id);
-                  if (found) {
-                    setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
-                  }
-                }}
-                myHome={myHome}
-                partnerHome={partnerHome}
-                focusTarget={focusTarget}
-                onSwitchTo2d={() => setMapViewMode('atlas')}
-              />
-            ) : (
-              <MemoryMapCanvas
-                pins={filteredItems}
-                selectedPinId={selectedPinId}
-                onSelectPin={(id) => {
-                  setSelectedPinId(id);
-                  const found = pinItems.find((p) => p.row.id === id);
-                  if (found) {
-                    setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
-                  }
-                }}
-                myHome={myHome}
-                partnerHome={partnerHome}
-                focusTarget={focusTarget}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <div className="map-stage-host">
+          <div className="map-mode-toggle hud-glass-pill" role="group" aria-label="Map view mode">
+            <button
+              type="button"
+              className={`map-mode-btn ${mapViewMode === 'globe' ? 'active' : ''}`}
+              onClick={() => setMapViewMode('globe')}
+            >
+              3D
+            </button>
+            <button
+              type="button"
+              className={`map-mode-btn ${mapViewMode === 'atlas' ? 'active' : ''}`}
+              onClick={() => setMapViewMode('atlas')}
+            >
+              2D
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={mapViewMode}
+              initial={{ opacity: 0, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.985 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {mapViewMode === 'globe' ? (
+                <MemoryMapGlobe
+                  pins={filteredItems}
+                  selectedPinId={selectedPinId}
+                  onSelectPin={(id) => {
+                    setSelectedPinId(id);
+                    const found = pinItems.find((p) => p.row.id === id);
+                    if (found) {
+                      setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
+                    }
+                  }}
+                  myHome={myHome}
+                  partnerHome={partnerHome}
+                  focusTarget={focusTarget}
+                  onSwitchTo2d={() => setMapViewMode('atlas')}
+                />
+              ) : (
+                <MemoryMapCanvas
+                  pins={filteredItems}
+                  selectedPinId={selectedPinId}
+                  onSelectPin={(id) => {
+                    setSelectedPinId(id);
+                    const found = pinItems.find((p) => p.row.id === id);
+                    if (found) {
+                      setFocusTarget({ lat: found.payload.lat, lon: found.payload.lon, key: Date.now() });
+                    }
+                  }}
+                  myHome={myHome}
+                  partnerHome={partnerHome}
+                  focusTarget={focusTarget}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
         <AnimatePresence initial={false}>
           {selectedItem && (() => {
@@ -1111,58 +1122,78 @@ export function MemoryMapPanel({ couple, profile, partner, aesKey }: MemoryMapPa
 
       {/* Card 2: Organized Places Directory */}
       <section className="card" style={{ gap: 12 }}>
-        <div className="memories-filter-pills" role="group" aria-label="Filter saved places">
-          <button
-            type="button"
-            className={`memories-chip ${filterKind === 'all' ? 'active' : ''}`}
-            onClick={() => setFilterKind('all')}
-          >
-            All ({rows.length})
-          </button>
-          <button
-            type="button"
-            className={`memories-chip ${filterKind === 'visited' ? 'active' : ''}`}
-            onClick={() => setFilterKind('visited')}
-          >
-            Visited ({visitedCount})
-          </button>
-          <button
-            type="button"
-            className={`memories-chip ${filterKind === 'dream' ? 'active' : ''}`}
-            onClick={() => setFilterKind('dream')}
-          >
-            Dream ({dreamCount})
-          </button>
-        </div>
-
-        <div className="map-sort-bar">
-          <div className="map-sort-pills" role="group" aria-label="Sort saved places">
+        <div className="map-controls-row">
+          <div className="map-kind-segment" role="group" aria-label="Filter saved places">
             <button
               type="button"
-              className={`map-sort-pill ${sortMode === 'timeline' ? 'active' : ''}`}
-              onClick={() => setSortMode('timeline')}
+              className={`map-kind-seg-btn ${filterKind === 'all' ? 'active' : ''}`}
+              onClick={() => setFilterKind('all')}
             >
-              <Calendar size={12} strokeWidth={2.3} aria-hidden="true" />
-              <span>Timeline</span>
+              All
             </button>
             <button
               type="button"
-              className={`map-sort-pill ${sortMode === 'az' ? 'active' : ''}`}
-              onClick={() => setSortMode('az')}
+              className={`map-kind-seg-btn ${filterKind === 'visited' ? 'active' : ''}`}
+              onClick={() => setFilterKind('visited')}
             >
-              <ArrowDownAZ size={13} strokeWidth={2.3} aria-hidden="true" />
-              <span>A–Z</span>
+              Visited
             </button>
             <button
               type="button"
-              className={`map-sort-pill ${sortMode === 'recent' ? 'active' : ''}`}
-              onClick={() => setSortMode('recent')}
+              className={`map-kind-seg-btn ${filterKind === 'dream' ? 'active' : ''}`}
+              onClick={() => setFilterKind('dream')}
             >
-              <Clock size={12} strokeWidth={2.3} aria-hidden="true" />
-              <span>Recent</span>
+              Dream
             </button>
           </div>
-          <span className="map-sort-hint">{sortHint}</span>
+
+          <div className="map-sort-dropdown" ref={sortMenuRef}>
+            <button
+              type="button"
+              className="map-sort-trigger"
+              aria-haspopup="menu"
+              aria-expanded={sortMenuOpen}
+              onClick={() => setSortMenuOpen((open) => !open)}
+            >
+              <span>
+                Sort:{' '}
+                {sortMode === 'timeline'
+                  ? 'Timeline'
+                  : sortMode === 'az'
+                    ? 'A–Z'
+                    : 'Recent'}
+              </span>
+              <ChevronDown size={13} strokeWidth={2.3} aria-hidden="true" />
+            </button>
+            {sortMenuOpen && (
+              <div className="map-sort-menu" role="menu" aria-label="Sort saved places">
+                {(
+                  [
+                    { value: 'timeline', label: 'Timeline' },
+                    { value: 'az', label: 'A–Z' },
+                    { value: 'recent', label: 'Recent' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={sortMode === opt.value}
+                    className={`map-sort-menu-item ${sortMode === opt.value ? 'active' : ''}`}
+                    onClick={() => {
+                      setSortMode(opt.value);
+                      setSortMenuOpen(false);
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {sortMode === opt.value && (
+                      <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {loading ? (

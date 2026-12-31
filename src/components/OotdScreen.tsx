@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CalendarDays, ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Star, X } from 'lucide-react';
+import { CalendarDays, Camera, ChevronLeft, ChevronRight, Heart, ImageOff, Plus, Star, X } from 'lucide-react';
 import { loadDecryptedMediaBlob, warmMediaCache } from '../lib/clipsApi';
 import { fireCozyConfetti } from '../lib/confetti';
 import { playCozySparkle, playCozyTap } from '../lib/cozyAudio';
@@ -418,8 +418,13 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
     if (isMine && isToday) {
       return (
         <button type="button" className="ootd-card empty-cta" onClick={openPicker}>
-          <Plus size={26} strokeWidth={2.2} aria-hidden="true" />
-          <span className="record-cta-label">Post Today&apos;s Fit</span>
+          <span className="ootd-empty-camera-btn" aria-hidden="true">
+            <Camera size={22} strokeWidth={2} />
+            <span className="ootd-empty-camera-plus">
+              <Plus size={11} strokeWidth={3} />
+            </span>
+          </span>
+          <span className="ootd-empty-cta-label">Post Today&apos;s Fit</span>
         </button>
       );
     }

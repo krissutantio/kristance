@@ -29,8 +29,8 @@ export function formatDateHeader(dateStr: string, todayStr: string): string {
     day: 'numeric',
   });
 
-  if (dateStr === todayStr) return `Today · ${shortLabel}`;
-  if (dateStr === shiftLocalDate(todayStr, -1)) return `Yesterday · ${shortLabel}`;
+  if (dateStr === todayStr) return 'Today';
+  if (dateStr === shiftLocalDate(todayStr, -1)) return 'Yesterday';
   return shortLabel;
 }
 

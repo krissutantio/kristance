@@ -375,17 +375,33 @@ export function MemoriesScreen({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  className="memories-action-btn"
-                  onClick={() => {
-                    setActiveDoodleId(null);
-                    setDoodleSheetTab('draw');
-                  }}
-                >
-                  <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
-                  <span>Draw</span>
-                </button>
+                <div className="memories-bar-actions">
+                  {filteredDoodles.length > 0 && (
+                    <button
+                      type="button"
+                      className="memories-stack-pill"
+                      aria-label="Open interactive sticky-note stack"
+                      onClick={() => {
+                        setActiveDoodleId(filteredDoodles[0]?.id ?? null);
+                        setDoodleSheetTab('board');
+                      }}
+                    >
+                      <Layers size={15} strokeWidth={2.2} aria-hidden="true" />
+                      <span>Stack</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="memories-action-btn"
+                    onClick={() => {
+                      setActiveDoodleId(null);
+                      setDoodleSheetTab('draw');
+                    }}
+                  >
+                    <Plus size={15} strokeWidth={2.4} aria-hidden="true" />
+                    <span>Draw</span>
+                  </button>
+                </div>
               </div>
 
               {filteredDoodles.length === 0 ? (
@@ -413,20 +429,7 @@ export function MemoriesScreen({
                   )}
                 </section>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    className="memories-stack-cta"
-                    onClick={() => {
-                      setActiveDoodleId(filteredDoodles[0]?.id ?? null);
-                      setDoodleSheetTab('board');
-                    }}
-                  >
-                    <Layers size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>Open interactive sticky-note stack</span>
-                  </button>
-
-                  <div className="memories-doodle-grid">
+                <div className="memories-doodle-grid">
                     {filteredDoodles.slice(0, 12).map((row) => {
                       const payload = decodedDoodles[row.id];
                       const paperHex = payload ? getPaperHex(payload.paper) : 'var(--surface-soft)';
@@ -464,7 +467,6 @@ export function MemoriesScreen({
                       );
                     })}
                   </div>
-                </>
               )}
             </div>
           )}

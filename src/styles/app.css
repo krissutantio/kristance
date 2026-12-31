@@ -1624,18 +1624,56 @@ details.sub-panel summary {
 
 .ootd-card.empty-cta {
   aspect-ratio: 3 / 4;
-  background: var(--primary-soft);
-  border: 1.5px dashed var(--primary);
+  background: var(--mine-bg);
+  border: none;
+  box-shadow: none;
+  border-radius: 16px;
+  padding: 14px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 10px;
+  color: var(--text);
+}
+
+.ootd-empty-camera-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  color: var(--primary);
+  box-shadow: var(--shadow-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ootd-empty-camera-plus {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+
+.ootd-empty-cta-label {
+  font-size: 13px;
+  font-weight: 700;
   color: var(--primary-pressed);
 }
 
 .ootd-card.empty-slot {
   aspect-ratio: 3 / 4;
-  background: var(--surface-soft);
-  border: 1px solid var(--paper-edge);
+  background: var(--partner-bg);
+  border: none;
+  border-radius: 16px;
   box-shadow: none;
   padding: 14px;
   text-align: center;
@@ -1829,10 +1867,108 @@ details.sub-panel summary {
   animation: plushieBob 4s ease-in-out infinite;
 }
 
+.pet-stage-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pet-room-hero-wrap {
+  position: relative;
+  margin: 0 -8px;
+}
+
+.pet-room-hero-wrap .room-stage {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.room-hud-overlay {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.room-hud-left,
+.room-hud-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-hud-badge {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  color: var(--text);
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.room-hud-badge.hearts svg {
+  color: var(--primary);
+}
+
+.room-hud-badge.snacks svg {
+  color: var(--amber);
+}
+
+.room-hud-btn {
+  appearance: none;
+  position: relative;
+  pointer-events: auto;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: transform 120ms ease;
+}
+
+.room-hud-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.room-hud-btn:active {
+  transform: scale(0.94);
+}
+
+.room-hud-icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
 .zzz-float {
   position: absolute;
-  top: 14px;
-  right: 22px;
+  top: 46px;
+  right: 16px;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -2386,23 +2522,24 @@ details.sub-panel summary {
 }
 
 .dq-answer-card {
-  border-radius: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
+  border-radius: 4px 12px 12px 4px;
+  padding: 10px 14px;
+  border: none;
+  border-left: 3px solid var(--border);
   background: var(--surface-soft);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .dq-answer-card.mine {
   background: var(--mine-bg);
-  border-color: var(--mine-border);
+  border-left-color: var(--primary);
 }
 
 .dq-answer-card.partner {
   background: var(--partner-bg);
-  border-color: var(--partner-border);
+  border-left-color: var(--sage);
 }
 
 .dq-answer-card.sealed {
@@ -2410,9 +2547,10 @@ details.sub-panel summary {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 16px 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: none;
   background: var(--empty-bg);
-  border-style: dashed;
   color: var(--text-muted);
   font-size: 13.5px;
   font-weight: 600;
@@ -5254,13 +5392,96 @@ details.sub-panel summary {
 
 /* V2 Step 6 (Idea #3): Shared Encrypted Watch / Listen Queue */
 
+.queue-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.queue-header-pick-btn {
+  appearance: none;
+  position: relative;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.queue-header-pick-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
+.queue-header-pick-btn.ready {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.queue-header-pick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.queue-underline-tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--hairline);
+  padding: 0 2px;
+}
+
+.queue-underline-tab {
+  appearance: none;
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 6px 2px 9px;
+  min-height: 38px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.queue-underline-tab.active {
+  color: var(--primary);
+}
+
+.queue-underline-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
 .queue-media-strip {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 1px 0 2px;
+  padding: 1px 24px 2px 0;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
 }
 
 .queue-media-strip::-webkit-scrollbar {
@@ -5911,8 +6132,8 @@ details.sub-panel summary {
 .globe-hint-chip {
   position: absolute;
   top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 10px;
+  transform: none;
   padding: 4px 11px;
   border-radius: var(--radius-pill);
   background: var(--map-ctrl-bg);
@@ -5924,6 +6145,171 @@ details.sub-panel summary {
   -webkit-backdrop-filter: blur(10px);
   pointer-events: none;
   z-index: 2;
+}
+
+.map-header-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.map-stage-host {
+  position: relative;
+}
+
+.map-mode-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--map-ctrl-bg);
+  border: 1px solid var(--map-ctrl-border);
+}
+
+.map-mode-btn {
+  appearance: none;
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--map-ctrl-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.map-mode-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+.map-mode-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.map-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-kind-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--segment-track);
+  min-width: 0;
+}
+
+.map-kind-seg-btn {
+  appearance: none;
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.map-kind-seg-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.map-kind-seg-btn.active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-seg);
+}
+
+.map-sort-dropdown {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.map-sort-trigger {
+  appearance: none;
+  position: relative;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-sort-trigger::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+
+.map-sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 136px;
+  z-index: 20;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: var(--shadow-polaroid);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.map-sort-menu-item {
+  appearance: none;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.map-sort-menu-item.active {
+  background: var(--primary-soft);
+  color: var(--primary-pressed);
+  font-weight: 700;
 }
 
 .globe-fallback {
@@ -8959,10 +9345,10 @@ details.sub-panel summary {
   min-height: 60px;
   padding: 11px 12px;
   border-radius: 16px;
-  border: 1px solid var(--paper-edge);
-  background: var(--surface);
+  border: none;
+  background: var(--surface-soft);
   color: var(--text);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -8972,7 +9358,7 @@ details.sub-panel summary {
 
 .keepsake-mini-card.is-ready {
   background: var(--mine-bg);
-  border-color: var(--primary-border);
+  border: none;
 }
 
 .keepsake-mini-icon {
@@ -9076,6 +9462,36 @@ details.sub-panel summary {
   background: var(--primary-soft);
   border-color: var(--primary-border);
   color: var(--primary-pressed);
+}
+
+.memories-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.memories-stack-pill {
+  appearance: none;
+  position: relative;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.memories-stack-pill::after {
+  content: '';
+  position: absolute;
+  inset: -3px -2px;
 }
 
 .memories-action-btn {
@@ -9320,6 +9736,11 @@ details.sub-panel summary {
   background: var(--paper-chin);
   border-color: var(--paper-edge);
   box-shadow: var(--shadow-polaroid);
+}
+
+.countdown-card.hero-ticket .countdown-box,
+.countdown-card.hero-ticket .stat-item {
+  border: none;
 }
 
 .countdown-ticket-divider {
@@ -9571,7 +9992,7 @@ details.sub-panel summary {
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--surface-soft);
-  border: 1px solid var(--hairline);
+  border: none;
 }
 
 .ticket-endpoint {
@@ -9666,11 +10087,11 @@ details.sub-panel summary {
 .ticket-flight-strip {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 11px 14px;
   border-radius: 14px;
   background: var(--surface-soft);
-  border: 1px solid var(--hairline);
+  border: none;
 }
 
 .ticket-flight-head {
@@ -9678,15 +10099,17 @@ details.sub-panel summary {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .ticket-flight-id-wrap {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .ticket-flight-id {
@@ -9694,6 +10117,9 @@ details.sub-panel summary {
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ticket-flight-status {
@@ -9727,7 +10153,7 @@ details.sub-panel summary {
 .ticket-flight-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -9737,23 +10163,27 @@ details.sub-panel summary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
-  padding: 4px 10px;
+  min-height: 24px;
+  padding: 2px 3px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+.ticket-flight-btn:active {
+  color: var(--primary);
 }
 
 .ticket-flight-btn::after {
   content: '';
   position: absolute;
-  inset: -8px -4px;
+  inset: -10px -4px;
 }
 
 .ticket-flight-btn:disabled {
@@ -9765,8 +10195,7 @@ details.sub-panel summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  padding-top: 6px;
-  border-top: 1px solid var(--hairline);
+  padding-top: 2px;
 }
 
 .ticket-flight-col {
@@ -10321,7 +10750,6 @@ details.sub-panel summary {
 .pulse-quick-nudge-btn {
   appearance: none;
   border: none;
-  border-left: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   background: transparent;
   color: var(--text-muted);
   width: 50px;
@@ -10337,7 +10765,7 @@ details.sub-panel summary {
 }
 
 .pulse-quick-nudge-btn.is-warm {
-  color: var(--rose);
+  color: var(--primary);
 }
 
 .pulse-meta-pill.live {

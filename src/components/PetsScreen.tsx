@@ -1122,50 +1122,40 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
         </AnimatePresence>
       </Portal>
 
-      <section className="card pet-stage-card">
-        <div className="card-header pet-stage-header">
-          <div className="currency-pills">
-            <span className="currency-pill hearts">
-              <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
-              <span>{formatHeartCount(displayedHearts)}</span>
-            </span>
-            <span className="currency-pill snacks">
-              <Cookie size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span>{petState.food_count}</span>
-            </span>
+      <section className="pet-stage-shell">
+        <div className="pet-room-hero-wrap">
+          <div className="room-hud-overlay">
+            <div className="room-hud-left">
+              <span className="room-hud-badge hearts hud-glass-pill">
+                <Heart size={13} fill="currentColor" strokeWidth={2.2} aria-hidden="true" />
+                <span>{formatHeartCount(displayedHearts)}</span>
+              </span>
+              <span className="room-hud-badge snacks hud-glass-pill">
+                <Cookie size={13} strokeWidth={2.2} aria-hidden="true" />
+                <span>{petState.food_count}</span>
+              </span>
+            </div>
+
+            <div className="room-hud-right">
+              <button
+                type="button"
+                className="room-hud-btn room-hud-icon-btn hud-glass-pill"
+                aria-label="Take 10-kid group photo"
+                onClick={() => setGroupPhotoOpen(true)}
+              >
+                <Camera size={15} strokeWidth={2.2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="room-hud-btn hud-glass-pill"
+                onClick={handleToggleViewMode}
+              >
+                {viewMode === 'group' ? 'Close-Up' : 'All 10'}
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <button
-              type="button"
-              className="room-camera-btn"
-              aria-label="Take 10-kid group photo"
-              onClick={() => setGroupPhotoOpen(true)}
-            >
-              <Camera size={15} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="room-view-toggle"
-              onClick={handleToggleViewMode}
-            >
-              {viewMode === 'group' ? 'Close-Up' : 'All 10'}
-            </button>
-            <span
-              className={`badge ${
-                moodInfo.mood === 'napping'
-                  ? 'badge-soft'
-                  : moodInfo.mood === 'packing'
-                    ? 'badge-amber'
-                    : 'badge-sage'
-              }`}
-            >
-              {moodInfo.statusLabel}
-            </span>
-          </div>
-        </div>
-
-        <PlushieRoomScene
+          <PlushieRoomScene
           petState={petState}
           mood={moodInfo.mood}
           packingStage={moodInfo.packingStage}
@@ -1212,6 +1202,7 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           onStepPlushie={handleStepPlushie}
           onCareInteract={handleCareInteract}
         />
+        </div>
 
         {canClaimTreatBasket && (
           <motion.button
@@ -1266,6 +1257,9 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
           <span>Tummies: <strong>{totalTummy.current}/{totalTummy.max}</strong></span>
           <span>Cuddles: <strong>{(petState.total_pets ?? 0) + localPetBump}</strong></span>
           <span>Outfits: <strong>{unlockedSet.size}/{PET_OUTFITS.length}</strong></span>
+          {moodInfo.mood !== 'happy' && (
+            <span><strong>{moodInfo.statusLabel}</strong></span>
+          )}
         </div>
       </section>
 

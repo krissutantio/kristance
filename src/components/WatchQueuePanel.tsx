@@ -877,17 +877,31 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
               {inProgressCount} active · {queuedCount} up next · {doneCount} done
             </p>
           </div>
-          <button
-            type="button"
-            className="record-pill-btn compact-pill queue-add-btn"
-            onClick={openNewItem}
-          >
-            <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-            <span>Add</span>
-          </button>
+          <div className="queue-header-actions">
+            {tab !== 'done' && (
+              <button
+                type="button"
+                className={`queue-header-pick-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
+                aria-label="Pick for us"
+                disabled={spinPool.length < 2 || isSpinning}
+                onClick={handlePickRandom}
+              >
+                <Shuffle size={14} strokeWidth={2.3} aria-hidden="true" />
+                <span>Pick</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="record-pill-btn compact-pill queue-add-btn"
+              onClick={openNewItem}
+            >
+              <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+              <span>Add</span>
+            </button>
+          </div>
         </div>
 
-        <div className="memories-filter-pills" role="group" aria-label="Queue status filter">
+        <div className="queue-underline-tabs" role="tablist" aria-label="Queue status filter">
           {(
             [
               { value: 'queue', label: `Queue (${queueTotalCount})` },
@@ -898,7 +912,9 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
             <button
               key={opt.value}
               type="button"
-              className={`memories-chip ${tab === opt.value ? 'active' : ''}`}
+              role="tab"
+              aria-selected={tab === opt.value}
+              className={`queue-underline-tab ${tab === opt.value ? 'active' : ''}`}
               onClick={() => {
                 setTab(opt.value);
                 if (opt.value === 'done') {
@@ -935,23 +951,6 @@ export function WatchQueuePanel({ couple, profile, partner, aesKey }: WatchQueue
             </button>
           ))}
         </div>
-
-        {tab !== 'done' && !pickedItem && !isSpinning && (
-          <div className="queue-spin-row">
-            <button
-              type="button"
-              className={`map-action-pill queue-action-pill queue-spin-btn ${spinPool.length >= 2 ? 'ready' : ''}`}
-              disabled={spinPool.length < 2 || isSpinning}
-              onClick={handlePickRandom}
-            >
-              <Shuffle size={13} strokeWidth={2.3} aria-hidden="true" />
-              <span>Pick for us</span>
-            </button>
-            {spinPool.length < 2 && (
-              <span className="helper-text">Add 2+ queued items to spin</span>
-            )}
-          </div>
-        )}
 
         <AnimatePresence mode="wait" initial={false}>
           {isSpinning && reelStrip.length >= 3 && tab !== 'done' && (

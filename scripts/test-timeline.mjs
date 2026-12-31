@@ -32,8 +32,9 @@ test('Local date formatting and shifting', () => {
   assert.equal(dateStr, '2026-12-24');
   assert.equal(shiftLocalDate(dateStr, -1), '2026-12-23');
   assert.equal(shiftLocalDate(dateStr, 8), '2027-01-01');
-  assert.ok(formatDateHeader('2026-12-24', '2026-12-24').startsWith('Today ·'));
-  assert.ok(formatDateHeader('2026-12-23', '2026-12-24').startsWith('Yesterday ·'));
+  assert.equal(formatDateHeader('2026-12-24', '2026-12-24'), 'Today');
+  assert.equal(formatDateHeader('2026-12-23', '2026-12-24'), 'Yesterday');
+  assert.ok(formatDateHeader('2026-12-22', '2026-12-24').includes('Dec 22'));
 });
 
 test('Hour slot labels format cleanly', () => {
