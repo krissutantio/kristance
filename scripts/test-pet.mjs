@@ -9,7 +9,13 @@ import {
   ROOM_SPOTS_KEY,
   ROOM_SPOT_TTL_MS,
   ROOM_THEMES,
+  RUB_COOLDOWN_MS,
+  RUB_DISTANCE_PX,
+  RUB_MAX_TICKS_PER_GESTURE,
+  RUB_MAX_TICKS_PER_MINUTE,
+  RUB_ROLLING_WINDOW_MS,
   SHELF_POLAROID_KEY,
+  TAP_COOLDOWN_MS,
   WATCH_PICK_KEY,
   appendRoomActivityLog,
   applyDailyTaskEvent,
@@ -27,6 +33,7 @@ import {
   computeFeedPlan,
   computeOotdReward,
   computePetMood,
+  computeRubHeartsPerTick,
   computeShopPurchase,
   computeThemePurchase,
   countWellFedPlushies,
@@ -666,4 +673,17 @@ test('synced room spots TTL pruning and rolling room activity log helpers work c
   assert.equal(parseRoomActivityLog({ [ROOM_LOG_KEY]: JSON.stringify(log) }).length, 6);
   assert.equal(formatRoomLogAge(freshIso, now), '1m ago');
   assert.equal(formatRoomLogAge(new Date(now - 5000).toISOString(), now), 'just now');
+});
+
+test('continuous petting rub rate limits and heart scaling stay balanced', () => {
+  assert.equal(computeRubHeartsPerTick(1), 1);
+  assert.equal(computeRubHeartsPerTick(4), 1);
+  assert.equal(computeRubHeartsPerTick(12), 3);
+  assert.equal(computeRubHeartsPerTick(40), 10);
+  assert.ok(RUB_DISTANCE_PX >= 48);
+  assert.ok(RUB_COOLDOWN_MS >= 400);
+  assert.ok(RUB_MAX_TICKS_PER_GESTURE > 0 && RUB_MAX_TICKS_PER_GESTURE <= 10);
+  assert.ok(RUB_ROLLING_WINDOW_MS >= 30_000);
+  assert.ok(RUB_MAX_TICKS_PER_MINUTE > 0 && RUB_MAX_TICKS_PER_MINUTE <= 20);
+  assert.ok(TAP_COOLDOWN_MS >= 150);
 });

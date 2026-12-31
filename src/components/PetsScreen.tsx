@@ -73,11 +73,16 @@ import {
   ROOM_DECOR_ITEMS,
   ROOM_LOG_KEY,
   ROOM_THEMES,
+  RUB_COOLDOWN_MS,
+  RUB_MAX_TICKS_PER_MINUTE,
+  RUB_ROLLING_WINDOW_MS,
+  TAP_COOLDOWN_MS,
   appendRoomActivityLog,
   computeAwayHearts,
   computeCareStats,
   computeFeedPlan,
   computePetMood,
+  computeRubHeartsPerTick,
   formatHeartCount,
   getCareUpgradeCost,
   getCareUpgradeLevel,
@@ -320,6 +325,9 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
   const pendingHeartsRef = useRef(0);
   const careFlushTimerRef = useRef<number | null>(null);
   const lastTapSoundRef = useRef(0);
+  const lastTapRewardAtRef = useRef(0);
+  const lastRubRewardAtRef = useRef(0);
+  const rubRewardTimestampsRef = useRef<number[]>([]);
   const lastGroupTabRef = useRef<PetsPanelTab>('upgrades');
   const petStateRef = useRef<PetStateRow | null>(petState);
   petStateRef.current = petState;
@@ -608,9 +616,37 @@ export function PetsScreen({ couple, profile, partner, aesKey }: PetsScreenProps
       };
     }
 
+    const nowTap = Date.now();
+    if (kind === 'rub') {
+      const cutoff = nowTap - RUB_ROLLING_WINDOW_MS;
+      const recentRubs = rubRewardTimestampsRef.current.filter((ts) => ts >= cutoff);
+      rubRewardTimestampsRef.current = recentRubs;
+      if (
+        nowTap - lastRubRewardAtRef.current < RUB_COOLDOWN_MS ||
+        recentRubs.length >= RUB_MAX_TICKS_PER_MINUTE
+      ) {
+        return { heartsAwarded: 0 };
+      }
+      lastRubRewardAtRef.current = nowTap;
+      recentRubs.push(nowTap);
+      const rubAwarded = computeRubHeartsPerTick(careStats.heartsPerTap);
+      pendingPetsRef.current += 1;
+      pendingHeartsRef.current += rubAwarded;
+      setLocalPetBump((n) => n + 1);
+      setLocalHeartsBump((n) => n + rubAwarded);
+      scheduleCareFlush();
+      return { heartsAwarded: rubAwarded };
+    }
+
+    if (kind === 'cuddle' && nowTap - lastTapRewardAtRef.current < TAP_COOLDOWN_MS) {
+      return { heartsAwarded: 0 };
+    }
+    if (kind === 'cuddle') {
+      lastTapRewardAtRef.current = nowTap;
+    }
+
     const awarded =
       kind === 'cuddle_bubble' ? careStats.heartsPerCuddleBubble : careStats.heartsPerTap;
-    const nowTap = Date.now();
     if (kind === 'cuddle_bubble' || nowTap - lastTapSoundRef.current > 180) {
       lastTapSoundRef.current = nowTap;
       playCozyPop();

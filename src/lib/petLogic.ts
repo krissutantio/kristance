@@ -1447,3 +1447,14 @@ export function withOpenedCapsuleId(
   base[OPENED_CAPSULES_KEY] = JSON.stringify(next);
   return base;
 }
+
+export const RUB_DISTANCE_PX = 64;
+export const RUB_COOLDOWN_MS = 500;
+export const RUB_MAX_TICKS_PER_GESTURE = 5;
+export const RUB_ROLLING_WINDOW_MS = 60_000;
+export const RUB_MAX_TICKS_PER_MINUTE = 12;
+export const TAP_COOLDOWN_MS = 220;
+
+export function computeRubHeartsPerTick(heartsPerTap: number): number {
+  return Math.max(1, Math.round(Math.max(1, heartsPerTap) * 0.25));
+}

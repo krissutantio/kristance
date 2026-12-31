@@ -1622,17 +1622,31 @@ details.sub-panel summary {
   cursor: default;
 }
 
-.ootd-card.empty-cta {
-  aspect-ratio: 3 / 4;
-  background: var(--mine-bg);
-  border: none;
-  box-shadow: none;
-  border-radius: 16px;
-  padding: 14px;
+.ootd-empty-window {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  color: var(--text);
+  gap: 8px;
+  padding: 14px;
+  text-align: center;
+  border: 1px solid var(--hairline);
+}
+
+.ootd-empty-window.mine {
+  background: var(--mine-bg);
+}
+
+.ootd-empty-window.partner {
+  background: var(--partner-bg);
+}
+
+.ootd-empty-window-copy {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--empty-text);
 }
 
 .ootd-empty-camera-btn {
@@ -1663,25 +1677,11 @@ details.sub-panel summary {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
 }
 
-.ootd-empty-cta-label {
-  font-size: 13px;
-  font-weight: 700;
+.ootd-empty-chin-cta {
   color: var(--primary-pressed);
 }
 
 .ootd-card.empty-slot {
-  aspect-ratio: 3 / 4;
-  background: var(--partner-bg);
-  border: none;
-  border-radius: 16px;
-  box-shadow: none;
-  padding: 14px;
-  text-align: center;
-  align-items: center;
-  justify-content: center;
-  color: var(--empty-text);
-  font-size: 13px;
-  font-style: italic;
   cursor: default;
 }
 
@@ -4202,15 +4202,56 @@ details.sub-panel summary {
 
 /* V2 Step 5 (Idea #4): Private Encrypted Memory Map (Revamped) */
 
+.map-2d-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .map-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.48 / 1;
+  aspect-ratio: 1.88 / 1;
   border-radius: 16px;
   border: 1px solid var(--border);
   overflow: hidden;
   background: linear-gradient(180deg, var(--map-ocean-top) 0%, var(--map-ocean-bot) 100%);
   touch-action: none;
+}
+
+.map-region-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--segment-track);
+}
+
+.map-region-strip-btn {
+  appearance: none;
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.map-region-strip-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.map-region-strip-btn.active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-seg);
 }
 
 .map-svg {
@@ -9753,11 +9794,36 @@ details.sub-panel summary {
   background: var(--paper-chin);
   border-color: var(--paper-edge);
   box-shadow: var(--shadow-polaroid);
+  gap: 0;
 }
 
-.countdown-card.hero-ticket .countdown-box,
+.countdown-card.hero-ticket .card-header {
+  padding-bottom: 12px;
+}
+
+.countdown-card.hero-ticket .countdown-grid {
+  margin: 0 -16px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.countdown-card.hero-ticket .countdown-today-hero {
+  margin: 14px 0;
+}
+
+.countdown-card.hero-ticket .countdown-box {
+  border: 1px solid var(--border);
+}
+
+.countdown-card.hero-ticket .stats-grid {
+  padding-top: 12px;
+}
+
 .countdown-card.hero-ticket .stat-item {
+  background: transparent;
   border: none;
+  border-radius: 0;
+  padding: 2px 4px;
 }
 
 .countdown-ticket-divider {
@@ -9958,6 +10024,11 @@ details.sub-panel summary {
 }
 
 .ootd-card.ootd-polaroid .ootd-card-foot {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   padding: 8px 4px 10px;
 }
 
@@ -10006,10 +10077,12 @@ details.sub-panel summary {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--surface-soft);
+  margin: 0 -16px;
+  padding: 12px 16px;
+  border-radius: 0;
+  background: transparent;
   border: none;
+  border-top: 1px solid var(--border);
 }
 
 .ticket-endpoint {
@@ -10088,7 +10161,7 @@ details.sub-panel summary {
   align-items: center;
   justify-content: center;
   color: var(--primary);
-  background: var(--surface-soft);
+  background: var(--paper-chin);
   border-radius: 50%;
   z-index: 2;
 }
@@ -10105,10 +10178,12 @@ details.sub-panel summary {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 11px 14px;
-  border-radius: 14px;
-  background: var(--surface-soft);
+  margin: 0 -16px;
+  padding: 12px 16px;
+  border-radius: 0;
+  background: transparent;
   border: none;
+  border-top: 1px solid var(--border);
 }
 
 .ticket-flight-head {
@@ -10201,6 +10276,17 @@ details.sub-panel summary {
   content: '';
   position: absolute;
   inset: -10px -4px;
+}
+
+.ticket-flight-btn.icon-only {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ticket-flight-btn.icon-only::after {
+  inset: -10px;
 }
 
 .ticket-flight-btn:disabled {

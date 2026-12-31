@@ -417,25 +417,44 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
 
     if (isMine && isToday) {
       return (
-        <button type="button" className="ootd-card empty-cta" onClick={openPicker}>
-          <span className="ootd-empty-camera-btn" aria-hidden="true">
-            <Camera size={22} strokeWidth={2} />
-            <span className="ootd-empty-camera-plus">
-              <Plus size={11} strokeWidth={3} />
+        <button
+          type="button"
+          className="ootd-card ootd-polaroid empty-cta tilt-left"
+          onClick={openPicker}
+        >
+          <div className="ootd-card-media ootd-empty-window mine">
+            <span className="ootd-empty-camera-btn" aria-hidden="true">
+              <Camera size={22} strokeWidth={2} />
+              <span className="ootd-empty-camera-plus">
+                <Plus size={11} strokeWidth={3} />
+              </span>
             </span>
-          </span>
-          <span className="ootd-empty-cta-label">Post Today&apos;s Fit</span>
+          </div>
+          <div className="ootd-card-foot">
+            <span className="ootd-hand-caption ootd-empty-chin-cta">
+              Post today&apos;s fit
+            </span>
+          </div>
         </button>
       );
     }
 
     return (
-      <div className="ootd-card empty-slot">
-        <span>
-          {isToday
-            ? `Waiting for ${partner?.display_name ?? 'Partner'}'s fit`
-            : 'No fit that day'}
-        </span>
+      <div
+        className={`ootd-card ootd-polaroid empty-slot ${isMine ? 'tilt-left' : 'tilt-right'}`}
+      >
+        <div className={`ootd-card-media ootd-empty-window ${isMine ? 'mine' : 'partner'}`}>
+          <span className="ootd-empty-window-copy">
+            {isToday
+              ? `Waiting for ${partner?.display_name ?? 'Partner'}'s fit`
+              : 'No fit that day'}
+          </span>
+        </div>
+        <div className="ootd-card-foot">
+          <span className="ootd-hand-muted">
+            {isMine ? 'My fit' : partner?.display_name ?? 'Partner'}
+          </span>
+        </div>
       </div>
     );
   };
@@ -562,7 +581,7 @@ export function OotdScreen({ profile, partner, couple, aesKey }: OotdScreenProps
                   </div>
                 </div>
               ) : (
-                <div className="pair-grid">
+                <div className="pair-grid ootd-polaroid-grid">
                   {renderSlot(mySelectedPost, true)}
                   {renderSlot(partnerSelectedPost, false)}
                 </div>

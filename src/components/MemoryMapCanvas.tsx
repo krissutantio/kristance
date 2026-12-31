@@ -175,10 +175,11 @@ export function MemoryMapCanvas({
     setActiveRegion(null);
   }, [focusTarget]);
 
-  const vbW = MAP_VIEW_WIDTH / view.zoom;
-  const vbH = MAP_VIEW_HEIGHT / view.zoom;
-  const vbX = view.cx - vbW / 2;
-  const vbY = view.cy - vbH / 2;
+  const isWorldView = view.zoom <= 1.001;
+  const vbW = isWorldView ? MAP_VIEW_WIDTH + 46 : MAP_VIEW_WIDTH / view.zoom;
+  const vbH = isWorldView ? MAP_VIEW_HEIGHT : MAP_VIEW_HEIGHT / view.zoom;
+  const vbX = isWorldView ? -10 : view.cx - vbW / 2;
+  const vbY = isWorldView ? 0 : view.cy - vbH / 2;
   const pinScale = 1 / Math.sqrt(view.zoom);
 
   const homePoints = useMemo(() => {
@@ -244,53 +245,41 @@ export function MemoryMapCanvas({
   };
 
   return (
-    <div className="map-stage">
-      <div className="map-region-bar" role="group" aria-label="Map region shortcuts">
-        {MAP_REGIONS.map((region) => (
-          <button
-            key={region.id}
-            type="button"
-            className={`map-region-btn ${activeRegion === region.id ? 'active' : ''}`}
-            onClick={() => handleSelectRegion(region)}
-          >
-            {region.label}
-          </button>
-        ))}
-      </div>
-
-      <svg
-        ref={svgRef}
-        className="map-svg"
-        viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-        preserveAspectRatio="xMidYMid slice"
-        role="img"
-        aria-label="Private world memory map"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-      >
-        {/* Subtle gridlines */}
-        {LAT_GRID.map((y) => (
-          <line
-            key={`lat-${y}`}
-            x1="0"
-            y1={y}
-            x2={MAP_VIEW_WIDTH}
-            y2={y}
-            className="map-gridline"
-          />
-        ))}
-        {LON_GRID.map((x) => (
-          <line
-            key={`lon-${x}`}
-            x1={x}
-            y1="0"
-            x2={x}
-            y2={MAP_VIEW_HEIGHT}
-            className="map-gridline"
-          />
-        ))}
+    <div className="map-2d-wrap">
+      <div className="map-stage">
+        <svg
+          ref={svgRef}
+          className="map-svg"
+          viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="Private world memory map"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+        >
+          {/* Subtle gridlines */}
+          {LAT_GRID.map((y) => (
+            <line
+              key={`lat-${y}`}
+              x1="-60"
+              y1={y}
+              x2={MAP_VIEW_WIDTH + 60}
+              y2={y}
+              className="map-gridline"
+            />
+          ))}
+          {LON_GRID.map((x) => (
+            <line
+              key={`lon-${x}`}
+              x1={x}
+              y1="-60"
+              x2={x}
+              y2={MAP_VIEW_HEIGHT + 60}
+              className="map-gridline"
+            />
+          ))}
 
         {/* Stylized landmass polygons */}
         {LAND_PATHS.map((d, idx) => (
@@ -428,6 +417,20 @@ export function MemoryMapCanvas({
         <span className="map-legend-item">
           <span className="map-legend-dot dream" /> Dream
         </span>
+      </div>
+      </div>
+
+      <div className="map-region-strip" role="group" aria-label="Map region shortcuts">
+        {MAP_REGIONS.map((region) => (
+          <button
+            key={region.id}
+            type="button"
+            className={`map-region-strip-btn ${activeRegion === region.id ? 'active' : ''}`}
+            onClick={() => handleSelectRegion(region)}
+          >
+            {region.label}
+          </button>
+        ))}
       </div>
     </div>
   );

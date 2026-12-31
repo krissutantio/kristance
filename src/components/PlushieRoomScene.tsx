@@ -4,6 +4,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { playCozyChime, playCozyPop } from '../lib/cozyAudio';
 import {
   PLUSHIE_ROSTER,
+  RUB_COOLDOWN_MS,
+  RUB_DISTANCE_PX,
+  RUB_MAX_TICKS_PER_GESTURE,
   getOutfitInfo,
   getPlushieInfo,
   getPlushieOutfit,
@@ -25,7 +28,7 @@ import {
 import type { PetStateRow } from '../lib/supabase';
 import { PlushieArt, SuitcaseArt } from './PlushieArt';
 
-export type CareInteractKind = 'cuddle' | 'cuddle_bubble' | 'snack_bubble';
+export type CareInteractKind = 'cuddle' | 'rub' | 'cuddle_bubble' | 'snack_bubble';
 
 interface PlushieRoomSceneProps {
   petState: PetStateRow;
@@ -177,7 +180,19 @@ export function PlushieRoomScene({
     accumDist: number;
     didRub: boolean;
     lastSoundAt: number;
-  }>({ active: false, pointerId: null, lastX: 0, lastY: 0, accumDist: 0, didRub: false, lastSoundAt: 0 });
+    lastRewardAt: number;
+    gestureTicks: number;
+  }>({
+    active: false,
+    pointerId: null,
+    lastX: 0,
+    lastY: 0,
+    accumDist: 0,
+    didRub: false,
+    lastSoundAt: 0,
+    lastRewardAt: 0,
+    gestureTicks: 0,
+  });
   const appliedSpotsRef = useRef<Record<string, string>>({});
   const activeQuipRef = useRef(activeQuip);
   activeQuipRef.current = activeQuip;
@@ -512,12 +527,14 @@ export function PlushieRoomScene({
       });
 
     setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
-    setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind }]);
+    if (awarded > 0) {
+      setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind }]);
 
-    const popTimer = window.setTimeout(() => {
-      setPopups((curr) => curr.filter((p) => p.key !== seq));
-    }, 960);
-    popupTimersRef.current.push(popTimer);
+      const popTimer = window.setTimeout(() => {
+        setPopups((curr) => curr.filter((p) => p.key !== seq));
+      }, 960);
+      popupTimersRef.current.push(popTimer);
+    }
 
     showSpeechQuip(id, quipText, seq);
   };
@@ -539,6 +556,8 @@ export function PlushieRoomScene({
         accumDist: 0,
         didRub: false,
         lastSoundAt: 0,
+        lastRewardAt: 0,
+        gestureTicks: 0,
       };
       return;
     }
@@ -563,27 +582,35 @@ export function PlushieRoomScene({
       rub.lastX = e.clientX;
       rub.lastY = e.clientY;
       rub.accumDist += step;
-      if (rub.accumDist >= 28) {
+      if (!rub.didRub && rub.accumDist >= 24) {
+        rub.didRub = true;
+        setRubbingId(id);
+      }
+      const now = Date.now();
+      if (rub.accumDist >= RUB_DISTANCE_PX && now - rub.lastRewardAt >= RUB_COOLDOWN_MS) {
         rub.accumDist = 0;
-        if (!rub.didRub) {
-          rub.didRub = true;
-          setRubbingId(id);
-        }
+        rub.lastRewardAt = now;
         swipeStartRef.current = null;
-        tapSeqRef.current += 1;
-        const seq = tapSeqRef.current;
-        const res = onCareInteract({ id, kind: 'cuddle' });
-        const awarded = res?.heartsAwarded ?? heartsPerTap;
         setHopCounts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
-        setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind: 'cuddle' }]);
-        const popTimer = window.setTimeout(() => {
-          setPopups((curr) => curr.filter((p) => p.key !== seq));
-        }, 900);
-        popupTimersRef.current.push(popTimer);
-        const now = Date.now();
-        if (now - rub.lastSoundAt > 200) {
+
+        if (now - rub.lastSoundAt > 350) {
           rub.lastSoundAt = now;
           playCozyPop();
+        }
+
+        if (rub.gestureTicks < RUB_MAX_TICKS_PER_GESTURE) {
+          rub.gestureTicks += 1;
+          tapSeqRef.current += 1;
+          const seq = tapSeqRef.current;
+          const res = onCareInteract({ id, kind: 'rub' });
+          const awarded = res?.heartsAwarded ?? 0;
+          if (awarded > 0) {
+            setPopups((prev) => [...prev.slice(-7), { key: seq, id, amount: awarded, kind: 'cuddle' }]);
+            const popTimer = window.setTimeout(() => {
+              setPopups((curr) => curr.filter((p) => p.key !== seq));
+            }, 900);
+            popupTimersRef.current.push(popTimer);
+          }
         }
       }
       return;

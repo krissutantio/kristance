@@ -736,18 +736,17 @@ export function VisitScreen({
                     {visitFlight.flightNumber && (
                       <button
                         type="button"
-                        className="ticket-flight-btn"
+                        className="ticket-flight-btn icon-only"
                         aria-label="Refresh flight status"
                         disabled={refreshingFlight}
                         onClick={() => void handleRefreshFlightOnPass()}
                       >
                         <RefreshCw
-                          size={12}
+                          size={13}
                           strokeWidth={2.3}
                           className={refreshingFlight ? 'spin-slow' : undefined}
                           aria-hidden="true"
                         />
-                        <span>{refreshingFlight ? '...' : 'Refresh'}</span>
                       </button>
                     )}
                     {flightStatusUrl && (
